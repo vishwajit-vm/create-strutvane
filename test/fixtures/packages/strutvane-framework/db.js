@@ -1,7 +1,7 @@
 // SPIKE STUB of the framework's database connection layer (spike 11 owns the real one): how the app
 // reaches its database from .env, for every engine and both setups (Docker, or your own server:
-// XAMPP, WAMP, MAMP, Laragon, Postgres.app, a local install, remote/cloud), plus `db:prepare`,
-// which setup runs once against your own server.
+// XAMPP, WAMP, MAMP, Laragon, Postgres.app, a local install, remote/cloud). Like the real framework
+// it never creates a database or roles: there is no `db:prepare` (the real framework has none).
 //
 // Rules:
 // - DB_CONNECTION is mysql | mariadb | pgsql | sqlite ("postgres" is accepted as pgsql);
@@ -173,7 +173,7 @@ export function explainError(error, settings) {
   if (code === 'ER_BAD_DB_ERROR' || code === '3D000')
     return new DatabaseError(
       'bad-db',
-      `The database "${settings.database}" does not exist on ${label} at ${where}. Run: npm run setup (it creates it).`,
+      `The database "${settings.database}" does not exist on ${label} at ${where}. Create it once (npm run setup prints the SQL), then run: npm run setup`,
       5,
     )
   if (/^HANDSHAKE_|SSL|TLS|certificate|self[- ]signed/i.test(`${code} ${message}`)) {
@@ -208,8 +208,8 @@ const noTlsOnServer = (error) =>
   )
 
 /**
- * Open a connection. `database: null` connects to the server without a database (MySQL) or to
- * the maintenance database `postgres` (PostgreSQL), for db:prepare.
+ * Open a connection. A failure is a DatabaseError in plain words; `driverMessage` keeps the
+ * driver's own message, which the real framework reports as is (`migrate:status --json`).
  */
 export async function connect(settings, { database = settings.database } = {}) {
   const attempt = async (ssl) => {
@@ -268,166 +268,8 @@ export async function connect(settings, { database = settings.database } = {}) {
     }
   } catch (error) {
     if (error instanceof DatabaseError) throw error
-    throw explainError(error, settings)
+    const explained = explainError(error, settings)
+    explained.driverMessage = String(error?.message ?? error)
+    throw explained
   }
-}
-
-/** Quote an identifier (validated names only reach here; quoting is the second lock). */
-const ident = (dialect, name) =>
-  dialect === 'mysql'
-    ? `\`${String(name).replace(/`/g, '``')}\``
-    : `"${String(name).replace(/"/g, '""')}"`
-/** Quote a string literal for the printed SQL. */
-const literal = (value) => `'${String(value).replace(/'/g, "''")}'`
-
-/** Permission refusals (create database, create role), per engine. */
-const DENIED =
-  /ER_DBACCESS_DENIED_ERROR|ER_SPECIFIC_ACCESS_DENIED|ER_ACCESS_DENIED|42501|permission denied|access denied/i
-const isDenied = (error) => DENIED.test(`${error?.code ?? ''} ${error?.message ?? ''}`)
-
-/**
- * `node strut db:prepare`: run once by setup against your own server. Logs in, tells MySQL from
- * MariaDB, creates the database and the test database when missing (or returns the exact SQL an
- * administrator must run), and on PostgreSQL creates the owner and app roles when allowed, so
- * row-level security applies to the app. Returns a report; throws DatabaseError on login problems.
- */
-export async function prepareDatabase(env) {
-  const settings = connectionSettings(env, 'app')
-  const report = {
-    ok: true,
-    flavor: settings.dialect,
-    version: '',
-    created: [],
-    sql: [],
-    roles: 'none',
-    superuser: false,
-    warnings: [],
-  }
-  const names = [settings.database, env.DB_TEST_DATABASE].filter(Boolean)
-  const server = await connect(settings, { database: null })
-  try {
-    report.version = (await server.column('SELECT VERSION()'))[0] ?? ''
-    if (settings.dialect === 'mysql') {
-      report.flavor = /mariadb/i.test(report.version) ? 'mariadb' : 'mysql'
-      await prepareMysql(server, names, report)
-    } else {
-      report.flavor = 'pgsql'
-      await preparePostgres(server, settings, names, env, report)
-    }
-  } finally {
-    await server.close()
-  }
-  return report
-}
-
-async function prepareMysql(server, names, report) {
-  const existing = new Set(
-    await server.column('SELECT SCHEMA_NAME FROM information_schema.SCHEMATA'),
-  )
-  const account = (await server.column('SELECT CURRENT_USER()'))[0] ?? ''
-  const [user, host = '%'] = account.split('@')
-  for (const name of names) {
-    if (existing.has(name)) continue
-    const create = `CREATE DATABASE ${ident('mysql', name)} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
-    try {
-      await server.exec(create)
-      report.created.push(name)
-    } catch (error) {
-      if (!isDenied(error))
-        throw explainError(error, { dialect: 'mysql', flavor: report.flavor, host: '', port: 0 })
-      report.sql.push(
-        `${create}; GRANT ALL PRIVILEGES ON ${ident('mysql', name)}.* TO ${literal(user)}@${literal(host)};`,
-      )
-    }
-  }
-}
-
-async function preparePostgres(server, settings, names, env, report) {
-  const [me] = await queryRows(
-    server,
-    'SELECT rolsuper, rolcreaterole, rolcreatedb, rolbypassrls FROM pg_roles WHERE rolname = current_user',
-  )
-  report.superuser = me?.[0] === 'true' || me?.[3] === 'true'
-  const canRoles = me?.[0] === 'true' || me?.[1] === 'true'
-  const owner = env.STRUT_DB_OWNER
-  const app = env.STRUT_DB_APP
-  const wantRoles = Boolean(
-    owner && app && env.STRUT_DB_OWNER_PASSWORD && env.STRUT_DB_APP_PASSWORD,
-  )
-  const existing = new Set(await server.column('SELECT datname FROM pg_database'))
-  if (wantRoles && canRoles) {
-    for (const [role, password] of [
-      [owner, env.STRUT_DB_OWNER_PASSWORD],
-      [app, env.STRUT_DB_APP_PASSWORD],
-    ]) {
-      const exists =
-        (await server.column('SELECT COUNT(*) FROM pg_roles WHERE rolname = $1', [role]))[0] !== '0'
-      // PASSWORD only takes a literal (no bind parameter): the value is a generated base64url
-      // secret (no quotes possible), and literal() quoting is the second lock. ALTER on resume
-      // keeps the role in step with the new password setup writes to .env.
-      const verb = exists ? 'ALTER' : 'CREATE'
-      await server.exec(
-        `${verb} ROLE ${ident('postgres', role)} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD ${literal(password)}`,
-      )
-    }
-    if (me?.[0] !== 'true')
-      await server.exec(`GRANT ${ident('postgres', owner)} TO CURRENT_USER`).catch(() => {})
-    report.roles = 'created'
-  } else if (wantRoles) {
-    report.roles = 'sql'
-    report.sql.push(
-      `CREATE ROLE ${ident('postgres', owner)} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '<choose one>'; CREATE ROLE ${ident('postgres', app)} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '<choose one>';`,
-    )
-    if (report.superuser) {
-      report.warnings.push(
-        `You connect as "${settings.user}", which is a superuser or may bypass row-level security: RLS does NOT protect your teams' data with this login. Create the two roles above and put them in DB_USERNAME / DB_MIGRATION_USERNAME.`,
-      )
-    }
-  }
-  const dbOwner = report.roles === 'created' ? owner : settings.user
-  for (const name of names) {
-    if (!existing.has(name)) {
-      const create = `CREATE DATABASE ${ident('postgres', name)} OWNER ${ident('postgres', dbOwner)}`
-      try {
-        await server.exec(create)
-        report.created.push(name)
-      } catch (error) {
-        if (!isDenied(error)) throw explainError(error, settings)
-        report.sql.push(`${create};`)
-        continue
-      }
-    } else if (report.roles === 'created') {
-      await server.exec(
-        `ALTER DATABASE ${ident('postgres', name)} OWNER TO ${ident('postgres', owner)}`,
-      )
-    }
-    if (report.roles === 'created')
-      await lockDownSchema({ ...settings, database: name }, owner, app)
-  }
-}
-
-/** The same schema rules as the Docker init script: the owner owns public, the app only uses it. */
-async function lockDownSchema(settings, owner, app) {
-  const db = await connect(settings, { database: settings.database })
-  try {
-    const o = ident('postgres', owner)
-    const a = ident('postgres', app)
-    await db.exec(`ALTER SCHEMA public OWNER TO ${o}`)
-    await db.exec('REVOKE ALL ON SCHEMA public FROM PUBLIC')
-    await db.exec(`GRANT USAGE ON SCHEMA public TO ${a}`)
-    await db.exec(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE ${o} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${a}`,
-    )
-    await db.exec(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE ${o} IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO ${a}`,
-    )
-  } finally {
-    await db.close()
-  }
-}
-
-/** Rows as arrays of strings (PostgreSQL booleans read as 'true'/'false'). */
-async function queryRows(db, sql) {
-  const values = await db.column(`SELECT row_to_json(r)::text FROM (${sql}) r`)
-  return values.map((text) => Object.values(JSON.parse(text)).map((value) => String(value)))
 }

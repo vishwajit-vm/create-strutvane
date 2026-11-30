@@ -1,7 +1,8 @@
 /**
  * Your own database server without Docker (consistency rows 40-44), with faked programs: the
  * Docker-aware default of question 14, the recovery menu after a Docker problem, connection
- * details (defaults, empty passwords, DB_URL), and how setup reads `node strut db:prepare`.
+ * details (defaults, empty passwords, DB_URL), and how setup checks the server with the
+ * framework's `node strut migrate:status --json` (it creates nothing: there is no db:prepare).
  * The same flows run for real against MySQL, MariaDB and PostgreSQL in own-server.e2e.test.ts.
  */
 import { existsSync, readFileSync } from 'node:fs'
@@ -20,7 +21,7 @@ import {
   scriptedPrompter,
   tempFolder,
 } from './helpers/fakes.ts'
-import { fakePrograms, type ProgramOverrides } from './helpers/programs.ts'
+import { fakePrograms, type ProgramOverrides, statusEnvelope } from './helpers/programs.ts'
 
 async function create(
   argv: string[],
@@ -41,9 +42,6 @@ async function create(
   }
 }
 
-const prepared = (report: object) => ({
-  output: `STRUT_DB_PREPARE ${JSON.stringify({ ok: true, created: [], sql: [], roles: 'none', warnings: [], ...report })}\n`,
-})
 const dockerDown: ProgramOverrides = {
   docker: (spec) =>
     spec.args[0] === 'info'
@@ -58,7 +56,7 @@ describe('question 14: Docker is the default only when it is running (never requ
     expect(result.world.calls.map(describeCall)).toEqual([
       'docker info',
       'npm install',
-      'strut db:prepare',
+      'strut migrate:status',
       'strut auth:migration',
       'strut migrate',
     ])
@@ -77,7 +75,7 @@ describe('question 14: Docker is the default only when it is running (never requ
     expect(result.world.calls.map(describeCall)).toEqual([
       'docker info',
       'npm install',
-      'strut db:prepare',
+      'strut migrate:status',
       'strut auth:migration',
       'strut migrate',
     ])
@@ -180,7 +178,7 @@ describe('after a Docker problem: your own server first, then Docker, then SQLit
     const calls = result.world.calls.map(describeCall)
     expect(calls.slice(calls.indexOf('npm install'))).toEqual([
       'npm install',
-      'strut db:prepare',
+      'strut migrate:status',
       'strut auth:migration',
       'strut migrate',
     ])
@@ -203,34 +201,55 @@ describe('after a Docker problem: your own server first, then Docker, then SQLit
   })
 })
 
-describe('setup reads `node strut db:prepare`', () => {
+describe('setup checks your own server with `node strut migrate:status --json` (nothing is created)', () => {
   const own = ['--yes', '--no-docker', '--no-git']
-
-  it('MariaDB is detected: DB_CONNECTION=mariadb', async () => {
-    const result = await create(own, {
-      strut: (spec) =>
-        spec.args.includes('db:prepare')
-          ? prepared({ flavor: 'mariadb', version: '11.8.3-MariaDB' })
-          : undefined,
-    })
-    expect(result.code).toBe(0)
-    expect(result.env().get('DB_CONNECTION')).toBe('mariadb')
-    expect(result.output()).toMatch(/MariaDB 11\.8\.3 at 127\.0\.0\.1:3306/)
+  const failing = (error: string) => ({
+    strut: (spec: { readonly args: readonly string[] }) =>
+      spec.args.includes('migrate:status') ? statusEnvelope({ error }) : undefined,
   })
 
-  it('no right to create the database: the exact SQL, exit 2, migrate waits', async () => {
-    const sql =
-      "CREATE DATABASE `acme` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON `acme`.* TO 'lim'@'%';"
-    const result = await create(own, {
-      strut: (spec) =>
-        spec.args.includes('db:prepare')
-          ? prepared({ flavor: 'mysql', version: '8.4.6', sql: [sql] })
-          : undefined,
-    })
+  it('runs the framework command (never db:prepare) with the passwords redacted, and says it connected', async () => {
+    const result = await create(own, {}, { env: { STRUT_DB_PASSWORD: 'Own-Pass-4711' } })
+    expect(result.code).toBe(0)
+    const status = result.world.calls.find((call) => call.args.includes('migrate:status'))
+    expect(status?.args).toEqual(['strut.js', 'migrate:status', '--json'])
+    expect(status?.redact).toEqual(expect.arrayContaining(['Own-Pass-4711']))
+    expect(result.world.calls.some((call) => call.args.includes('db:prepare'))).toBe(false)
+    expect(result.output()).toMatch(/MySQL at 127\.0\.0\.1:3306: connected, database acme ready/)
+    // The login you typed stays; the owner-role keys are listed empty (migrations use DB_USERNAME).
+    expect(result.env().get('DB_USERNAME')).toBe('root')
+    expect(result.env().get('DB_MIGRATION_USERNAME')).toBe('') // listed, empty (decision #132)
+  })
+
+  it('a missing database: the exact SQL for it and the test database, exit 2, migrate waits', async () => {
+    const result = await create(own, failing("Unknown database 'acme'"))
     expect(result.code).toBe(2)
-    expect(result.output()).toContain(sql)
+    expect(result.output()).toMatch(
+      /The database acme on MySQL at 127\.0\.0\.1:3306 does not exist yet/,
+    )
+    expect(result.output()).toMatch(/Strutvane does not create databases/)
+    expect(result.output()).toContain(
+      'CREATE DATABASE IF NOT EXISTS `acme` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;',
+    )
+    expect(result.output()).toContain(
+      'CREATE DATABASE IF NOT EXISTS `acme_test` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;',
+    )
+    expect(result.output()).not.toContain('GRANT') // root may already do everything
     expect(loadState(result.directory).steps.database.status).toBe('failed')
     expect(loadState(result.directory).steps.migrate.status).toBe('pending')
+  })
+
+  it('a login without rights on the database: the SQL grants it to the exact account the server named', async () => {
+    const result = await create(
+      [...own, '--db-user', 'lim'],
+      failing("Access denied for user 'lim'@'%' to database 'acme'"),
+      { env: { STRUT_DB_PASSWORD: 'Lim-Pass-4711' } },
+    )
+    expect(result.code).toBe(2)
+    expect(result.output()).toContain(
+      "CREATE DATABASE IF NOT EXISTS `acme` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON `acme`.* TO 'lim'@'%';",
+    )
+    expect(result.output()).not.toContain('Lim-Pass-4711')
   })
 
   it('a refused login is explained in plain words; interactive "Change the connection details" fixes it', async () => {
@@ -251,69 +270,68 @@ describe('setup reads `node strut db:prepare`', () => {
       ['--no-git'],
       {
         strut: (spec) => {
-          if (!spec.args.includes('db:prepare')) return undefined
+          if (!spec.args.includes('migrate:status')) return undefined
           attempts += 1
           return attempts === 1
-            ? {
-                code: 4,
-                output:
-                  'STRUT_DB_PREPARE {"ok":false,"kind":"auth","message":"MySQL refused the login for user \\"root\\": wrong user name or password (DB_USERNAME / DB_PASSWORD in .env)."}\n',
-              }
-            : prepared({ flavor: 'mysql', version: '8.4.6' })
+            ? statusEnvelope({
+                error: "Access denied for user 'root'@'172.17.0.1' (using password: YES)",
+              })
+            : statusEnvelope()
         },
       },
       { interactiveTerminal: true, prompter },
     )
     expect(result.code).toBe(0)
-    expect(result.output()).toMatch(/refused the login for user "root"/)
+    expect(result.output()).toMatch(/MySQL refused the login for user "root"/)
     expect(result.env().get('DB_PASSWORD')).toBe('Right-Pass-4711')
     expect(result.output()).not.toMatch(/Wrong-Pass-0815|Right-Pass-4711/)
   })
 
-  it('PostgreSQL: roles created by setup replace the administrator login in .env', async () => {
+  it('PostgreSQL: a missing database gets CREATE DATABASE ... OWNER for a login that is not postgres', async () => {
     const result = await create(
-      [...own, '--db', 'postgres'],
-      {
-        strut: (spec) =>
-          spec.args.includes('db:prepare')
-            ? prepared({ flavor: 'pgsql', version: '18.1', roles: 'created' })
-            : undefined,
-      },
+      [...own, '--db', 'postgres', '--db-user', 'shop'],
+      failing('database "acme" does not exist'),
+      { env: { STRUT_DB_PASSWORD: 'Pg-Pass-4711' } },
+    )
+    expect(result.code).toBe(2)
+    expect(result.output()).toContain('CREATE DATABASE "acme" OWNER "shop";')
+    expect(result.output()).toContain('CREATE DATABASE "acme_test" OWNER "shop";')
+    expect(result.env().get('DB_USERNAME')).toBe('shop')
+  })
+
+  it('PostgreSQL with teams: a loud note that row-level security skips superusers', async () => {
+    const result = await create(
+      [...own, '--db', 'postgres', '--teams'],
+      {},
       {
         env: { STRUT_DB_PASSWORD: 'Pg-Super-4711' },
       },
     )
     expect(result.code).toBe(0)
-    const prepare = result.world.calls.find((call) => call.args.includes('db:prepare'))
-    expect(prepare?.env).toMatchObject({ STRUT_DB_OWNER: 'acme_owner', STRUT_DB_APP: 'acme_app' })
-    expect(prepare?.redact).toEqual(
-      expect.arrayContaining([prepare?.env?.['STRUT_DB_OWNER_PASSWORD'], 'Pg-Super-4711']),
-    )
-    const env = result.env()
-    expect(env.get('DB_CONNECTION')).toBe('pgsql')
-    expect(env.get('DB_USERNAME')).toBe('acme_app')
-    expect(env.get('DB_PASSWORD')).toBe(prepare?.env?.['STRUT_DB_APP_PASSWORD'])
-    expect(env.get('DB_MIGRATION_USERNAME')).toBe('acme_owner')
+    expect(result.output()).toMatch(/row-level security does not apply to a superuser/)
   })
 
-  it('PostgreSQL without CREATEROLE as a superuser: the role SQL and a loud RLS warning', async () => {
-    const warning =
-      'You connect as "postgres", which is a superuser or may bypass row-level security: RLS does NOT protect your teams\' data with this login.'
-    const result = await create([...own, '--db', 'postgres'], {
-      strut: (spec) =>
-        spec.args.includes('db:prepare')
-          ? prepared({
-              flavor: 'pgsql',
-              version: '18.1',
-              roles: 'sql',
-              sql: ['CREATE ROLE "acme_owner" ...'],
-              warnings: [warning],
-            })
-          : undefined,
-    })
-    expect(result.code).toBe(0)
-    expect(result.output()).toContain('RLS does NOT protect')
-    expect(result.output()).toMatch(/Create the owner and app roles/)
+  it('anything else fails closed with the framework message and the log, never a guess', async () => {
+    const result = await create(own, failing('connect ETIMEDOUT 127.0.0.1:3306'))
+    expect(result.code).toBe(2)
+    expect(result.output()).toMatch(
+      /node strut migrate:status could not use MySQL at 127\.0\.0\.1:3306 \(exit code 1\): connect ETIMEDOUT/,
+    )
+    expect(loadState(result.directory).steps.database.status).toBe('failed')
+  })
+
+  it('a message that echoes a password or the DB_URL is redacted on screen and in the log', async () => {
+    const url = 'mysql://root:p%40ss-Url-4711@127.0.0.1:3307/shop'
+    const result = await create(
+      own,
+      failing(`bad connection ${url} (password p@ss-Url-4711, raw p%40ss-Url-4711)`),
+      { env: { STRUT_DB_URL: url } },
+    )
+    expect(result.code).toBe(2)
+    expect(result.output()).toMatch(/bad connection \[redacted\]/)
+    expect(result.output()).not.toMatch(/p@ss-Url-4711|p%40ss-Url-4711/)
+    const status = result.world.calls.find((call) => call.args.includes('migrate:status'))
+    expect(status?.redact).toEqual([url, 'p%40ss-Url-4711', 'p@ss-Url-4711'])
   })
 })
 

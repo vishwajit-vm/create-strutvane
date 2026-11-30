@@ -1,3 +1,147 @@
+# NEXT.md: create-strutvane `release/0.2.0-next.3`: every `.env` key, decision #132 (2026-11-27, UNCOMMITTED on 1a790ae)
+
+Framework side: `v2/env-connections` (worktree `strutvane-work/fw-env`, uncommitted), which adds
+`DB_MIGRATION_URL/USERNAME/PASSWORD` (used by migrate/migrate:*/db:seed),
+`DB_MIGRATION_REPLAY_TIMEOUT`, `DB_UNSAFE_NO_TLS`, `DB_UNSAFE_PRIVILEGED_ROLE`, `DB_<NAME>_*` and
+the TLS rules. That resolves the earlier "framework reads no DB_MIGRATION_* key" gap for
+Docker-mode PostgreSQL.
+
+## Done
+- `src/templates/env.ts`:
+  - every setup (Docker MySQL/PostgreSQL/SQLite, SQLite without Docker, your own server) lists
+    all 18 default-connection keys, with values that need no server or empty; secrets stay empty
+    here and are filled into `.env` only by the secrets step;
+  - Docker PostgreSQL: `DB_USERNAME` = the plain app role, `DB_MIGRATION_USERNAME` = the owner
+    role, `DB_MIGRATION_PASSWORD` a generated secret: exactly the keys
+    `docker/initdb/create-roles.sh` creates the roles from (now read by the framework too).
+    Docker MySQL and your own server: `DB_MIGRATION_*` empty with a comment (migrations use
+    `DB_USERNAME`). Docker keeps `DB_SSLMODE=disable` (allowed outside production; the comment
+    says production needs TLS or `DB_UNSAFE_NO_TLS`);
+  - `TRUST_PROXY=0` (empty stops the boot) and a Redis section (13 keys, `REDIS_PREFIX` empty,
+    heading says `@strutvane/redis` is needed: `node strut add redis`);
+  - `EnvVar.comment`: a one-line comment written above an appended key (line breaks folded).
+- `src/steps/sqlite-fallback.ts`: "Continue without Docker (SQLite)" keeps the database keys
+  listed with values that need no server (the old value stays as a comment above); only the
+  Docker-only keys are commented out. "Use my own server" now writes the owner-role keys empty
+  instead of commenting them out.
+- Tests: `test/env-keys.test.ts` (new, 15): every key (the vendored skeleton's config reads + the
+  framework's + Redis') set exactly once in `.env` and `.env.example` for 6 setups; no secret in
+  the example; TRUST_PROXY/timeouts/opt-outs/Redis values; Docker PostgreSQL owner/app roles
+  match compose + init script; owner-role keys empty with a comment elsewhere.
+  `test/fixtures/framework-env-keys.ts` (copy of the skeleton's list, with sources).
+  `recovery-and-resume.test.ts` and `own-server.test.ts` updated (keys listed, not commented).
+- Not here: the commented `DB_<NAME>_*` example and the per-key comments come from the skeleton's
+  `.env.example`. The vendored copy (ea31741) predates them, so they appear once the pin moves
+  (`npm run vendor:skeleton -- --ref <commit>`). Until then the installer appends the missing
+  keys itself (with short comments), which is why its tests pass on the old pin.
+- Mail: the installer still writes `MAIL_MAILER/HOST/PORT` (for Mailpit); no package reads them
+  yet (the framework's Mail arrives in 0.3). Left as they were.
+
+## Results (#132; this agent, coordinator re-run pending)
+- Env-related files (`env-keys`, `env-and-templates`, `skeleton-render`, `own-server`,
+  `recovery-and-resume`, `generated-files`, `printed-commands`) 3x: 137/137 each time.
+- Full gate once (`npm ci` OK, `npm run ci`): lint + typecheck green; tests **569 passed,
+  4 failed, 4 skipped**; exit 1. All 4 failures are `docker.e2e.test.ts`: `npm install` inside
+  the app container hits its limit, because Docker containers on this machine can't reach the npm
+  registry (checked twice: `fetch('https://registry.npmjs.org/-/ping')` from a `node:24` container
+  gives `ECONNRESET`, from the host HTTP 200); the production-image test's host install was also
+  killed under that load. Its containers were removed. `own-server.e2e.test.ts` passed in this
+  run.
+- Everything except `docker.e2e.test.ts`, with coverage: **569 passed, 3 skipped**, coverage
+  93.74 / 86.79 / 95.37 / 94.5 (thresholds met); `npx tsdown` build OK.
+- Docker mode still needs a green run on a machine whose containers reach the npm registry.
+- Changeset `.changeset/env-keys.md` (patch, like the release's others).
+
+---
+
+# NEXT.md: create-strutvane `release/0.2.0-next.3`: commands that really exist (2026-11-27, UNCOMMITTED on 1a790ae)
+
+Follow-up from framework `v2/app-runtime` cd6f01e ("what other repos must change"): the installer
+RAN `node strut db:prepare` (own-server path) and PRINTED `node strut docker:prod`; neither exists
+in the framework, so "your own database server" installs always failed. All changes below are
+uncommitted: the office git identity was active, so the lead said no commits or pushes today.
+
+## Done
+- `src/steps/database.ts`: your own server is now only CHECKED. TCP probe (unchanged), then
+  `node strut migrate:status --json` (a real framework command; it opens the connection `migrate`
+  uses). Exit 0, or an envelope without `error` (drift) = connected. Otherwise, fail closed:
+  - missing database, or a MySQL login without rights on it (`Unknown database`,
+    `Access denied ... to database`, PostgreSQL `does not exist`) -> `database-sql` (exit 2,
+    Retry / Skip / Stop) with the exact SQL for the app's AND the test database;
+  - refused login (`Access denied for user`, `password authentication failed`, `pg_hba.conf`) ->
+    `database-connection` ("Change the connection details");
+  - anything else -> `command-failed` with the framework's message and the log path.
+  Screen output and the log are redacted (DB_PASSWORD, DB_URL, the URL's password raw/decoded).
+  PostgreSQL + teams: a warning that RLS skips superusers/BYPASSRLS roles.
+- `src/steps/own-server-check.ts` (new): envelope reader, failure classifier, `createDatabaseSql`
+  (MySQL `CREATE DATABASE IF NOT EXISTS ... utf8mb4` + `GRANT` for a non-root login, to the exact
+  account the server named; PostgreSQL `CREATE DATABASE "x" [OWNER "user"]`; every name quoted).
+  The real messages were captured on 2026-11-27 by running the real framework (packed from
+  `v2/app-runtime`) against MySQL 8.4 and PostgreSQL 18 containers.
+- Behaviour removed (the framework has no equivalent): creating the databases, creating the
+  PostgreSQL owner/app roles (and writing DB_MIGRATION_* for own servers), MariaDB detection
+  (`DB_CONNECTION=mariadb`; the framework reads MariaDB through `mysql`). The login you typed stays.
+- `docker:prod` hints removed from the generated README, `deploy/README.md` and `Dockerfile`
+  header ("yours to edit; nothing regenerates them").
+- `test/printed-commands.test.ts` (new): every `node strut <cmd>` in `src/` string/template
+  literals, plus every spawned `['strut.js', cmd]` / `runStrut(ctx, [cmd])`, must be a framework
+  command, an auth command or a `strut.js` command. Lists: `test/fixtures/framework-commands.ts`
+  (framework: copied from `node strut help --json`, v2/app-runtime cd6f01e; auth: 0.2.0-next.2
+  `src/commands.ts`); strut.js commands are read from the vendored skeleton. `db:prepare` and
+  `docker:prod` may never appear.
+- Stand-in framework (`test/fixtures/packages/strutvane-framework`): `db:prepare` and its
+  `prepareDatabase` removed; `migrate:status [--json]` added with the real envelope shape.
+- Tests: `own-server-check.test.ts` (new, 10), `own-server.test.ts` (rewritten describe, 8 cases),
+  `own-server.e2e.test.ts` (rewritten for check-only: missing DB -> SQL -> admin runs it ->
+  `--resume` finishes, for MySQL root, MySQL limited user with GRANT, PostgreSQL; wrong password;
+  MariaDB; DB_URL). Changeset `.changeset/own-server-check.md` (patch, like the release's other
+  changesets; CLAUDE.md says `minor` before 1.0, coordinator to decide). CLAUDE.md updated.
+
+## Results (2026-11-27, this agent; coordinator re-run pending)
+- `npm ci` OK. `npm run ci` once in full: lint + typecheck green; tests **548 passed, 4 failed,
+  10 skipped** (exit 1, so the build step did not run in that run). All 4 failures are
+  environmental, in files this change does not touch or in container start-up:
+  - `docker.e2e.test.ts` (4): Docker-mode `npm install` inside the app container hit the 600 s
+    limit, and the production-image build failed with npm `ECONNRESET` to registry.npmjs.org.
+    Checked by hand during the rerun: from inside the app container,
+    `fetch('https://registry.npmjs.org/-/ping')` fails with `ECONNRESET` (DNS resolves), so Docker
+    Desktop's containers can't reach the registry from this machine right now. The rerun of that
+    file was stopped for that reason and its containers removed.
+  - `own-server.e2e.test.ts` (6 skipped in that run): its `beforeAll` failed because the MariaDB
+    container exited under load ("container ... is not running").
+- Reruns: `own-server.e2e.test.ts` alone **6/6 passed** (twice: before and after the gate).
+  Everything except `docker.e2e.test.ts` with coverage: **554 passed, 3 skipped**, coverage
+  93.65 / 86.79 / 95.34 / 94.48 (thresholds 90/90/85/90 met); `npx tsdown` build OK.
+- Docker mode itself is unchanged by this work; it still needs a green run on a machine whose
+  Docker containers reach the npm registry.
+
+## Known gaps NOT fixed here (need the owner's decision)
+- The installer still prints three commands no package has: `node strut user:password <email>`
+  and `node strut token:create` (auth 0.2.0-next.2 has `auth:user:create`, `auth:migration`,
+  `tenant:create`, `tenant:member:add` only) and `node strut install:teams` (generated
+  `config/tenancy.ts` comment; no `install:*` command exists anywhere yet). They are pinned in
+  `NOT_PROVIDED_YET` in `test/printed-commands.test.ts`; the test fails when a new one appears or
+  one of these goes away.
+- Docker mode with PostgreSQL writes `DB_MIGRATION_USERNAME/PASSWORD` and connects the app as a
+  plain role, but the framework (v2/app-runtime) reads no `DB_MIGRATION_*` key: migrations would
+  run as the plain app role. Not touched here (Docker path); needs a framework or installer
+  decision.
+- The framework reports driver errors from `migrate:status` as `internal_error` with "report the
+  bug" (a framework UX item: stable codes for "database missing" / "login refused" would let the
+  installer stop matching server messages).
+- The vendored skeleton (ea31741) still has `local: storage/app` in `config/filesystems.ts`, which
+  the new framework refuses at boot. Fixed in the skeleton (uncommitted, `fix/tenant-role-scopes`);
+  move the pin with `npm run vendor:skeleton -- --ref <commit>` once that is committed and pushed.
+
+## How to verify
+```bash
+npm ci
+npm run ci
+npx vitest run test/own-server.e2e.test.ts   # needs Docker with Linux containers
+```
+
+---
+
 # NEXT.md: create-strutvane `fix/tenant-role-scopes` (2026-11-25)
 
 Compatibility with `@strutvane/auth` 0.2.0-next.2 (auth branch `fix/hardening-2026-11-20`): a role

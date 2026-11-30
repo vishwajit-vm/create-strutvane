@@ -30,7 +30,7 @@ The v2 installer: `npm create strutvane@next my-app` (`@latest` from 1.0) (hub b
 | `args.ts`, `swallowed-flags.ts` | Flags (from the registry), and npm's swallowed-flag detection |
 | `main.ts`, `cli.ts` | The flow, `--resume` (also a fresh clone from `strutvane.json`); `cli.ts` only wires the process |
 | `setup-state.ts` | `.strutvane/local/setup.json`, or `strutvane.json` for a fresh clone |
-| `steps/*` | files, secrets, ports, database (Docker or your own server), install, migrate, git; recovery choices |
+| `steps/*` | files, secrets, ports, database (Docker or your own server), install, migrate, git; recovery choices. Your own server is only checked (`node strut migrate:status --json`, `own-server-check.ts`): the framework creates no databases, so a missing one stops setup with the exact SQL |
 | `skeleton/app.ts`, `skeleton/vendor-record.ts` | The app is rendered from the vendored strutvane-skeleton (`skeleton/` at the repo root, pinned in `skeleton/vendor.json`, refreshed only by `npm run vendor:skeleton`) with the skeleton's own `renderSkeleton`/`resolveAnswers` |
 | `templates/*` | What the installer adds on top (pure functions): `project.ts` (assembly, deps), `app-files.ts` (answer-only configs, `config/auth.ts`/`tenancy.ts` generators, admin seeder), `auth-roles.ts` (the role map in `config/auth.ts`: explicit scopes, `admin` platform-only, team roles and `owner` `scope: 'tenant'` with teams), `env.ts` (merge onto the skeleton's `.env.example`), `compose.ts`, `workflow-files.ts` |
 
@@ -41,6 +41,7 @@ The v2 installer: `npm create strutvane@next my-app` (`@latest` from 1.0) (hub b
 - Secrets never reach a flag, `strutvane.json`, `setup.json`, `.env.example`, the review or the log.
 - File names: models plain, everything else dot-suffixed (`user.policy.ts`, `database.seeder.ts` with `strut:seeders` markers). Vitest tests. `DB_CONNECTION=pgsql`. `/up` JSON. `migrations` table. SQLite at `database/database.sqlite`.
 - The end-to-end suites use throw-away, uniquely named containers and remove them; never touch other stacks.
+- Every `node strut <command>` the installer prints, writes or runs exists in the framework, `@strutvane/auth` or `strut.js` (`test/printed-commands.test.ts`, lists in `test/fixtures/framework-commands.ts`; the few known gaps are listed there and must shrink).
 
 ## Commands
 

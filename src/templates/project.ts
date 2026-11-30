@@ -392,7 +392,7 @@ function deploySection(options: ProjectOptions): string {
     lines.push('- `deploy/README.md`: how to deploy; the app answers `GET /up` for health checks.')
   if (options.deploy === 'docker') {
     lines.push(
-      '- `Dockerfile` + `.dockerignore`: the production image (non-root, no secrets inside; ADR-0021). Regenerate: `node strut docker:prod`.',
+      '- `Dockerfile` + `.dockerignore`: the production image (non-root, no secrets inside; ADR-0021). They are yours to edit; nothing regenerates them.',
     )
   }
   if (options.devContainer)

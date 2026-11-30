@@ -37,12 +37,7 @@ export function programOf(spec: CommandSpec): Program {
 function success(spec: CommandSpec): FakeAnswer {
   const program = programOf(spec)
   if (program === 'npm') return { output: 'added 1 package in 1s' }
-  if (program === 'strut' && spec.args.includes('db:prepare')) {
-    return {
-      output:
-        'STRUT_DB_PREPARE {"ok":true,"flavor":"mysql","version":"8.4.6","created":[],"sql":[],"roles":"none","warnings":[]}\n',
-    }
-  }
+  if (program === 'strut' && spec.args.includes('migrate:status')) return statusEnvelope()
   if (program === 'strut')
     return {
       output: 'Migrations run (3 new, 3 total)\nAdmin created: admin@acme.test\nDatabase seeded\n',
@@ -57,6 +52,44 @@ function success(spec: CommandSpec): FakeAnswer {
       return { output: '.env.example\npackage.json\npackage-lock.json\nstrut.js\n' }
   }
   return undefined
+}
+
+/**
+ * What the real framework's `node strut migrate:status --json` prints (its `--json` envelope,
+ * schemaVersion 1): on success the migrations, on a driver failure `internal_error` with the
+ * driver's own message (seen for real against MySQL 8.4 and PostgreSQL 18, 2026-11-27).
+ *
+ * @example
+ * statusEnvelope({ error: "Unknown database 'acme'" }) // exit 1, the framework's error envelope
+ */
+export function statusEnvelope(failure?: { readonly error: string }): {
+  code: number
+  output: string
+} {
+  const body =
+    failure === undefined
+      ? {
+          schemaVersion: 1,
+          ok: true,
+          command: 'migrate:status',
+          exitCode: 0,
+          data: { ran: [], pending: ['0001_01_01_000000_create_users_table'], drift: [] },
+          warnings: [],
+        }
+      : {
+          schemaVersion: 1,
+          ok: false,
+          command: 'migrate:status',
+          exitCode: 1,
+          data: null,
+          error: {
+            code: 'internal_error',
+            message: `Unexpected error: ${failure.error}`,
+            hint: 'Run again with --verbose for the stack trace, and report the bug.',
+          },
+          warnings: [],
+        }
+  return { code: body.exitCode, output: `${JSON.stringify(body, null, 2)}\n` }
 }
 
 /**
