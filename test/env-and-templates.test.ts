@@ -188,7 +188,8 @@ describe('generated files', () => {
         strut: 'node strut',
       },
       devDependencies: { vitest: VITEST.version },
-      allowScripts: {},
+      // Refused in every app: fsevents' script, name-only so any version is covered (macOS CI).
+      allowScripts: { fsevents: false },
     })
     const npmrc = file(project, '.npmrc')
     for (const guard of [
@@ -196,6 +197,9 @@ describe('generated files', () => {
       'strict-allow-scripts=true',
       'min-release-age=1',
       'min-release-age-exclude[]=@strutvane/*',
+      'min-release-age-exclude[]=strutvane',
+      'min-release-age-exclude[]=create-strutvane',
+      'prefer-online=true',
       'allow-git=none',
       'engine-strict=true',
     ]) {

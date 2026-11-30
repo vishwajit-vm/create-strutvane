@@ -3,9 +3,10 @@
  * app still starts.
  *
  * What it changes (and only this):
- * - `.env` and `.env.example`: `DB_CONNECTION=sqlite`, the SQLite file paths, mail to the log, and
- *   the server/Docker-only keys commented out (Laravel does the same for SQLite), so nothing is
- *   lost if the user switches back later;
+ * - `.env` and `.env.example`: `DB_CONNECTION=sqlite`, the SQLite file paths, mail to the log;
+ *   the database keys the framework reads stay listed (decision #132) with values that need no
+ *   server, each old value kept as a comment above it; the Docker-only keys are commented out
+ *   (Laravel does the same for SQLite), so nothing is lost if the user switches back later;
  * - `strutvane.json`: docker false, so `node strut` stops forwarding into a container;
  * - removes the git-ignored `docker/` folder (it would start containers nobody uses);
  * - rewrites README.md and AGENTS.md, which describe how the app runs;
@@ -23,15 +24,22 @@ import { renderProject } from '../templates/project.ts'
 import { type EnvFile, readEnvFile, writeEnvFile } from './env-io.ts'
 import type { ConnectionAnswers } from './runner.ts'
 
-/** Keys that only make sense with a database server or Docker. */
+/**
+ * Database keys the framework reads (decision #132: always listed): with SQLite they get values
+ * that need no server. Their old values are kept as comments.
+ */
+const SQLITE_VALUES: readonly (readonly [string, string])[] = [
+  ['DB_HOST', '127.0.0.1'],
+  ['DB_PORT', ''],
+  ['DB_USERNAME', ''],
+  ['DB_PASSWORD', ''],
+  ['DB_MIGRATION_USERNAME', ''],
+  ['DB_MIGRATION_PASSWORD', ''],
+]
+
+/** Keys that only make sense with Docker. */
 const SERVER_KEYS = [
-  'DB_HOST',
-  'DB_PORT',
   'FORWARD_DB_PORT',
-  'DB_USERNAME',
-  'DB_PASSWORD',
-  'DB_MIGRATION_USERNAME',
-  'DB_MIGRATION_PASSWORD',
   'DB_ROOT_PASSWORD',
   'MAIL_HOST',
   'MAIL_PORT',
@@ -51,7 +59,25 @@ function sqliteEnv(text: string): string {
   next = setEnvValue(next, 'DB_TEST_DATABASE', 'database/testing.sqlite')
   next = setEnvValue(next, 'MAIL_MAILER', 'log')
   for (const key of SERVER_KEYS) next = commentOutEnvKey(next, key)
+  for (const [key, value] of SQLITE_VALUES) next = replaceKeepingOld(next, key, value)
   return next
+}
+
+/**
+ * Give a key a new value and keep its old line as a comment right above it (`# DB_HOST=db`, then
+ * `DB_HOST=127.0.0.1`). A key that is missing is appended; one that already has the value is left.
+ *
+ * @example
+ * replaceKeepingOld('DB_HOST=db\n', 'DB_HOST', '127.0.0.1') // '# DB_HOST=db\nDB_HOST=127.0.0.1\n'
+ */
+function replaceKeepingOld(text: string, key: string, value: string): string {
+  const line = setEnvValue('', key, value).replace(/\n$/, '')
+  const lines = text.split('\n')
+  const index = lines.findIndex((existing) => existing.startsWith(`${key}=`))
+  if (index === -1) return setEnvValue(text, key, value)
+  if (lines[index] === line) return text
+  lines.splice(index, 1, `# ${lines[index] ?? ''}`, line)
+  return lines.join('\n')
 }
 
 /**

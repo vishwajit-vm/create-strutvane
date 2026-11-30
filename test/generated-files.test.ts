@@ -12,6 +12,7 @@ import { parseEnv } from '../src/env-file.ts'
 import { main } from '../src/main.ts'
 import { type Answers, type ProjectOptions, resolveOptions } from '../src/options.ts'
 import { askMissing } from '../src/questions.ts'
+import { FRAMEWORK_DEFAULT_API_PREFIX, skeletonApiPrefix } from '../src/skeleton/app.ts'
 import { isForbiddenInCommit } from '../src/steps/git.ts'
 import { dependencies, renderProject } from '../src/templates/project.ts'
 import { DOCKERIGNORE } from '../src/templates/workflow-files.ts'
@@ -128,9 +129,9 @@ describe('strutvane.json', () => {
           for (const absorbed of ABSORBED_PACKAGES) expect(named).not.toContain(absorbed)
           expect(named).toContain('@strutvane/framework')
           expect(manifest['dependencies']?.['@strutvane/framework']).toBe('^0.2.0-next.0')
-          // The first auth with createFirstAdmin and auth:migration (the seeder imports them).
+          // The first auth under /api/v1/auth (with the owner role and role scopes before it).
           const auth = manifest['dependencies']?.['@strutvane/auth']
-          if (auth !== undefined) expect(auth).toBe('^0.2.0-next.1')
+          if (auth !== undefined) expect(auth).toBe('^0.2.0-next.3')
         },
       ),
       { numRuns: 200 },
@@ -652,14 +653,57 @@ describe('config files follow the answers', () => {
     expect(paths({ testing: 'none' }).some((p) => p.startsWith('tests/'))).toBe(false)
   })
 
-  it('the API is served under /api, never /api/v1 (#33)', () => {
-    const project = files()
-    for (const f of project) {
-      if (f.path.startsWith('app/') || f.path.startsWith('routes/') || f.path === 'AGENTS.md') {
-        expect(f.content, f.path).not.toMatch(/\/api\/v1\b(?! is opt-in)/)
+  // #33 said /api; the lead's decision of 2026-11-30 follows the skeleton (ad1fe26): /api/v1, which
+  // @strutvane/auth 0.2.0-next.3+ (auth under /api/v1/auth) and ui 0.2.0-next.2 (VITE_API_URL)
+  // already use. The prefix is read from the skeleton, so going back to /api is a skeleton change.
+  it('the API is served under one prefix, /api/v1, in every file that names it', () => {
+    for (const answers of [{}, { auth: 'none' }, { stack: 'api' }, { teams: true }] as Answers[]) {
+      const project = files(answers)
+      expect(file(project, 'bootstrap/app.ts')).toContain("apiPrefix: '/api/v1'")
+      const api = file(project, 'config/api.ts')
+      expect(api).toContain('"prefix": "/api/v1"')
+      expect(api).toContain('"/api/v1/health"')
+      expect(file(project, 'AGENTS.md')).toContain('served under /api/v1)')
+      for (const f of project) {
+        // Every API URL in the app's code, config, tests and docs carries a version (routes/api.ts
+        // mentions a later /api/v2 as an example); none is the unversioned /api/... of #33.
+        if (/^(app|routes|config|resources|tests|bootstrap)\/|^(AGENTS|README)\.md$/.test(f.path))
+          expect(f.content, f.path).not.toMatch(/(?<![\w.-])\/api\/(?!v\d+\b)/)
       }
     }
-    expect(file(project, 'AGENTS.md')).toContain('served under /api)')
-    expect(file(project, 'config/api.ts')).toContain('"prefix": "/api"')
+    expect(file(files(), 'tests/feature/health.test.ts')).toContain(
+      "new Request('http://localhost/api/v1/health')",
+    )
+    expect(file(files(), 'resources/ui/main.tsx')).toContain("?? '/api/v1'")
+  })
+})
+
+describe('skeletonApiPrefix: the API prefix comes from the skeleton', () => {
+  const bootstrap = (content: string) => [{ path: 'bootstrap/app.ts', content }]
+
+  it('reads the withRouting apiPrefix, in single or double quotes', () => {
+    expect(skeletonApiPrefix(bootstrap(".withRouting({ web, api, apiPrefix: '/api/v1' })"))).toBe(
+      '/api/v1',
+    )
+    expect(skeletonApiPrefix(bootstrap('.withRouting({ apiPrefix: "/api/v2", web })'))).toBe(
+      '/api/v2',
+    )
+  })
+
+  it("is the framework's default /api when the skeleton names none (a comment does not count)", () => {
+    expect(
+      skeletonApiPrefix(
+        bootstrap(
+          "  // apiPrefix: '/api/v9' is opt-in\n  .withRouting({ web, api, health: '/up' })",
+        ),
+      ),
+    ).toBe(FRAMEWORK_DEFAULT_API_PREFIX)
+    expect(FRAMEWORK_DEFAULT_API_PREFIX).toBe('/api')
+  })
+
+  it('fails closed when the skeleton has no bootstrap/app.ts', () => {
+    expect(() => skeletonApiPrefix([{ path: 'routes/api.ts', content: '' }])).toThrow(
+      /no bootstrap\/app\.ts.*npm run vendor:skeleton/,
+    )
   })
 })

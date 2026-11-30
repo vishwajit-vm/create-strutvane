@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseEnv } from 'node:util'
 import { faker, useSeedingDatabase } from './database.js'
-import { connect, connectionSettings, DatabaseError, dialectOf, prepareDatabase } from './db.js'
+import { connect, connectionSettings, DatabaseError, dialectOf } from './db.js'
 import { createSchema, sqlValue } from './index.js'
 
 const UNREACHABLE = 3
@@ -67,37 +67,77 @@ async function openDatabase(root, env, role) {
   return connect(connectionSettings(env, role))
 }
 
-/**
- * `node strut db:prepare [--json]`: what setup runs once against your own server (see db.js).
- * With --json the report is one line, `STRUT_DB_PREPARE {...}`, for the installer.
- */
-async function dbPrepare(env, json) {
-  const report = await prepareDatabase({
-    ...env,
-    ...pick(process.env, [
-      'STRUT_DB_OWNER',
-      'STRUT_DB_APP',
-      'STRUT_DB_OWNER_PASSWORD',
-      'STRUT_DB_APP_PASSWORD',
-    ]),
-  })
-  if (json) {
-    process.stdout.write(`STRUT_DB_PREPARE ${JSON.stringify(report)}\n`)
-    return 0
-  }
-  process.stdout.write(
-    `${report.flavor} ${report.version}: created ${report.created.join(', ') || 'nothing'}\n`,
-  )
-  for (const line of report.sql) process.stdout.write(`  An administrator must run: ${line}\n`)
-  for (const line of report.warnings) process.stdout.write(`  WARNING: ${line}\n`)
-  return report.sql.length > 0 ? 2 : 0
+/** The migration names in database/migrations, in file-name order. */
+function migrationNames(root) {
+  const folder = join(root, 'database', 'migrations')
+  return existsSync(folder)
+    ? readdirSync(folder)
+        .filter((f) => f.endsWith('.ts'))
+        .sort()
+        .map((f) => f.replace(/\.ts$/, ''))
+    : []
 }
 
-/** Only these keys of an object (the role settings setup hands over in the environment). */
-function pick(source, keys) {
-  return Object.fromEntries(
-    keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]),
-  )
+/**
+ * The `--json` envelope of the real framework's CLI (schemaVersion 1), so the installer reads the
+ * stand-in exactly like the real thing.
+ */
+function envelope(command, exitCode, data, error) {
+  const body = {
+    schemaVersion: 1,
+    ok: exitCode === 0,
+    command,
+    exitCode,
+    data: data ?? null,
+    ...(error === undefined ? {} : { error }),
+    warnings: [],
+  }
+  return `${JSON.stringify(body, null, 2)}\n`
+}
+
+/**
+ * `node strut migrate:status [--json]`: what setup runs against your own server to check the
+ * connection. Like the real framework (v2/app-runtime cd6f01e, checked 2026-11-27), a driver
+ * failure is `internal_error` with the driver's own message ("Unknown database 'x'",
+ * "Access denied for user ..."), and a fresh database lists every migration as pending.
+ */
+async function migrateStatus(root, env, json) {
+  let status
+  try {
+    const db = await openDatabase(root, env, 'migrate')
+    try {
+      const ran = await db
+        .column('SELECT name FROM migrations')
+        .then((names) => new Set(names))
+        .catch(() => new Set())
+      const names = migrationNames(root)
+      status = {
+        ran: names.filter((name) => ran.has(name)),
+        pending: names.filter((name) => !ran.has(name)),
+        drift: [],
+      }
+    } finally {
+      await db.close()
+    }
+  } catch (error) {
+    const message = `Unexpected error: ${error?.driverMessage ?? error?.message ?? String(error)}`
+    if (json) {
+      process.stdout.write(
+        envelope('migrate:status', 1, null, {
+          code: 'internal_error',
+          message,
+          hint: 'Run again with --verbose for the stack trace, and report the bug.',
+        }),
+      )
+    } else process.stderr.write(`error ${message}\n`)
+    return 1
+  }
+  if (json) process.stdout.write(envelope('migrate:status', 0, status))
+  else {
+    for (const name of status.ran) process.stdout.write(`  ran      ${name}\n`)
+    for (const name of status.pending) process.stdout.write(`  pending  ${name}\n`)
+  }
+  return 0
 }
 
 /** Run every migration in database/migrations that has not run yet, in file-name order. */
@@ -305,7 +345,7 @@ const HELP = `Usage: node strut <command>
   build                  Check the app loads and build the web UI (then: npm start)
   start                  Start the app server (production)
   migrate [--seed]       Run new migrations (and the seeders)
-  db:prepare             Check your own database server, create the databases (setup runs it)
+  migrate:status         Show ran and pending migrations (setup runs it to check the connection)
   db:seed                Run the seeders (development only)
   user:password <email>  Set a new one-time password and show it once
   test                   Run the tests
@@ -315,7 +355,7 @@ const HELP = `Usage: node strut <command>
   list                   Show this list (help is an alias)
 
 Coming with the framework (the spike's stand-in exits with code 2 and changes nothing):
-  design:use <name>, token:create, docker:prod, add, install:<name>, user:create, make:model
+  design:use <name>, token:create, add, install:<name>, user:create, make:model
 `
 
 /**
@@ -325,7 +365,6 @@ Coming with the framework (the spike's stand-in exits with code 2 and changes no
 const COMING = {
   'design:use': 'switch the UI design package and update config/ui.ts',
   'token:create': 'create an API token',
-  'docker:prod': 'write the production Dockerfile and .dockerignore',
   add: 'add a package from the catalogue',
   'user:create': 'create a user (a production admin: --password-env)',
   'make:model': 'generate a model, its migration and factory',
@@ -405,8 +444,8 @@ export async function run(argv, { root }) {
         if (rest.includes('--seed'))
           await withDatabase(root, env, 'app', (db) => seed(root, db, env))
         return 0
-      case 'db:prepare':
-        return await dbPrepare(env, rest.includes('--json'))
+      case 'migrate:status':
+        return await migrateStatus(root, env, rest.includes('--json'))
       case 'db:seed':
         await withDatabase(root, env, 'app', (db) => seed(root, db, env))
         return 0
@@ -445,11 +484,6 @@ export async function run(argv, { root }) {
       }
     }
   } catch (error) {
-    if (error instanceof DatabaseError && rest.includes('--json')) {
-      process.stdout.write(
-        `STRUT_DB_PREPARE ${JSON.stringify({ ok: false, kind: error.kind, message: error.message })}\n`,
-      )
-    }
     process.stderr.write(`${error.message}\n`)
     return error instanceof CommandError || error instanceof DatabaseError ? error.code : 1
   }

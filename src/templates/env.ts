@@ -4,7 +4,11 @@
  * with every secret empty. One description here then renders both files from it (skeleton
  * INSTALLER.md §3): `.env` gets this machine's local values, `.env.example` keeps its safe values,
  * and keys the skeleton does not have yet (Docker mode, mail, the first admin, AI) are appended to
- * both under their own heading.
+ * both under their own heading, with a comment line where one is needed.
+ *
+ * Decision #132: every key the framework, the config files and `@strutvane/redis` read is listed
+ * in every setup, with a value that works without a server (or empty), so an app's `.env` is the
+ * complete list of what it can configure (test/env-keys.test.ts).
  *
  * Generated secrets are written **empty** here; the "secrets" setup step fills them into `.env`
  * only. A database password the user typed (their own server, no Docker) is the one value written
@@ -35,6 +39,11 @@ export interface EnvVar {
    * (`APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=info`).
    */
   readonly localOnly?: boolean
+  /**
+   * One line written above the key when it is appended (the skeleton's own keys keep the
+   * skeleton's comments). Plain text, no line breaks.
+   */
+  readonly comment?: string
 }
 
 /** A titled block of variables. */
@@ -97,6 +106,7 @@ export function buildEnvSections(options: ProjectOptions, typed: TypedSecrets = 
     database(options, typed),
     logging(),
     storage(options),
+    redis(),
     mail(options),
     docker(options),
     auth(options),
@@ -115,6 +125,12 @@ function application(options: ProjectOptions): EnvSection {
       { key: 'APP_DEBUG', value: 'true', localOnly: true },
       { key: 'APP_URL', value: `http://localhost:${DEFAULT_PORTS.app}` },
       { key: 'APP_PORT', value: String(DEFAULT_PORTS.app) },
+      {
+        key: 'TRUST_PROXY',
+        value: '0',
+        comment:
+          'Proxies you run in front of the app (0 = none). Never empty: that stops the boot.',
+      },
     ],
   }
 }
@@ -164,6 +180,17 @@ function database(options: ProjectOptions, typed: TypedSecrets): EnvSection {
         { key: 'DB_DATABASE', value: 'database/database.sqlite' },
         // Tests get their own database, so `npm test` never touches your local data.
         { key: 'DB_TEST_DATABASE', value: 'database/testing.sqlite' },
+        // Decision #132: the server keys are listed too, with values that need no server.
+        { key: 'DB_HOST', value: '127.0.0.1' },
+        { key: 'DB_PORT', value: '' },
+        { key: 'DB_USERNAME', value: '' },
+        { key: 'DB_PASSWORD', value: '' },
+        { key: 'DB_URL', value: '' },
+        { key: 'DB_SOCKET', value: '' },
+        { key: 'DB_SSLMODE', value: '' },
+        { key: 'DB_SSL_CA', value: '' },
+        ...migrationKeys(),
+        ...databaseTuning(),
       ],
     }
   }
@@ -171,21 +198,27 @@ function database(options: ProjectOptions, typed: TypedSecrets): EnvSection {
     // The user's own server: their details, their password (typed, never generated).
     // Your own server (XAMPP, WAMP, MAMP, Laragon, Postgres.app, a local install, remote/cloud).
     const { host, port, database: name, username, socket, sslMode, sslCa } = options.connection
-    const vars: EnvVar[] = [
-      { key: 'DB_CONNECTION', value: connectionName(options.database) },
-      { key: 'DB_HOST', value: host },
-      { key: 'DB_PORT', value: String(port) },
-      { key: 'DB_DATABASE', value: name },
-      { key: 'DB_TEST_DATABASE', value: `${name.slice(0, 59)}_test` },
-      { key: 'DB_USERNAME', value: username },
-      { key: 'DB_PASSWORD', value: typed.dbPassword ?? '', example: '' },
-      { key: 'DB_SSLMODE', value: sslMode },
-    ]
-    if (socket !== undefined) vars.push({ key: 'DB_SOCKET', value: socket })
-    if (sslCa !== undefined) vars.push({ key: 'DB_SSL_CA', value: sslCa })
-    // A URL wins over the separate keys; it holds the password, so the example stays empty.
-    if (typed.dbUrl !== undefined) vars.push({ key: 'DB_URL', value: typed.dbUrl, example: '' })
-    return { title: 'Database', vars }
+    return {
+      title: 'Database',
+      vars: [
+        { key: 'DB_CONNECTION', value: connectionName(options.database) },
+        { key: 'DB_HOST', value: host },
+        { key: 'DB_PORT', value: String(port) },
+        { key: 'DB_DATABASE', value: name },
+        { key: 'DB_TEST_DATABASE', value: `${name.slice(0, 59)}_test` },
+        { key: 'DB_USERNAME', value: username },
+        { key: 'DB_PASSWORD', value: typed.dbPassword ?? '', example: '' },
+        // A URL wins over the separate keys; it holds the password, so the example stays empty.
+        { key: 'DB_URL', value: typed.dbUrl ?? '', example: '' },
+        { key: 'DB_SOCKET', value: socket ?? '' },
+        { key: 'DB_SSLMODE', value: sslMode },
+        { key: 'DB_SSL_CA', value: sslCa ?? '' },
+        // Your own server: setup creates no roles, so migrations use DB_USERNAME until you add
+        // an owner role here (the comment in .env says how).
+        ...migrationKeys(),
+        ...databaseTuning(),
+      ],
+    }
   }
   return dockerDatabase(options)
 }
@@ -199,31 +232,106 @@ function dockerDatabase(options: ProjectOptions): EnvSection {
     { key: 'DB_CONNECTION', value: connectionName(server) },
     { key: 'DB_HOST', value: 'db' },
     { key: 'DB_PORT', value: port },
-    // The `db` container is only reachable on the private compose network and serves no TLS;
-    // without this the framework's production-safe default asks for TLS and every connection fails.
+    // The `db` container is only reachable on the private compose network and serves no TLS.
+    // The framework allows any mode outside production (APP_ENV=local in .env); in production a
+    // host like `db` needs TLS or DB_UNSAFE_NO_TLS=true, so the example's values fail closed.
     { key: 'DB_SSLMODE', value: 'disable' },
     { key: 'FORWARD_DB_PORT', value: port },
     { key: 'DB_DATABASE', value: id },
     // Created next to the dev database on first start, so tests never touch local data.
     { key: 'DB_TEST_DATABASE', value: testDatabaseName(options.name) },
+    { key: 'DB_URL', value: '' },
+    { key: 'DB_SOCKET', value: '' },
+    { key: 'DB_SSL_CA', value: '' },
   ]
   if (server === 'postgres') {
-    // Two roles (security review F-20): the app connects as a plain role (NOSUPERUSER,
-    // NOBYPASSRLS, not the table owner), so row-level security really applies; migrations run as
-    // the owner role.
+    // Two roles (security review F-20), created by docker/initdb/create-roles.sh from these keys:
+    // the app connects as a plain role (NOSUPERUSER, NOBYPASSRLS, owns nothing), so row-level
+    // security really applies; `node strut migrate`, `migrate:*` and `db:seed` connect as the
+    // owner role (the framework's DB_MIGRATION_USERNAME / DB_MIGRATION_PASSWORD).
     const roles = postgresRoles(options.name)
     vars.push(
       { key: 'DB_USERNAME', value: roles.app },
       { key: 'DB_PASSWORD', value: '', secret: true },
+      { key: 'DB_MIGRATION_URL', value: '' },
       { key: 'DB_MIGRATION_USERNAME', value: roles.owner },
       { key: 'DB_MIGRATION_PASSWORD', value: '', secret: true },
     )
   } else {
-    vars.push({ key: 'DB_USERNAME', value: id }, { key: 'DB_PASSWORD', value: '', secret: true })
+    // MySQL: one login for the app and migrations (row-level security is PostgreSQL's).
+    vars.push(
+      { key: 'DB_USERNAME', value: id },
+      { key: 'DB_PASSWORD', value: '', secret: true },
+      ...migrationKeys(),
+    )
   }
+  vars.push(...databaseTuning())
   // The images need an administrator password; we generate one and the app never uses it.
   vars.push({ key: 'DB_ROOT_PASSWORD', value: '', secret: true })
   return { title: 'Database', appendTitle: 'Database (Docker mode)', vars }
+}
+
+/**
+ * The owner role for migrations, left empty: `node strut migrate`, `migrate:*` and `db:seed`
+ * then use DB_USERNAME. Set them to an owner role so the app's login owns no table.
+ */
+function migrationKeys(): EnvVar[] {
+  return [
+    {
+      key: 'DB_MIGRATION_URL',
+      value: '',
+      comment:
+        'The owner role, used only by migrate, migrate:* and db:seed (empty: they use DB_USERNAME). Set it so the app login owns no table.',
+    },
+    { key: 'DB_MIGRATION_USERNAME', value: '' },
+    { key: 'DB_MIGRATION_PASSWORD', value: '' },
+  ]
+}
+
+/** Timeouts and the production opt-outs every database setup lists (decision #132). */
+function databaseTuning(): EnvVar[] {
+  return [
+    { key: 'DB_MIGRATION_LOCK_TIMEOUT', value: '10s' },
+    { key: 'DB_MIGRATION_REPLAY_TIMEOUT', value: '10s' },
+    {
+      key: 'DB_UNSAFE_NO_TLS',
+      value: '',
+      comment:
+        'Production opt-outs, leave empty: true accepts plain text to another machine, or a privileged PostgreSQL login.',
+    },
+    { key: 'DB_UNSAFE_PRIVILEGED_ROLE', value: '' },
+  ]
+}
+
+/**
+ * Redis (decision #132: always listed; decision #135: `REDIS_PREFIX` is `<app>:<environment>:`,
+ * empty builds it from APP_NAME and APP_ENV). Read only by `@strutvane/redis`; the values work
+ * for a Redis on this machine, and the secrets stay empty.
+ */
+function redis(): EnvSection {
+  return {
+    title: 'Redis',
+    appendTitle: 'Redis (used only once @strutvane/redis is installed: node strut add redis)',
+    vars: [
+      { key: 'REDIS_URL', value: '' },
+      { key: 'REDIS_HOST', value: '127.0.0.1' },
+      { key: 'REDIS_PORT', value: '6379' },
+      { key: 'REDIS_USERNAME', value: '' },
+      { key: 'REDIS_PASSWORD', value: '' },
+      { key: 'REDIS_DB', value: '0' },
+      { key: 'REDIS_TLS', value: '' },
+      { key: 'REDIS_TLS_CA', value: '' },
+      { key: 'REDIS_TLS_SERVERNAME', value: '' },
+      { key: 'REDIS_ALLOW_NO_PASSWORD', value: '' },
+      {
+        key: 'REDIS_PREFIX',
+        value: '',
+        comment: 'Two parts, <app>:<environment>: (empty: built from APP_NAME and APP_ENV).',
+      },
+      { key: 'REDIS_CONNECT_TIMEOUT', value: '5000' },
+      { key: 'REDIS_COMMAND_TIMEOUT', value: '5000' },
+    ],
+  }
 }
 
 function mail(options: ProjectOptions): EnvSection {
@@ -328,7 +436,12 @@ export function renderEnvFiles(template: string, sections: readonly EnvSection[]
             ? ''
             : (variable.example ?? variable.value)
         if (present) text = setEnvValue(text, variable.key, value)
-        else lines.push(`${variable.key}=${formatEnvValue(value)}`)
+        else {
+          // One comment line: any line break in it would end the comment and start a key.
+          if (variable.comment !== undefined)
+            lines.push(`# ${variable.comment.replace(/\s+/g, ' ')}`)
+          lines.push(`${variable.key}=${formatEnvValue(value)}`)
+        }
       }
       if (lines.length > 0)
         appended.push([`# ${section.appendTitle ?? section.title}`, ...lines].join('\n'))

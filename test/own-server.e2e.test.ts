@@ -7,6 +7,10 @@
  * Isolation: unique container names (`s13own-<kind>-<pid>-<random>`), ports chosen by Docker on
  * 127.0.0.1, everything removed in afterAll. Skipped unless Docker runs Linux containers here.
  * The drivers (mysql2, pg) are installed from the npm registry, like a real first run.
+ *
+ * Setup only CHECKS your own server (`node strut migrate:status --json`): it never creates a
+ * database. A missing one stops setup with the SQL to run once; the tests run it as the
+ * administrator, then resume with `npm run setup` (`--resume`).
  */
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -188,7 +192,31 @@ describe.runIf(dockerWorks)(
         sql,
       ])
 
-    it('MySQL: the database is missing, so setup creates it (and the test database), then migrates', () => {
+    /** The SQL lines setup printed for an administrator (the CREATE DATABASE ones). */
+    const printedSql = (output: string): string[] =>
+      output
+        .split(/\r?\n/)
+        .filter((line) => line.includes('CREATE DATABASE'))
+        .map((line) => line.replace(/^[^C]*/, '').trim())
+
+    const postgresSql = (sql: string, database = 'postgres') =>
+      docker([
+        'exec',
+        '-e',
+        `PGPASSWORD=${PG_PASSWORD}`,
+        postgres.name,
+        'psql',
+        '-h',
+        '127.0.0.1',
+        '-U',
+        'postgres',
+        '-d',
+        database,
+        '-tAc',
+        sql,
+      ])
+
+    it('MySQL: a missing database stops setup with the exact SQL (nothing is created); after an admin runs it, npm run setup finishes', () => {
       const run = install(
         'own-mysql',
         [
@@ -203,17 +231,25 @@ describe.runIf(dockerWorks)(
         ],
         { STRUT_DB_PASSWORD: ROOT_PASSWORD },
       )
-      expect(run.code, run.output).toBe(0)
+      expect(run.code, run.output).toBe(2)
       expect(run.output).toMatch(
-        /MySQL 8\.4\.\d+ at 127\.0\.0\.1:\d+; created own_mysql, own_mysql_test/,
+        /The database own_mysql on MySQL at 127\.0\.0\.1:\d+ does not exist yet/,
+      )
+      expect(mysqlSql("SHOW DATABASES LIKE 'own_mysql%'")).toBe('') // fail closed: nothing created
+      const sql = printedSql(run.output)
+      expect(sql).toEqual([
+        'CREATE DATABASE IF NOT EXISTS `own_mysql` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;',
+        'CREATE DATABASE IF NOT EXISTS `own_mysql_test` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;',
+      ])
+      for (const line of sql) mysqlSql(line)
+      const resumed = run.resume()
+      expect(resumed.code, resumed.output).toBe(0)
+      expect(resumed.output).toMatch(
+        /MySQL at 127\.0\.0\.1:\d+: connected, database own_mysql ready/,
       )
       expect(run.env().get('DB_CONNECTION')).toBe('mysql')
-      expect(mysqlSql("SHOW DATABASES LIKE 'own_mysql%'").split('\n').sort()).toEqual([
-        'own_mysql',
-        'own_mysql_test',
-      ])
       expect(mysqlSql('SELECT COUNT(*) FROM own_mysql.migrations')).toBe('1')
-      expect(run.output).not.toContain(ROOT_PASSWORD)
+      expect(`${run.output}${resumed.output}`).not.toContain(ROOT_PASSWORD)
     }, 600_000)
 
     it('MySQL: a wrong password stops with exit 2 and plain words, and the password is never shown', () => {
@@ -241,7 +277,7 @@ describe.runIf(dockerWorks)(
       ).not.toContain('Wrong-Pass-0815')
     }, 600_000)
 
-    it('MySQL: no right to create databases: prints the exact SQL, exit 2; after an admin runs it, npm run setup finishes', () => {
+    it('MySQL: a login without rights gets the SQL with a GRANT for the exact account; after an admin runs it, npm run setup finishes', () => {
       const run = install(
         'own-limited',
         [
@@ -257,21 +293,29 @@ describe.runIf(dockerWorks)(
         { STRUT_DB_PASSWORD: 'Lim-Pass-4711' },
       )
       expect(run.code, run.output).toBe(2)
-      const sql = run.output
-        .split(/\r?\n/)
-        .filter((line) => line.includes('CREATE DATABASE'))
-        .map((line) => line.replace(/^[^C]*/, '').trim())
+      const sql = printedSql(run.output)
       expect(sql).toEqual([
-        "CREATE DATABASE `own_limited` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON `own_limited`.* TO 'lim'@'%';",
-        "CREATE DATABASE `own_limited_test` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON `own_limited_test`.* TO 'lim'@'%';",
+        "CREATE DATABASE IF NOT EXISTS `own_limited` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON `own_limited`.* TO 'lim'@'%';",
+        "CREATE DATABASE IF NOT EXISTS `own_limited_test` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON `own_limited_test`.* TO 'lim'@'%';",
       ])
       for (const line of sql) mysqlSql(line)
       const resumed = run.resume()
       expect(resumed.code, resumed.output).toBe(0)
       expect(mysqlSql('SELECT COUNT(*) FROM own_limited.migrations')).toBe('1')
+      expect(`${run.output}${resumed.output}`).not.toContain('Lim-Pass-4711')
     }, 600_000)
 
-    it('MariaDB: detected from the server version (DB_CONNECTION=mariadb); an empty local root password works, with a warning', () => {
+    it('MariaDB: works as mysql (the framework reads MariaDB through it); an empty local root password works, with a warning', () => {
+      docker([
+        'exec',
+        mariadb.name,
+        'mariadb',
+        '-h',
+        '127.0.0.1',
+        '-uroot',
+        '-e',
+        'CREATE DATABASE own_maria',
+      ])
       const run = install('own-maria', [
         '--db',
         'mysql',
@@ -284,11 +328,12 @@ describe.runIf(dockerWorks)(
       ])
       expect(run.code, run.output).toBe(0)
       expect(run.output).toMatch(/No database password: fine for XAMPP/)
-      expect(run.output).toMatch(/MariaDB 11\.\d+\.\d+ at 127\.0\.0\.1/)
-      expect(run.env().get('DB_CONNECTION')).toBe('mariadb')
+      expect(run.output).toMatch(/MySQL at 127\.0\.0\.1:\d+: connected, database own_maria ready/)
+      expect(run.env().get('DB_CONNECTION')).toBe('mysql')
     }, 600_000)
 
     it('DB_URL (STRUT_DB_URL): parsed, written to .env only, never echoed', () => {
+      mysqlSql('CREATE DATABASE url_app')
       const url = `mysql://root:${ROOT_PASSWORD}@127.0.0.1:${mysql.port}/url_app`
       const run = install('own-url', ['--db', 'mysql'], { STRUT_DB_URL: url })
       expect(run.code, run.output).toBe(0)
@@ -299,10 +344,10 @@ describe.runIf(dockerWorks)(
       expect(readFileSync(join(run.directory, 'strutvane.json'), 'utf8')).not.toContain(
         ROOT_PASSWORD,
       )
-      expect(mysqlSql("SHOW DATABASES LIKE 'url_app'")).toBe('url_app')
+      expect(mysqlSql('SELECT COUNT(*) FROM url_app.migrations')).toBe('1')
     }, 600_000)
 
-    it('PostgreSQL as superuser: creates an owner and a plain app role, so row-level security applies to the app', () => {
+    it('PostgreSQL: a missing database stops setup with CREATE DATABASE lines; after an admin runs them, npm run setup finishes', () => {
       const run = install(
         'own-pg',
         [
@@ -317,38 +362,20 @@ describe.runIf(dockerWorks)(
         ],
         { STRUT_DB_PASSWORD: PG_PASSWORD },
       )
-      expect(run.code, run.output).toBe(0)
+      expect(run.code, run.output).toBe(2)
+      const sql = printedSql(run.output)
+      expect(sql).toEqual(['CREATE DATABASE "own_pg";', 'CREATE DATABASE "own_pg_test";'])
+      expect(postgresSql("SELECT count(*) FROM pg_database WHERE datname LIKE 'own_pg%'")).toBe('0')
+      for (const line of sql) postgresSql(line)
+      const resumed = run.resume()
+      expect(resumed.code, resumed.output).toBe(0)
       const env = run.env()
       expect(env.get('DB_CONNECTION')).toBe('pgsql')
-      expect(env.get('DB_USERNAME')).toBe('own_pg_app')
-      expect(env.get('DB_MIGRATION_USERNAME')).toBe('own_pg_owner')
-      expect(env.get('DB_PASSWORD')).not.toBe(PG_PASSWORD) // the superuser login is not kept
-      const asApp = (sql: string) =>
-        docker([
-          'exec',
-          '-e',
-          `PGPASSWORD=${env.get('DB_PASSWORD') ?? ''}`,
-          postgres.name,
-          'psql',
-          '-h',
-          '127.0.0.1',
-          '-U',
-          'own_pg_app',
-          '-d',
-          'own_pg',
-          '-tAc',
-          sql,
-        ])
+      expect(env.get('DB_USERNAME')).toBe('postgres') // the login you typed: nothing is swapped
       expect(
-        asApp('SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user'),
-      ).toBe('f|f')
-      expect(asApp("SELECT tableowner FROM pg_tables WHERE tablename = 'migrations'")).toBe(
-        'own_pg_owner',
-      )
-      expect(asApp("SELECT datname FROM pg_database WHERE datname = 'own_pg_test'")).toBe(
-        'own_pg_test',
-      )
-      expect(run.output).not.toContain(PG_PASSWORD)
+        postgresSql("SELECT count(*) FROM pg_tables WHERE tablename = 'migrations'", 'own_pg'),
+      ).toBe('1')
+      expect(`${run.output}${resumed.output}`).not.toContain(PG_PASSWORD)
     }, 600_000)
   },
 )

@@ -15,7 +15,8 @@ The v2 installer: `npm create strutvane@next my-app` (`@latest` from 1.0) (hub b
 ## Status
 
 - **v2, `0.2.0-next.N`, lockstep with the core train (decision #128).** Changesets is in pre mode (`next`); changesets are `minor` before 1.0. Printed commands use `releaseTag()` (`@next` for a pre-release). The release gates are hub `docs/19-production-readiness.md` (R1–R9); evidence goes in `RELEASE-READINESS.md`.
-- Generated apps depend on `@strutvane/framework` `^0.2.0-next.0` (and the core train at the same range). Until those are on npm, real installs stop at the install step; the end-to-end tests use local stand-ins (`STRUT_LOCAL_PACKAGES`, `test/fixtures/packages`).
+- Generated apps depend on `@strutvane/framework` `^0.2.0-next.0` (and the core train at the same range, except `@strutvane/auth`, whose floor is `AUTH_RANGE`, `^0.2.0-next.3`: the first under `/api/v1/auth`). They are on npm (2026-11-30: framework 0.2.0-next.4, auth 0.2.0-next.3, ui 0.2.0-next.2), and a real install from the registry works; the end-to-end tests still use local stand-ins (`STRUT_LOCAL_PACKAGES`, `test/fixtures/packages`) so they stay fast and independent of the registry. Keep the stand-ins in step with the shapes the vendored skeleton uses (for example `Model.query().where().exists()`, `@strutvane/auth/provider`, `withRouting({ apiPrefix })`).
+- The API prefix (`/api/v1`) is the skeleton's (`bootstrap/app.ts` `apiPrefix`); `skeletonApiPrefix()` reads it, and `config/api.ts` and `AGENTS.md` follow it.
 - npm only (`npm ci`, `npm run ci`); no pnpm.
 
 ## Code map (`src/`, one concept per file)
@@ -30,9 +31,9 @@ The v2 installer: `npm create strutvane@next my-app` (`@latest` from 1.0) (hub b
 | `args.ts`, `swallowed-flags.ts` | Flags (from the registry), and npm's swallowed-flag detection |
 | `main.ts`, `cli.ts` | The flow, `--resume` (also a fresh clone from `strutvane.json`); `cli.ts` only wires the process |
 | `setup-state.ts` | `.strutvane/local/setup.json`, or `strutvane.json` for a fresh clone |
-| `steps/*` | files, secrets, ports, database (Docker or your own server), install, migrate, git; recovery choices |
+| `steps/*` | files, secrets, ports, database (Docker or your own server), install, migrate, git; recovery choices. Your own server is only checked (`node strut migrate:status --json`, `own-server-check.ts`): the framework creates no databases, so a missing one stops setup with the exact SQL |
 | `skeleton/app.ts`, `skeleton/vendor-record.ts` | The app is rendered from the vendored strutvane-skeleton (`skeleton/` at the repo root, pinned in `skeleton/vendor.json`, refreshed only by `npm run vendor:skeleton`) with the skeleton's own `renderSkeleton`/`resolveAnswers` |
-| `templates/*` | What the installer adds on top (pure functions): `project.ts` (assembly, deps), `app-files.ts` (answer-only configs, `config/auth.ts`/`tenancy.ts` generators, admin seeder), `env.ts` (merge onto the skeleton's `.env.example`), `compose.ts`, `workflow-files.ts` |
+| `templates/*` | What the installer adds on top (pure functions): `project.ts` (assembly, deps), `app-files.ts` (answer-only configs, `config/auth.ts`/`tenancy.ts` generators, admin seeder), `auth-roles.ts` (the role map in `config/auth.ts`: explicit scopes, `admin` platform-only, team roles and `owner` `scope: 'tenant'` with teams), `env.ts` (merge onto the skeleton's `.env.example`), `compose.ts`, `workflow-files.ts` |
 
 ## Key behaviours to keep (tests enforce them)
 
@@ -41,6 +42,7 @@ The v2 installer: `npm create strutvane@next my-app` (`@latest` from 1.0) (hub b
 - Secrets never reach a flag, `strutvane.json`, `setup.json`, `.env.example`, the review or the log.
 - File names: models plain, everything else dot-suffixed (`user.policy.ts`, `database.seeder.ts` with `strut:seeders` markers). Vitest tests. `DB_CONNECTION=pgsql`. `/up` JSON. `migrations` table. SQLite at `database/database.sqlite`.
 - The end-to-end suites use throw-away, uniquely named containers and remove them; never touch other stacks.
+- Every `node strut <command>` the installer prints, writes or runs exists in the framework, `@strutvane/auth` or `strut.js` (`test/printed-commands.test.ts`, lists in `test/fixtures/framework-commands.ts`; the few known gaps are listed there and must shrink).
 
 ## Commands
 

@@ -284,7 +284,13 @@ describe('real end-to-end run (SQLite, no Docker)', () => {
         env,
       )
       expect(approve.code, approve.output).toBe(0)
-      expect(JSON.parse(readFileSync(manifestPath, 'utf8')).allowScripts).not.toEqual({})
+      const approved = JSON.parse(readFileSync(manifestPath, 'utf8')).allowScripts as Record<
+        string,
+        boolean
+      >
+      // npm added an approval for canary; the app's own refusals are still there.
+      expect(Object.values(approved).filter((value) => value === true)).toHaveLength(1)
+      expect(approved['fsevents']).toBe(false)
       const rebuild = run(
         process.execPath,
         [NPM, 'rebuild', 'canary', '--ignore-scripts=false'],
@@ -346,7 +352,7 @@ describe('real end-to-end run (SQLite, no Docker)', () => {
     expect(run(process.execPath, ['strut.js', 'help'], directory, env).output).toBe(list.output)
     const tests = run(process.execPath, [NPM, 'test'], directory, env)
     expect(tests.code, tests.output).toBe(0)
-    // The skeleton's own tests: the booted app answers /up, /api/health and a 404.
+    // The skeleton's own tests: the booted app answers /up, /api/v1/health and a 404.
     expect(tests.output).toMatch(/Tests\s+4 passed/)
 
     const port = Number(parseEnv(readFileSync(join(directory, '.env'), 'utf8')).get('APP_PORT'))
@@ -358,7 +364,9 @@ describe('real end-to-end run (SQLite, no Docker)', () => {
     const home = await get(port, '/', `localhost:${port}`)
     expect(home.status).toBe(200)
     expect(home.body).toContain('acme-e2e')
-    expect((await get(port, '/api/health', `127.0.0.1:${port}`)).body).toBe('{"status":"ok"}')
+    // The API lives under the skeleton's apiPrefix (/api/v1); /api alone is not an API route.
+    expect((await get(port, '/api/v1/health', `127.0.0.1:${port}`)).body).toBe('{"status":"ok"}')
+    expect((await get(port, '/api/health', `127.0.0.1:${port}`)).status).toBe(404)
     // The health route answers JSON to GET and HEAD (#45).
     const up = await get(port, '/up', `localhost:${port}`)
     expect(up).toMatchObject({ status: 200, body: '{"status":"ok"}' })

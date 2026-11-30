@@ -143,7 +143,8 @@ Works on Kubernetes, Fly, Cloud Run, ECS and any container host. The \`Dockerfil
 separate stage, ships the app's sources (Node runs the TypeScript directly), the built UI in
 \`dist/\` and production dependencies, runs \`node strut start\` as the non-root \`node\` user and
 checks \`/up\`. \`.dockerignore\` keeps \`.env*\`, \`.git\`, \`node_modules\`, \`storage/\`
-and tests out of the image. Regenerate both files later with \`node strut docker:prod\`.
+and tests out of the image. Both files are yours: edit them as the app grows (nothing regenerates
+or overwrites them).
 
 ${common}
 `
@@ -170,7 +171,8 @@ function dockerfile(options: ProjectOptions): string {
   const node = `node:${CONTAINER_NODE_MAJOR}-bookworm-slim`
   return `# Production image for ${options.name} (ADR-0021: committed because you chose "Docker image").
 # Secrets are never copied in: .dockerignore excludes every .env* file, and the platform passes
-# settings as environment variables when the container starts. Regenerate: node strut docker:prod
+# settings as environment variables when the container starts. This file is yours to edit:
+# nothing regenerates or overwrites it.
 # No "# syntax=" line on purpose: it would fetch an unpinned build frontend from a registry on
 # every build; nothing here needs more than the builder's own Dockerfile support.
 

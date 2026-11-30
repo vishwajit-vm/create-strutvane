@@ -1,3 +1,319 @@
+# NEXT.md: create-strutvane `release/0.2.0-next.3` → version 0.2.0-next.5: skeleton ad1fe26 + `/api/v1` (2026-11-30)
+
+## Done
+- **Skeleton pin moved** from ea31741 (18 Nov) to strutvane-skeleton `main`
+  **ad1fe2618fa0e972cbc0add75800c82d6062fcc8** (the integrated v2 template), pinned to the full sha
+  (`node scripts/vendor-skeleton.ts --repo ../../skeleton --ref <full sha>`; the pin test refuses a
+  short ref). It brings the role maps with scopes, every framework env key, the re-runnable
+  sample-user seeder, the auth provider in `bootstrap/providers.ts`, `/api/v1`, `.gitattributes`,
+  `storage/app/private`, and the `.npmrc` that exempts `strutvane`/`create-strutvane` from
+  `min-release-age` plus `prefer-online=true` (`test/env-and-templates.test.ts` checks those lines).
+- **API prefix `/api/v1`** (decision for now: follow the skeleton). The installer no longer has
+  its own prefix: `skeletonApiPrefix()` (`src/skeleton/app.ts`) reads the `apiPrefix` of the
+  rendered skeleton's `bootstrap/app.ts` `withRouting(...)` (comments ignored). If none is named,
+  it uses the framework's default `/api`. It fails closed when there is no `bootstrap/app.ts`.
+  What follows the prefix:
+  - `config/api.ts`: `prefix`, the public route `<prefix>/health`, and the comment;
+  - `AGENTS.md`: "served under /api/v1";
+  - the README says `/api/v1`;
+  - the e2e dev-server check asks for `/api/v1/health` and expects `/api/health` to be 404.
+
+  **The lead may still choose `/api`:** that is one change in the skeleton (`apiPrefix` in
+  `bootstrap/app.ts`, plus its comments, `VITE_API_URL`, `routes/api.ts` and the health test),
+  then a re-vendor here. The installer code follows on its own. Only the `/api/v1` literals in
+  `test/generated-files.test.ts` and `test/e2e.test.ts` need editing.
+- **`AUTH_RANGE` raised to `^0.2.0-next.3`.** Checked in the published tarballs: 0.2.0-next.3 is
+  the first auth that serves under `/api/v1/auth` (its `apiBase()`). 0.2.0-next.2 answers at
+  `/api/auth`, so the UI (`VITE_API_URL` = `/api/v1`) would get 404s.
+- **Test stand-ins** (`test/fixtures/packages`) now match the shapes the new skeleton uses. Their
+  old shapes caused every e2e and Docker e2e failure (details below).
+- **Changesets:** `skeleton-ad1fe26.md` and `api-v1-prefix.md`, plus the lead's
+  `npm-latest-own-packages.md`, went into ONE `npx changeset version` → **0.2.0-next.5**. The
+  earlier uncommitted next.5 bump was undone first, so all three land in one version. npm has
+  only reserved, 0.0.0-stage and 0.1.0-next.0 of create-strutvane, so next.3, next.4 and next.5
+  are all unpublished.
+- **CLAUDE.md:** auth floor, the packages now on npm, stand-ins must follow the skeleton, the
+  prefix rule.
+
+## Cause and fix per failing test (the 13 failures in the first run after vendoring)
+- **`vendored-skeleton`, "pinned to a full commit":** the ref was the short `ad1fe2618fa0`.
+  Re-vendored with the full sha.
+- **`generated-files`, "#33 /api, never /api/v1":** this was the old decision. The test is
+  rewritten as "one prefix, /api/v1, in every file that names it", for four answer sets:
+  - it checks bootstrap, `config/api.ts`, AGENTS.md, the health test and the UI default;
+  - no `/api/...` without a version appears in app, routes, config, resources, tests,
+    bootstrap, AGENTS or README.
+
+  Three new `skeletonApiPrefix` tests cover quotes, the default with a comment present, and
+  failing closed.
+- **`e2e.test.ts` (7) and `docker.e2e.test.ts` (4):** the test-only stand-in framework and auth
+  lacked what the new skeleton calls:
+  - `User.query().where().exists()` in the re-runnable seeder. The error was "User.query is not a
+    function": the seed failed and setup stopped at migrate. Git, resume, fresh clone, re-seed,
+    production start and Docker then failed in turn.
+  - `UserFactory.create({ email })` overrides.
+  - `@strutvane/auth/provider`. The error was "./provider is not exported", which failed the
+    generated app's own `npm test`.
+  - `withRouting({ apiPrefix })`, and provider objects: the real auth provider is an object, not
+    a class.
+
+  Fixed in `test/fixtures/packages/strutvane-framework/{database,app}.js` and the new
+  `strutvane-auth/provider.js`. No installer code and no security assertion changed for these.
+  The installer itself was fine: a real install from npm worked before the stand-in fix (below).
+- **`tests/feature/health.test.ts`:** NOT collected by the installer's Vitest, whose include is
+  `test/**` and `src/**`. That failure was the generated app's own `npm test` output, printed
+  inside the e2e assertion message. It had the same cause (`./provider` missing in the stand-in),
+  so no include/exclude change was needed.
+- **The auth 0.2.0-next.4 bug** (`auth:user:create` keeps accounts in memory) caused none of
+  these. The installer never runs `auth:user:create`; the first admin comes from
+  `createFirstAdmin()` in the seeder.
+
+## Real install from npm (no stand-ins), 2026-11-30, this agent
+Command: `node src/cli.ts realapp --db sqlite --no-docker --yes` in a scratch folder. Installed
+from npm: framework 0.2.0-next.4, auth 0.2.0-next.3, ui 0.2.0-next.2, design-crisp 0.2.0-next.1.
+- Exit 0; 4 migrations; the admin and 5 sample users are in SQLite.
+- `npm test`: 4 passed.
+- `node strut db:seed` again: "Admin exists (unchanged)", exit 0.
+- After a fresh `migrate --seed` with a known one-time password, `node strut start`:
+  - `POST /api/v1/auth/sign-in` returned **200** with a session cookie;
+  - `/api/v1/health` returned `{"status":"ok"}`.
+
+## Results (*agent-reported*; coordinator re-run pending)
+- `npm ci` OK, then `npm run ci` 3× in a row (logs `../_test-logs/installer-1130c-gate-{1,2,3}.log`).
+  Every run: lint (1 old warning, `env-and-templates.test.ts:43`), typecheck, **576 passed,
+  4 skipped**, 28 files passed and 1 skipped, build OK.
+
+  | Run | Coverage (stmts / branches / funcs / lines) | Time |
+  |---|---|---|
+  | 1 | 93.73 / 86.82 / 95.39 / 94.48 | 383 s |
+  | 2 | 93.69 / 86.73 / 95.39 / 94.48 | 343 s |
+  | 3 | 93.73 / 86.77 / 95.39 / 94.48 | 320 s |
+
+  Docker was up and its containers reached the npm registry. The Docker e2e passed inside the
+  gate, and on its own run before it (4 passed, 1 skipped: the "no Docker" variant).
+- An earlier series (`installer-1130b-*`) went green, green, then red. Its run 3 took 5,820 s
+  instead of about 350 s: the machine stalled or slept, a Vitest worker failed to start, and one
+  seeder test timed out at 120 s. Keep-awake was requested and the whole series was re-run,
+  giving the green 3× above.
+- **Not mine, left alone:** containers `s13-sqlite-ofo-ebht-app-1` and `-mailpit-1` were already
+  running (for hours) before these runs. They look like leftovers from an interrupted docker e2e
+  run; whoever started that run should remove them.
+
+## Skeleton changes to make (described, not done here)
+- **`template/package.json`, `@strutvane/auth`:** `^0.2.0-next.2` → `^0.2.0-next.3`. The
+  skeleton uses `/api/v1`, and auth next.2 serves `/api/auth`. Generated apps are already right,
+  because the installer writes `AUTH_RANGE`.
+- **The framework floor in `template/package.json` and `skeleton.json`:** `^0.2.0-next.0` names
+  a version npm never had (published: next.1, next.2, next.4). Consider raising it to the oldest
+  framework the template really boots on. It stays `^0.2.0-next.0` here because the installer's
+  `FRAMEWORK_RANGE` is shared with ui and the designs, and design-crisp is still at next.1.
+
+## Next
+- Coordinator: re-run the gate 3× and review the commit; push, open a PR to `main` (PR-only),
+  then release.
+- If the lead picks `/api` instead: change the skeleton, re-vendor, update the two test literals.
+
+## How to verify
+```bash
+npm ci
+npm run ci
+STRUT_SKELETON_REPO=../../skeleton npx vitest run test/vendored-skeleton.test.ts   # pin vs git
+npx vitest run test/e2e.test.ts test/docker.e2e.test.ts                          # the second needs Docker
+```
+
+---
+
+# NEXT.md: create-strutvane `release/0.2.0-next.3`: every `.env` key, decision #132 (2026-11-27, UNCOMMITTED on 1a790ae)
+
+Framework side: `v2/env-connections` (worktree `strutvane-work/fw-env`, uncommitted), which adds
+`DB_MIGRATION_URL/USERNAME/PASSWORD` (used by migrate/migrate:*/db:seed),
+`DB_MIGRATION_REPLAY_TIMEOUT`, `DB_UNSAFE_NO_TLS`, `DB_UNSAFE_PRIVILEGED_ROLE`, `DB_<NAME>_*` and
+the TLS rules. That resolves the earlier "framework reads no DB_MIGRATION_* key" gap for
+Docker-mode PostgreSQL.
+
+## Done
+- `src/templates/env.ts`:
+  - every setup (Docker MySQL/PostgreSQL/SQLite, SQLite without Docker, your own server) lists
+    all 18 default-connection keys, with values that need no server or empty; secrets stay empty
+    here and are filled into `.env` only by the secrets step;
+  - Docker PostgreSQL: `DB_USERNAME` = the plain app role, `DB_MIGRATION_USERNAME` = the owner
+    role, `DB_MIGRATION_PASSWORD` a generated secret: exactly the keys
+    `docker/initdb/create-roles.sh` creates the roles from (now read by the framework too).
+    Docker MySQL and your own server: `DB_MIGRATION_*` empty with a comment (migrations use
+    `DB_USERNAME`). Docker keeps `DB_SSLMODE=disable` (allowed outside production; the comment
+    says production needs TLS or `DB_UNSAFE_NO_TLS`);
+  - `TRUST_PROXY=0` (empty stops the boot) and a Redis section (13 keys, `REDIS_PREFIX` empty,
+    heading says `@strutvane/redis` is needed: `node strut add redis`);
+  - `EnvVar.comment`: a one-line comment written above an appended key (line breaks folded).
+- `src/steps/sqlite-fallback.ts`: "Continue without Docker (SQLite)" keeps the database keys
+  listed with values that need no server (the old value stays as a comment above); only the
+  Docker-only keys are commented out. "Use my own server" now writes the owner-role keys empty
+  instead of commenting them out.
+- Tests: `test/env-keys.test.ts` (new, 15): every key (the vendored skeleton's config reads + the
+  framework's + Redis') set exactly once in `.env` and `.env.example` for 6 setups; no secret in
+  the example; TRUST_PROXY/timeouts/opt-outs/Redis values; Docker PostgreSQL owner/app roles
+  match compose + init script; owner-role keys empty with a comment elsewhere.
+  `test/fixtures/framework-env-keys.ts` (copy of the skeleton's list, with sources).
+  `recovery-and-resume.test.ts` and `own-server.test.ts` updated (keys listed, not commented).
+- Not here: the commented `DB_<NAME>_*` example and the per-key comments come from the skeleton's
+  `.env.example`. The vendored copy (ea31741) predates them, so they appear once the pin moves
+  (`npm run vendor:skeleton -- --ref <commit>`). Until then the installer appends the missing
+  keys itself (with short comments), which is why its tests pass on the old pin.
+- Mail: the installer still writes `MAIL_MAILER/HOST/PORT` (for Mailpit); no package reads them
+  yet (the framework's Mail arrives in 0.3). Left as they were.
+
+## Results (#132; this agent, coordinator re-run pending)
+- Env-related files (`env-keys`, `env-and-templates`, `skeleton-render`, `own-server`,
+  `recovery-and-resume`, `generated-files`, `printed-commands`) 3x: 137/137 each time.
+- Full gate once (`npm ci` OK, `npm run ci`): lint + typecheck green; tests **569 passed,
+  4 failed, 4 skipped**; exit 1. All 4 failures are `docker.e2e.test.ts`: `npm install` inside
+  the app container hits its limit, because Docker containers on this machine can't reach the npm
+  registry (checked twice: `fetch('https://registry.npmjs.org/-/ping')` from a `node:24` container
+  gives `ECONNRESET`, from the host HTTP 200); the production-image test's host install was also
+  killed under that load. Its containers were removed. `own-server.e2e.test.ts` passed in this
+  run.
+- Everything except `docker.e2e.test.ts`, with coverage: **569 passed, 3 skipped**, coverage
+  93.74 / 86.79 / 95.37 / 94.5 (thresholds met); `npx tsdown` build OK.
+- Docker mode still needs a green run on a machine whose containers reach the npm registry.
+- Changeset `.changeset/env-keys.md` (patch, like the release's others).
+
+---
+
+# NEXT.md: create-strutvane `release/0.2.0-next.3`: commands that really exist (2026-11-27, UNCOMMITTED on 1a790ae)
+
+Follow-up from framework `v2/app-runtime` cd6f01e ("what other repos must change"): the installer
+RAN `node strut db:prepare` (own-server path) and PRINTED `node strut docker:prod`; neither exists
+in the framework, so "your own database server" installs always failed. All changes below are
+uncommitted: the office git identity was active, so the lead said no commits or pushes today.
+
+## Done
+- `src/steps/database.ts`: your own server is now only CHECKED. TCP probe (unchanged), then
+  `node strut migrate:status --json` (a real framework command; it opens the connection `migrate`
+  uses). Exit 0, or an envelope without `error` (drift) = connected. Otherwise, fail closed:
+  - missing database, or a MySQL login without rights on it (`Unknown database`,
+    `Access denied ... to database`, PostgreSQL `does not exist`) -> `database-sql` (exit 2,
+    Retry / Skip / Stop) with the exact SQL for the app's AND the test database;
+  - refused login (`Access denied for user`, `password authentication failed`, `pg_hba.conf`) ->
+    `database-connection` ("Change the connection details");
+  - anything else -> `command-failed` with the framework's message and the log path.
+  Screen output and the log are redacted (DB_PASSWORD, DB_URL, the URL's password raw/decoded).
+  PostgreSQL + teams: a warning that RLS skips superusers/BYPASSRLS roles.
+- `src/steps/own-server-check.ts` (new): envelope reader, failure classifier, `createDatabaseSql`
+  (MySQL `CREATE DATABASE IF NOT EXISTS ... utf8mb4` + `GRANT` for a non-root login, to the exact
+  account the server named; PostgreSQL `CREATE DATABASE "x" [OWNER "user"]`; every name quoted).
+  The real messages were captured on 2026-11-27 by running the real framework (packed from
+  `v2/app-runtime`) against MySQL 8.4 and PostgreSQL 18 containers.
+- Behaviour removed (the framework has no equivalent): creating the databases, creating the
+  PostgreSQL owner/app roles (and writing DB_MIGRATION_* for own servers), MariaDB detection
+  (`DB_CONNECTION=mariadb`; the framework reads MariaDB through `mysql`). The login you typed stays.
+- `docker:prod` hints removed from the generated README, `deploy/README.md` and `Dockerfile`
+  header ("yours to edit; nothing regenerates them").
+- `test/printed-commands.test.ts` (new): every `node strut <cmd>` in `src/` string/template
+  literals, plus every spawned `['strut.js', cmd]` / `runStrut(ctx, [cmd])`, must be a framework
+  command, an auth command or a `strut.js` command. Lists: `test/fixtures/framework-commands.ts`
+  (framework: copied from `node strut help --json`, v2/app-runtime cd6f01e; auth: 0.2.0-next.2
+  `src/commands.ts`); strut.js commands are read from the vendored skeleton. `db:prepare` and
+  `docker:prod` may never appear.
+- Stand-in framework (`test/fixtures/packages/strutvane-framework`): `db:prepare` and its
+  `prepareDatabase` removed; `migrate:status [--json]` added with the real envelope shape.
+- Tests: `own-server-check.test.ts` (new, 10), `own-server.test.ts` (rewritten describe, 8 cases),
+  `own-server.e2e.test.ts` (rewritten for check-only: missing DB -> SQL -> admin runs it ->
+  `--resume` finishes, for MySQL root, MySQL limited user with GRANT, PostgreSQL; wrong password;
+  MariaDB; DB_URL). Changeset `.changeset/own-server-check.md` (patch, like the release's other
+  changesets; CLAUDE.md says `minor` before 1.0, coordinator to decide). CLAUDE.md updated.
+
+## Results (2026-11-27, this agent; coordinator re-run pending)
+- `npm ci` OK. `npm run ci` once in full: lint + typecheck green; tests **548 passed, 4 failed,
+  10 skipped** (exit 1, so the build step did not run in that run). All 4 failures are
+  environmental, in files this change does not touch or in container start-up:
+  - `docker.e2e.test.ts` (4): Docker-mode `npm install` inside the app container hit the 600 s
+    limit, and the production-image build failed with npm `ECONNRESET` to registry.npmjs.org.
+    Checked by hand during the rerun: from inside the app container,
+    `fetch('https://registry.npmjs.org/-/ping')` fails with `ECONNRESET` (DNS resolves), so Docker
+    Desktop's containers can't reach the registry from this machine right now. The rerun of that
+    file was stopped for that reason and its containers removed.
+  - `own-server.e2e.test.ts` (6 skipped in that run): its `beforeAll` failed because the MariaDB
+    container exited under load ("container ... is not running").
+- Reruns: `own-server.e2e.test.ts` alone **6/6 passed** (twice: before and after the gate).
+  Everything except `docker.e2e.test.ts` with coverage: **554 passed, 3 skipped**, coverage
+  93.65 / 86.79 / 95.34 / 94.48 (thresholds 90/90/85/90 met); `npx tsdown` build OK.
+- Docker mode itself is unchanged by this work; it still needs a green run on a machine whose
+  Docker containers reach the npm registry.
+
+## Known gaps NOT fixed here (need the owner's decision)
+- The installer still prints three commands no package has: `node strut user:password <email>`
+  and `node strut token:create` (auth 0.2.0-next.2 has `auth:user:create`, `auth:migration`,
+  `tenant:create`, `tenant:member:add` only) and `node strut install:teams` (generated
+  `config/tenancy.ts` comment; no `install:*` command exists anywhere yet). They are pinned in
+  `NOT_PROVIDED_YET` in `test/printed-commands.test.ts`; the test fails when a new one appears or
+  one of these goes away.
+- Docker mode with PostgreSQL writes `DB_MIGRATION_USERNAME/PASSWORD` and connects the app as a
+  plain role, but the framework (v2/app-runtime) reads no `DB_MIGRATION_*` key: migrations would
+  run as the plain app role. Not touched here (Docker path); needs a framework or installer
+  decision.
+- The framework reports driver errors from `migrate:status` as `internal_error` with "report the
+  bug" (a framework UX item: stable codes for "database missing" / "login refused" would let the
+  installer stop matching server messages).
+- The vendored skeleton (ea31741) still has `local: storage/app` in `config/filesystems.ts`, which
+  the new framework refuses at boot. Fixed in the skeleton (uncommitted, `fix/tenant-role-scopes`);
+  move the pin with `npm run vendor:skeleton -- --ref <commit>` once that is committed and pushed.
+
+## How to verify
+```bash
+npm ci
+npm run ci
+npx vitest run test/own-server.e2e.test.ts   # needs Docker with Linux containers
+```
+
+---
+
+# NEXT.md: create-strutvane `fix/tenant-role-scopes` (2026-11-25)
+
+Compatibility with `@strutvane/auth` 0.2.0-next.2 (auth branch `fix/hardening-2026-11-20`): a role
+map entry without a `scope` is a platform role, team roles say `scope: 'tenant'`, a team's
+creator holds the reserved `owner` role, `admin` is platform-only.
+
+## Done
+- `src/templates/auth-roles.ts` (new): `authRoleMap(options)` builds the role map from the
+  starting roles (question 10) and the teams answer (question 11). Every role states its scope.
+  Teams off: all starting roles `global`, no `owner`. Teams on: `admin` is the only `global`
+  role; `owner` (`['*']`) and the other starting roles are `tenant`. Permissions follow hub
+  docs/07 §2.7 (admin `*` + exact user grants; member view/create + own update/delete; viewer
+  view). `manager` is not defined in docs/07: here it is view/create/update/delete on any
+  non-excluded record (a choice for the lead to confirm). `wildcardExclude` is docs/07 §4.4's
+  complete list; `newModelDefaults: 'inherit-role-patterns'`; `defaultRoles: []`.
+  `ROLE_PRESETS` moved here from `app-files.ts`.
+- `configAuth` writes that map into `config/auth.ts`, with a comment on scopes, `owner` and
+  `admin` (teams-on and teams-off variants). `config/permissions.ts` now says the roles live in
+  `config/auth.ts`.
+- `AUTH_RANGE` is `^0.2.0-next.2` (with next.1 a team's creator would hold `admin`, a platform
+  role there, and get no team grants). **This installer can only be released after auth
+  0.2.0-next.2 is on npm.**
+- Tests: `test/auth-roles.test.ts` (auth's boot rules mirrored, property test over presets x
+  teams, the generated file and comments); `generated-files.test.ts` range updated.
+- Checked once by hand (not in CI): every generated map (teams x presets x email/magic-link)
+  compiles with auth `fix/hardening-2026-11-20` (da3c6f5) `compileRoleMap`, `partitionRoles`,
+  `engineConfigFrom` and `defineAuthConfig`; with teams, platform roles = [admin] and tenant
+  roles = [owner, ...]; admin gets no grants inside a team and members none outside.
+- Changeset: `.changeset/tenant-role-scopes.md` (patch, pre `next`, as the coordinator asked;
+  CLAUDE.md says changesets are `minor` before 1.0, so the coordinator may want it changed).
+
+## Next
+- **Move the skeleton pin** once skeleton `fix/tenant-role-scopes` is merged: `npm run
+  vendor:skeleton -- --ref <merged skeleton commit>` (never hand-edit `skeleton/`). The vendored
+  template's `config/auth.ts` is overwritten by `configAuth` in every app, so apps are already
+  right with the old pin; the move only keeps the vendored copy (and its auth range
+  `^0.2.0-next.2` in `skeleton.json`, which `AUTH_RANGE` overrides anyway) in step.
+- Hub docs/07 §4.4 still says a role's default scope is `'any'`; auth next.2 made it `'global'`.
+
+## How to verify
+```bash
+npm ci
+npm run ci        # 3x
+```
+
+---
+
 # NEXT.md: create-strutvane `v2/installer`
 
 Branch progress for the switch from inline templates to the vendored strutvane-skeleton
@@ -59,6 +375,10 @@ Branch progress for the switch from inline templates to the vendored strutvane-s
   still refuse the skeleton `user.policy.ts` in `node strut registry:build` (skeleton follow-up b).
 - **auth**: done in 0.2.0-next.1 (`createFirstAdmin`, `FirstAdminError`, `auth:migration`); the
   installer uses it (see item 5).
+- **skeleton**: its `package.json` should carry `"allowScripts": { "fsevents": false }` itself
+  (macOS: Vite/Vitest pull in fsevents, and strict-allow-scripts fails every rebuild with scripts
+  on). Until then the installer adds it (`REFUSED_INSTALL_SCRIPTS`, `appAllowScripts`; the
+  skeleton's own entries win). Found on macOS CI, 2026-11-19.
 - **tooling**: the synced `check-package.mjs` (R5) refuses test folders/files in a tarball, which
   also hits template payload; the installer stores the app's tests as `_tests/…/*._test.ts` (like
   `_gitignore`). An allowlist for template folders in tooling would make that unnecessary.
@@ -75,13 +395,25 @@ Once strutvane-skeleton tags `v0.2.0-next.0`:
 `STRUT_SKELETON_REPO=<clone>`, commit `skeleton/`. (A skeleton fix for the follow-ups above means
 a new pin anyway.)
 
-## Gate status (stop 2026-11-18, usage limit)
+## Gate status (fix/macos, 2026-11-20)
 
-- Full gate (`npm run ci`) NOT run yet on this branch: run 1 was started and stopped at the STOP.
-  Next: gate 3x with `STRUT_SKELETON_REPO=<skeleton clone>`, then fill R1/R2 in RELEASE-READINESS.md.
-- Verified by focused runs only (not the full gate): SQLite e2e 10/10, skeleton-render +
-  generated-apps 33/33, vendoring 9/9, unit suite 459 passed / 2 skipped (before the last fixes),
-  check-package OK (74 files), framework integration passed on f658430.
+- Branch `fix/macos` (from main cc34ddb): the two macOS CI failures of release run 44578775297.
+  1. Generated apps refuse fsevents' install script (`"fsevents": false`, name-only;
+     `REFUSED_INSTALL_SCRIPTS` + `appAllowScripts`). Proven with real npm 11.19 and the real
+     fsevents 2.3.3 resolved for darwin (`test/install-scripts.e2e.test.ts`, runs on every OS).
+  2. The forwarding tests compare real paths (/var vs /private/var), plus a symlinked-folder test.
+- Windows gate (code at 8dcea2b), 7 runs on a heavily shared machine: 3 green (run 3, and after a
+  plain `npm ci` B1 and B3: 531 passed / 3 skipped each), 4 failed for environmental reasons,
+  none in the changed code:
+  - run 1: "Port 3001 is in use" (another process took the dev port between setup and
+    `node strut dev`);
+  - run 2: network outage (ENOTFOUND, registry timeouts everywhere);
+  - B2: a throw-away MariaDB container exited before it was ready (own-server e2e; other
+    sessions had many database containers running);
+  - B4: the e2e first run's `npm install` exceeded its 240 s timeout (B4 took 30 minutes in all).
+  Not yet 3 consecutive green runs: re-run the gate 3x when the machine is quieter.
+- Linux container (node:24, full suite): 522 passed / 12 skipped (Docker suites skip there).
+- macOS itself is only checked by GitHub CI after a push.
 
 ## How to verify
 

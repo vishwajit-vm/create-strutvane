@@ -4,9 +4,15 @@
 // .env directly, so this file and the CLI always agree. DB_CONNECTION is mysql, mariadb, pgsql
 // (postgres is accepted too) or sqlite. DB_URL, when set, wins over the separate keys.
 //
-// Why the password and DB_URL are not in this file: the config tree is kept for every request,
-// written to bootstrap/cache by `node strut config:cache` and easy to dump while debugging. The
-// framework reads them from the environment only when it connects, so they never sit in it.
+// Why some keys are not in this file: the config tree is kept for every request, written to
+// bootstrap/cache by `node strut config:cache` and easy to dump while debugging. So the secrets
+// (DB_PASSWORD, DB_URL, DB_MIGRATION_URL, DB_MIGRATION_PASSWORD) are read from the environment
+// only when a connection opens, and the framework refuses `password` or `url` here. The owner
+// role for migrations (DB_MIGRATION_*), the timeouts and the production opt-outs
+// (DB_UNSAFE_NO_TLS, DB_UNSAFE_PRIVILEGED_ROLE) are read from .env too; .env.example explains each.
+//
+// Nothing here is checked at boot: a connection is checked when it is first used, and a missing
+// or wrong value then fails with an error naming the key to fix.
 import { defineConfig } from '@strutvane/framework'
 
 const CONNECTIONS = ['mysql', 'mariadb', 'pgsql', 'postgres', 'sqlite'] as const
@@ -22,14 +28,28 @@ export default defineConfig((env) => ({
   database: env.string('DB_DATABASE', 'database/database.sqlite'),
   /** Login name (the password is read from DB_PASSWORD at connect time). */
   username: env.string('DB_USERNAME', ''),
-  /** A Unix socket instead of host and port (MySQL/MariaDB). */
+  /** A Unix socket instead of host and port. */
   socket: env.optional('DB_SOCKET'),
-  /** TLS for remote and cloud databases: disable, prefer, require, verify-ca or verify-full. */
+  /**
+   * TLS: disable, prefer, require, verify-ca or verify-full. A server on this machine may use any
+   * mode; in production a server on another machine defaults to verify-full.
+   */
   sslmode: env.optional('DB_SSLMODE'),
   /** A CA certificate file for verify-ca / verify-full. */
   ssl_ca: env.optional('DB_SSL_CA'),
   /** The database `npm test` uses, so tests never touch your local data. */
   test_database: env.optional('DB_TEST_DATABASE'),
+  /**
+   * More databases at once (decision #132). Each one reads its own DB_<NAME>_* keys from .env
+   * (DB_REPORTS_HOST, DB_REPORTS_DATABASE, ...; DB_<NAME>_DRIVER when the name is not an engine),
+   * and a value set here wins over .env (never a password or URL). Use it with
+   * `db.connection('reports')`, a model's `connection: 'reports'` option, or
+   * `node strut migrate --database=reports`. For example:
+   *
+   *   reports: { driver: 'pgsql' },
+   *   legacy: { driver: 'mysql', database: 'legacy_shop' },
+   */
+  connections: {},
   migrations: {
     /** Where applied migrations are recorded (Laravel's name). */
     table: 'migrations',

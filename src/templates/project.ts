@@ -24,7 +24,7 @@ import { join, relative } from 'node:path'
 import { catalogueRange, installerCatalogue } from '../catalogue.ts'
 import { answersOf, type ProjectOptions, SECRET_ANSWERS } from '../options.ts'
 import { projectPackages } from '../question-registry.ts'
-import { renderSkeletonApp } from '../skeleton/app.ts'
+import { renderSkeletonApp, skeletonApiPrefix } from '../skeleton/app.ts'
 import {
   ABSORBED_PACKAGES,
   AUTH_RANGE,
@@ -32,6 +32,7 @@ import {
   DRIVERS,
   FRAMEWORK_RANGE,
   type PinnedPackage,
+  REFUSED_INSTALL_SCRIPTS,
   VERSION,
 } from '../version.ts'
 import {
@@ -79,6 +80,7 @@ export function renderProject(
       'The vendored skeleton has no .env.example or package.json (npm run vendor:skeleton).',
     )
   const env = renderEnvFiles(example.content, buildEnvSections(options, typed))
+  const apiPrefix = skeletonApiPrefix(skeleton)
   const deps = appDependencies(manifest.content, options, settings)
   const files: GeneratedFile[] = [
     ...skeleton.map((file) => finishSkeletonFile(file, options, env, deps)),
@@ -86,8 +88,8 @@ export function renderProject(
     // Every answer (never a secret), so `node strut install:<name>` later knows what was picked,
     // and a fresh clone can be set up from this file alone (decision #9).
     { path: 'strutvane.json', content: strutvaneJson(options) },
-    ...(options.agents ? [{ path: 'AGENTS.md', content: agents(options) }] : []),
-    ...installerAppFiles(options),
+    ...(options.agents ? [{ path: 'AGENTS.md', content: agents(options, apiPrefix) }] : []),
+    ...installerAppFiles(options, apiPrefix),
     ...workflowFiles(options),
     ...dockerFiles(options),
     ...(settings.localPackages === undefined
@@ -284,14 +286,36 @@ function appDependencies(
  * The skeleton's package.json (scripts, engines, devEngines, devDependencies) with the
  * dependencies replaced by {@link appDependencies}. `start` stays the skeleton's
  * `node strut start` (INSTALLER.md §5, bug 4: the framework never writes build/server.js).
+ * `allowScripts` gets the refusals every app needs ({@link REFUSED_INSTALL_SCRIPTS}); an entry the
+ * skeleton already has for the same key wins, so the template stays in charge of its own policy.
  */
 function packageJson(manifest: string, deps: Readonly<Record<string, string>>): string {
   const parsed = JSON.parse(manifest) as Record<string, unknown>
-  return `${JSON.stringify({ ...parsed, dependencies: deps }, null, 2)}\n`
+  const allowScripts = appAllowScripts(parsed['allowScripts'])
+  return `${JSON.stringify({ ...parsed, dependencies: deps, allowScripts }, null, 2)}\n`
+}
+
+/**
+ * A generated app's `allowScripts`: {@link REFUSED_INSTALL_SCRIPTS}, then the skeleton's own
+ * entries (which win for the same key). Anything that is not an object of booleans is dropped:
+ * npm would reject it, and an install must not fail on a template typo.
+ *
+ * @example
+ * appAllowScripts({}) // { fsevents: false }
+ * appAllowScripts({ 'esbuild@0.25.0': true }) // { fsevents: false, 'esbuild@0.25.0': true }
+ */
+export function appAllowScripts(own: unknown): Record<string, boolean> {
+  const entries =
+    typeof own === 'object' && own !== null && !Array.isArray(own)
+      ? Object.entries(own).filter(
+          (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
+        )
+      : []
+  return { ...REFUSED_INSTALL_SCRIPTS, ...Object.fromEntries(entries) }
 }
 
 /** AGENTS.md: the short playbook AI coding agents read first. */
-function agents(options: ProjectOptions): string {
+function agents(options: ProjectOptions, apiPrefix: string): string {
   const tests =
     options.testing === 'none'
       ? 'There is no test runner yet: add Vitest (`npm install -D vitest`) before relying on tests.'
@@ -304,7 +328,7 @@ This is a Strutvane app (TypeScript, MVC, npm only). Read this before changing c
 - Columns live in migrations (\`database/migrations\`). Add a column with a new migration, then \`node strut migrate\`.
 - Controllers: \`app/http/controllers\`. Models: \`app/models\`. Policies: \`app/policies\` (\`user.policy.ts\`; deny by default).
 - Factories and seeders: \`database/factories\` (\`user.factory.ts\`) and \`database/seeders\`; \`database.seeder.ts\` lists them between the \`strut:seeders\` markers.
-- Routes: \`routes/web.ts\` (pages) and \`routes/api.ts\` (served under /api). Health check: \`GET /up\`.
+- Routes: \`routes/web.ts\` (pages) and \`routes/api.ts\` (served under ${apiPrefix}). Health check: \`GET /up\`.
 - Settings: \`config/*.ts\` use \`defineConfig((env) => ...)\` and are listed in \`config/index.ts\`; values come from \`.env\` (never commit it). \`.env.example\` lists every key without secrets.
 - Imports: models, factories and seeders from \`@strutvane/framework/database\`; migrations only from \`@strutvane/framework/schema\`.
 - Logging: channels from \`LOG_CHANNEL\`, \`LOG_STACK\` and \`LOG_LEVEL\` in \`.env\` (\`config/logging.ts\`), files in \`storage/logs\`. Never log with \`console.*\`, never log secrets.
@@ -369,7 +393,7 @@ function deploySection(options: ProjectOptions): string {
     lines.push('- `deploy/README.md`: how to deploy; the app answers `GET /up` for health checks.')
   if (options.deploy === 'docker') {
     lines.push(
-      '- `Dockerfile` + `.dockerignore`: the production image (non-root, no secrets inside; ADR-0021). Regenerate: `node strut docker:prod`.',
+      '- `Dockerfile` + `.dockerignore`: the production image (non-root, no secrets inside; ADR-0021). They are yours to edit; nothing regenerates them.',
     )
   }
   if (options.devContainer)

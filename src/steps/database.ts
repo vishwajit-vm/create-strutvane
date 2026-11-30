@@ -8,7 +8,8 @@
  *   database).
  * - **Your own MySQL/PostgreSQL:** a quick TCP check that something answers at DB_HOST:DB_PORT, so
  *   a wrong host or a stopped server is reported here, with Retry, instead of as a cryptic
- *   migration error.
+ *   migration error; then `node strut migrate:status --json` checks the login and the database.
+ *   Nothing is created: a missing database stops setup with the exact SQL to run once.
  *
  * @module
  */
@@ -16,13 +17,13 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createConnection } from 'node:net'
 import { join } from 'node:path'
 import { DOCKER_INFO_ARGS, runsWindowsContainers } from '../docker-info.ts'
-import { commentOutEnvKey, parseEnv, setEnvValue } from '../env-file.ts'
-import { postgresRoles } from '../names.ts'
+import { parseEnv, setEnvValue } from '../env-file.ts'
 import { DATABASE_LABELS } from '../options.ts'
 import { pickFreePort } from '../ports.ts'
 import { lastLines } from '../spawn.ts'
 import { compose, composeArgs } from './compose.ts'
 import { envValue, readEnvFile, writeEnvFile } from './env-io.ts'
+import { connectionProblem, createDatabaseSql, readEnvelope } from './own-server-check.ts'
 import { failed, type Step, type StepContext, type StepOutcome } from './types.ts'
 
 /** Output that means "the published port is taken" (Linux, macOS and Windows wordings). */
@@ -118,46 +119,25 @@ export function unreachableMessage(
   return `${label} at ${host}:${port} could not be reached.`
 }
 
-/** One line of `node strut db:prepare --json` output. */
-interface PrepareReport {
-  readonly ok: boolean
-  readonly kind?: string
-  readonly message?: string
-  readonly flavor?: 'mysql' | 'mariadb' | 'pgsql'
-  readonly version?: string
-  readonly created?: readonly string[]
-  readonly sql?: readonly string[]
-  readonly roles?: 'none' | 'created' | 'sql'
-  readonly superuser?: boolean
-  readonly warnings?: readonly string[]
-}
-
-/** Read the report line the app's `db:prepare --json` prints (or undefined when there is none). */
-function readReport(output: string): PrepareReport | undefined {
-  const line = output.split(/\r?\n/).find((candidate) => candidate.startsWith('STRUT_DB_PREPARE '))
-  if (line === undefined) return undefined
-  try {
-    const parsed: unknown = JSON.parse(line.slice('STRUT_DB_PREPARE '.length))
-    return typeof parsed === 'object' && parsed !== null ? (parsed as PrepareReport) : undefined
-  } catch {
-    return undefined
-  }
-}
-
 /**
  * Your own server (XAMPP, WAMP, MAMP, Laragon, Postgres.app, a local install, remote/cloud):
  * 1. a quick TCP probe, so "not running" is said in plain words before any driver runs;
- * 2. `node strut db:prepare --json` with the app's own driver: logs in, tells MySQL from MariaDB,
- *    creates the database and the test database when allowed (or returns the exact SQL), and on
- *    PostgreSQL creates the owner and app roles when allowed (their passwords go to .env only);
- * 3. writes what it learned to .env: `DB_CONNECTION=mariadb`, the role logins.
+ * 2. `node strut migrate:status --json`: the framework opens the connection `migrate` will use,
+ *    with the app's own driver and `.env`, so the login and the database are checked for real.
+ *
+ * Nothing is created here: the framework has no command that creates a database or roles (see
+ * `own-server-check.ts`). A missing database, or a login without rights on it, stops setup
+ * (fail closed, Retry / Skip / Stop) with the exact SQL an administrator runs once, for the app's
+ * database and the test database; a refused login offers "Change the connection details".
  */
 async function prepareOwnServer(context: StepContext): Promise<StepOutcome> {
   const env = parseEnv(readEnvFile(context.directory))
+  const database = context.options.database === 'postgres' ? 'postgres' : 'mysql'
   const label = DATABASE_LABELS[context.options.database]
   const host = context.options.connection?.host ?? '127.0.0.1'
   const port = context.options.connection?.port ?? 0
   const viaSocket = (env.get('DB_SOCKET') ?? '') !== '' || (env.get('DB_URL') ?? '') !== ''
+  const where = viaSocket ? 'your server' : `${host}:${port}`
   if (!viaSocket) {
     const result = await (context.probeServer ?? reach)(host, port)
     if (result !== 'ok') {
@@ -168,89 +148,77 @@ async function prepareOwnServer(context: StepContext): Promise<StepOutcome> {
       )
     }
   }
-  const roles =
-    context.options.database === 'postgres' ? postgresRoles(context.options.name) : undefined
-  const passwords =
-    roles === undefined
-      ? undefined
-      : { owner: context.generateSecret(), app: context.generateSecret() }
-  const childEnv: Record<string, string> =
-    roles === undefined || passwords === undefined
-      ? {}
-      : {
-          STRUT_DB_OWNER: roles.owner,
-          STRUT_DB_APP: roles.app,
-          STRUT_DB_OWNER_PASSWORD: passwords.owner,
-          STRUT_DB_APP_PASSWORD: passwords.app,
-        }
+  const secrets = databaseSecrets(env)
   const run = await context.spawn({
     command: context.execPath,
-    args: ['strut.js', 'db:prepare', '--json'],
+    args: ['strut.js', 'migrate:status', '--json'],
     cwd: context.directory,
-    env: childEnv,
     logFile: context.logFile,
-    redact: [
-      passwords?.owner ?? '',
-      passwords?.app ?? '',
-      env.get('DB_PASSWORD') ?? '',
-      env.get('DB_URL') ?? '',
-    ],
+    redact: secrets,
   })
-  const report = readReport(run.output)
-  if (report === undefined) {
+  // What reaches the screen is redacted too: a driver message must never echo a password.
+  const output = secrets.reduce((text, secret) => text.replaceAll(secret, '[redacted]'), run.output)
+  const envelope = readEnvelope(output)
+  // Connected: a fresh database lists every migration as pending. Drift (exit 1, no error) also
+  // means the connection works; `migrate` reports the drift itself.
+  if (run.code === 0 || (envelope !== undefined && envelope.error === undefined)) {
+    const name = env.get('DB_DATABASE') ?? ''
+    if (context.options.database === 'postgres' && context.options.teams) {
+      context.reporter.warn(
+        'PostgreSQL row-level security does not apply to a superuser or a role with BYPASSRLS: if DB_USERNAME is one, only the ORM tenant scope keeps teams apart. Use a plain role for the app.',
+      )
+    }
+    return {
+      status: 'done',
+      message: `${label} at ${where}: connected${name === '' ? '' : `, database ${name} ready`}`,
+    }
+  }
+  const problem = connectionProblem(output)
+  const user = env.get('DB_USERNAME') ?? context.options.connection?.username ?? ''
+  if (problem.kind === 'database-missing') {
+    const names = [env.get('DB_DATABASE') ?? '', env.get('DB_TEST_DATABASE') ?? '']
     return failed(
-      'command-failed',
-      `node strut db:prepare failed (exit code ${run.code}).`,
-      `Full log: ${context.logFile}. Then run: npm run setup`,
-      lastLines(run.output, 8),
+      'database-sql',
+      `The database ${names[0] ?? ''} on ${label} at ${where} does not exist yet, or user "${user}" may not use it. Strutvane does not create databases: an administrator runs this once (for example in phpMyAdmin, HeidiSQL or psql):`,
+      'Then choose Retry. Later: npm run setup.',
+      createDatabaseSql(database, names, user, problem.account),
     )
   }
-  if (!report.ok) {
-    const message = report.message ?? `${label} refused the connection.`
-    const kind =
-      report.kind === 'other' || report.kind === 'config' ? 'command-failed' : 'database-connection'
+  if (problem.kind === 'login-refused') {
     return failed(
-      kind,
-      message,
+      'database-connection',
+      `${label} refused the login for user "${user}": wrong user name or password (DB_USERNAME / DB_PASSWORD in .env).`,
       'Change the connection details (or fix the server), then choose Retry. Later: npm run setup.',
     )
   }
-  let text = readEnvFile(context.directory)
-  if (report.flavor === 'mariadb') text = setEnvValue(text, 'DB_CONNECTION', 'mariadb')
-  if (report.roles === 'created' && roles !== undefined && passwords !== undefined) {
-    // From now on the app logs in as the plain app role and migrations as the owner, so row-level
-    // security applies; the administrator login you typed is no longer kept.
-    text = setEnvValue(text, 'DB_USERNAME', roles.app)
-    text = setEnvValue(text, 'DB_PASSWORD', passwords.app)
-    text = setEnvValue(text, 'DB_MIGRATION_USERNAME', roles.owner)
-    text = setEnvValue(text, 'DB_MIGRATION_PASSWORD', passwords.owner)
-    text = commentOutEnvKey(text, 'DB_URL')
+  return failed(
+    'command-failed',
+    `node strut migrate:status could not use ${label} at ${where} (exit code ${run.code}): ${problem.detail}`,
+    `Full log: ${context.logFile}. Then run: npm run setup`,
+    lastLines(output, 8),
+  )
+}
+
+/**
+ * The secret values of the database settings, longest first (so a URL is hidden before the
+ * password inside it): DB_PASSWORD, DB_URL and the URL's password, raw and decoded.
+ */
+function databaseSecrets(env: ReadonlyMap<string, string>): string[] {
+  const url = env.get('DB_URL') ?? ''
+  let urlPassword = ''
+  try {
+    urlPassword = url === '' ? '' : new URL(url).password
+  } catch {
+    // An unparsable URL is still hidden as a whole.
   }
-  writeEnvFile(context.directory, '.env', text)
-  for (const warning of report.warnings ?? []) context.reporter.warn(warning)
-  const flavor = report.flavor === 'mariadb' ? 'MariaDB' : label
-  if ((report.sql ?? []).length > 0 && report.roles !== 'sql') {
-    return failed(
-      'database-sql',
-      `Your database user may not create the database. An administrator must run this once (for example in phpMyAdmin, HeidiSQL or psql):`,
-      'Then run: npm run setup',
-      report.sql,
-    )
+  let decoded = urlPassword
+  try {
+    decoded = decodeURIComponent(urlPassword)
+  } catch {
+    // A malformed escape: the raw form is hidden.
   }
-  if (report.roles === 'sql') {
-    context.reporter.warn(
-      `Create the owner and app roles so row-level security applies (run as an administrator): ${(report.sql ?? []).join(' ')}`,
-    )
-  }
-  const created =
-    (report.created ?? []).length > 0 ? `; created ${(report.created ?? []).join(', ')}` : ''
-  const roleNote =
-    report.roles === 'created' ? '; app and owner roles ready (row-level security applies)' : ''
-  const version = (report.version ?? '').split('-')[0] ?? ''
-  return {
-    status: 'done',
-    message: `${flavor} ${version} at ${viaSocket ? 'your server' : `${host}:${port}`}${created}${roleNote}`,
-  }
+  const values = [env.get('DB_PASSWORD') ?? '', url, urlPassword, decoded]
+  return [...new Set(values.filter((value) => value !== ''))].sort((a, b) => b.length - a.length)
 }
 
 /** How many times `compose up` is tried while Docker keeps reporting a taken port. */

@@ -154,7 +154,10 @@ describe('Docker failures', () => {
     expect(result.output()).toMatch(/Docker is not installed/)
     const env = result.env()
     expect(env.get('DB_CONNECTION')).toBe('sqlite')
-    expect(env.get('DB_HOST')).toBeUndefined() // commented out
+    // Decision #132: the key stays listed with a value that needs no server; the old one is a comment.
+    expect(env.get('DB_HOST')).toBe('127.0.0.1')
+    expect(env.get('DB_PASSWORD')).toBe('')
+    expect(env.get('FORWARD_DB_PORT')).toBeUndefined() // Docker-only: commented out
     expect(readFileSync(join(result.directory, '.env'), 'utf8')).toMatch(/^# DB_HOST=db$/m)
     expect(
       parseEnv(readFileSync(join(result.directory, '.env.example'), 'utf8')).get('DB_CONNECTION'),

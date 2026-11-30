@@ -1,5 +1,27 @@
 # create-strutvane
 
+## 0.2.0-next.5
+
+### Patch Changes
+
+- The API of a new app is served under `/api/v1` everywhere, as the skeleton's `bootstrap/app.ts` (`apiPrefix`), `@strutvane/auth` (`/api/v1/auth`) and the UI (`VITE_API_URL`) already say: `config/api.ts` (`prefix`, the public health route `/api/v1/health`), `AGENTS.md` and the README. The installer reads the prefix from the vendored skeleton instead of writing its own, so the two can't disagree again. Apps now need `@strutvane/auth` 0.2.0-next.3 or later (the first that answers under `/api/v1/auth`; with 0.2.0-next.2 the UI's sign-in calls would get 404s).
+- Generated apps install new Strutvane releases at once. Their `.npmrc` keeps third-party versions waiting a day (`min-release-age=1`) but only exempted `@strutvane/*`, so `strutvane` and `create-strutvane` (no scope) were held back a day after every release; both are now exempt by exact name. `prefer-online=true` makes every install re-check the registry instead of trusting cached package metadata, so `npm i <package>` gets the version that is `latest` right now.
+- New apps come from strutvane-skeleton `ad1fe26` (its integrated 0.2 template), pinned to the full commit. What that brings: the role map in `config/auth.ts` states every role's scope; `.env.example` lists every framework key with a comment and a commented extra-connection example; the sample-user seeder can run again (fixed emails, an existing user is skipped, so `node strut db:seed` twice no longer stops at the unique email); `bootstrap/providers.ts` registers `@strutvane/auth/provider` in apps with sign-in; `.gitattributes` keeps line endings stable; `storage/app/private`; and an `.npmrc` that lets `strutvane` and `create-strutvane` install the moment they are released and re-checks the registry on every install (`prefer-online=true`).
+
+## 0.2.0-next.4
+
+### Patch Changes
+
+- de58891: Generated `.env` and `.env.example` list every key the framework reads (decision #132), in every setup: all default-connection `DB_*` keys including the owner role for migrations (`DB_MIGRATION_URL`, `DB_MIGRATION_USERNAME`, `DB_MIGRATION_PASSWORD`), `DB_MIGRATION_REPLAY_TIMEOUT` and the production opt-outs `DB_UNSAFE_NO_TLS` / `DB_UNSAFE_PRIVILEGED_ROLE` (empty), `TRUST_PROXY=0`, and the `REDIS_*` keys (used once `@strutvane/redis` is installed). Values work without a server; secrets stay empty in `.env.example` and are generated into `.env` only. Docker-mode PostgreSQL runs migrations as the owner role its init script creates and the app as the plain role; Docker MySQL and your own server leave the owner-role keys empty, with a comment. Switching to SQLite keeps the database keys listed instead of commenting them out.
+- de58891: "Your own database server" setups work with the real framework: setup checked the server with `node strut db:prepare`, a command the framework does not have, so that install path always failed. It now checks the login and the database with the framework's `node strut migrate:status --json`. Setup no longer creates databases or PostgreSQL roles (the framework has no command for it): a missing database, or a login without rights on it, stops setup (fail closed, Retry / Skip / Stop) with the exact SQL an administrator runs once for the app's and the test database, and a refused login offers "Change the connection details". The login you typed stays in `.env`. Generated READMEs, deploy notes and Dockerfiles no longer mention `node strut docker:prod` (it never existed); the files are yours to edit.
+
+## 0.2.0-next.3
+
+### Patch Changes
+
+- 0b511d5: Generated apps work on macOS with scripts switched on: their package.json `allowScripts` now refuses `fsevents`' install script (`"fsevents": false`). Vite and Vitest pull in fsevents on macOS, and under the app's `strict-allow-scripts` every rebuild with scripts on (the installer's `npm rebuild` of approved packages, or a developer's) failed with ESTRICTALLOWSCRIPTS. The refusal is name-only, as `npm deny-scripts` writes it, so it keeps covering fsevents when Vite moves to a newer version; fsevents ships its binary prebuilt, so nothing is lost.
+- f261703: Generated apps get a role map in `config/auth.ts` that matches `@strutvane/auth` 0.2.0-next.2: every role states its `scope`, `admin` stays a platform role (`scope: 'global'`), and with teams on the team creator's reserved `owner` role and the other starting roles are team roles (`scope: 'tenant'`). Without teams every starting role is a platform role and there is no `owner`. The map also lists the records no wildcard may reach (`wildcardExclude`, hub docs/07 §4.4), `newModelDefaults` and an empty `defaultRoles`. Generated apps now depend on `@strutvane/auth` `^0.2.0-next.2`; `config/permissions.ts` only records the starting-roles answer and points to the role map.
+
 ## 0.2.0-next.2
 
 ### Patch Changes

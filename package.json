@@ -1,6 +1,6 @@
 {
   "name": "create-strutvane",
-  "version": "0.2.0-next.2",
+  "version": "0.2.0-next.5",
   "description": "Start a new Strutvane app in one command: npm create strutvane@latest my-app. Asks how you want it set up, then writes the project, generates secrets, picks ports, starts the database (your own server or Docker), installs, migrates, seeds and makes the first commit.",
   "keywords": [
     "strutvane",
@@ -21,7 +21,7 @@
     "url": "git+https://github.com/vishwajit-vm/create-strutvane.git"
   },
   "license": "MIT",
-  "author": "The Strutvane Authors",
+  "author": "Vishwajit Mall",
   "type": "module",
   "sideEffects": false,
   "bin": {
@@ -88,6 +88,6 @@
     "allowConsole": []
   },
   "allowScripts": {
-    "fsevents@2.3.3": false
+    "fsevents": false
   }
 }
