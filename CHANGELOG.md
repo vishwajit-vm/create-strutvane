@@ -1,5 +1,13 @@
 # create-strutvane
 
+## 0.2.0-next.5
+
+### Patch Changes
+
+- The API of a new app is served under `/api/v1` everywhere, as the skeleton's `bootstrap/app.ts` (`apiPrefix`), `@strutvane/auth` (`/api/v1/auth`) and the UI (`VITE_API_URL`) already say: `config/api.ts` (`prefix`, the public health route `/api/v1/health`), `AGENTS.md` and the README. The installer reads the prefix from the vendored skeleton instead of writing its own, so the two can't disagree again. Apps now need `@strutvane/auth` 0.2.0-next.3 or later (the first that answers under `/api/v1/auth`; with 0.2.0-next.2 the UI's sign-in calls would get 404s).
+- Generated apps install new Strutvane releases at once. Their `.npmrc` keeps third-party versions waiting a day (`min-release-age=1`) but only exempted `@strutvane/*`, so `strutvane` and `create-strutvane` (no scope) were held back a day after every release; both are now exempt by exact name. `prefer-online=true` makes every install re-check the registry instead of trusting cached package metadata, so `npm i <package>` gets the version that is `latest` right now.
+- New apps come from strutvane-skeleton `ad1fe26` (its integrated 0.2 template), pinned to the full commit. What that brings: the role map in `config/auth.ts` states every role's scope; `.env.example` lists every framework key with a comment and a commented extra-connection example; the sample-user seeder can run again (fixed emails, an existing user is skipped, so `node strut db:seed` twice no longer stops at the unique email); `bootstrap/providers.ts` registers `@strutvane/auth/provider` in apps with sign-in; `.gitattributes` keeps line endings stable; `storage/app/private`; and an `.npmrc` that lets `strutvane` and `create-strutvane` install the moment they are released and re-checks the registry on every install (`prefer-online=true`).
+
 ## 0.2.0-next.4
 
 ### Patch Changes
