@@ -1,5 +1,12 @@
 # create-strutvane
 
+## 0.2.0-next.4
+
+### Patch Changes
+
+- de58891: Generated `.env` and `.env.example` list every key the framework reads (decision #132), in every setup: all default-connection `DB_*` keys including the owner role for migrations (`DB_MIGRATION_URL`, `DB_MIGRATION_USERNAME`, `DB_MIGRATION_PASSWORD`), `DB_MIGRATION_REPLAY_TIMEOUT` and the production opt-outs `DB_UNSAFE_NO_TLS` / `DB_UNSAFE_PRIVILEGED_ROLE` (empty), `TRUST_PROXY=0`, and the `REDIS_*` keys (used once `@strutvane/redis` is installed). Values work without a server; secrets stay empty in `.env.example` and are generated into `.env` only. Docker-mode PostgreSQL runs migrations as the owner role its init script creates and the app as the plain role; Docker MySQL and your own server leave the owner-role keys empty, with a comment. Switching to SQLite keeps the database keys listed instead of commenting them out.
+- de58891: "Your own database server" setups work with the real framework: setup checked the server with `node strut db:prepare`, a command the framework does not have, so that install path always failed. It now checks the login and the database with the framework's `node strut migrate:status --json`. Setup no longer creates databases or PostgreSQL roles (the framework has no command for it): a missing database, or a login without rights on it, stops setup (fail closed, Retry / Skip / Stop) with the exact SQL an administrator runs once for the app's and the test database, and a refused login offers "Change the connection details". The login you typed stays in `.env`. Generated READMEs, deploy notes and Dockerfiles no longer mention `node strut docker:prod` (it never existed); the files are yours to edit.
+
 ## 0.2.0-next.3
 
 ### Patch Changes
