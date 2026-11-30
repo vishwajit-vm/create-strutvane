@@ -1,17 +1,17 @@
 {
   "repository": "https://github.com/vishwajit-vm/strutvane-skeleton",
-  "ref": "ea317419597007d1a23189320a56e4958605142f",
-  "commit": "ea317419597007d1a23189320a56e4958605142f",
+  "ref": "ad1fe2618fa0e972cbc0add75800c82d6062fcc8",
+  "commit": "ad1fe2618fa0e972cbc0add75800c82d6062fcc8",
   "files": [
     {
       "path": "LICENSE",
       "stored": "LICENSE",
-      "blob": "5035ba703e4edb50cd8f61b55dc62a4516b3fc82"
+      "blob": "bebe62318144fbb80b2d234a243bd450d4c6fa23"
     },
     {
       "path": "skeleton.json",
       "stored": "skeleton.json",
-      "blob": "f23776d7f09a7d44f7dad00eab0b199e578967af"
+      "blob": "5b6cb825924b0143f14c67679c2980c9fab3bfb0"
     },
     {
       "path": "src/manifest.ts",
@@ -31,12 +31,17 @@
     {
       "path": "template/.env.example",
       "stored": "template/.env.example",
-      "blob": "675a8cff9f22e6c38f618597a839befbcce32c2f"
+      "blob": "56e2d3af1da3907cbf219517e1fb94f50b9659a6"
+    },
+    {
+      "path": "template/.gitattributes",
+      "stored": "template/.gitattributes",
+      "blob": "c0a26a46fe023cef1eff4b87cf738d174f331ce9"
     },
     {
       "path": "template/.strutvane/resources.json",
       "stored": "template/.strutvane/resources.json",
-      "blob": "c05dddaf906338a55e9f998cbb5f7ff1c076d295"
+      "blob": "d6fe1391d1720e21d5a89be563eaffc662a5a4c3"
     },
     {
       "path": "template/.strutvane/schema.json",
@@ -91,7 +96,7 @@
     {
       "path": "template/README.md",
       "stored": "template/README.md",
-      "blob": "14bad99030187ee7daa0b6e194b9ab3da6d8fa62"
+      "blob": "479aec2e3fc0f9208ea20d1a9610f20249872cc2"
     },
     {
       "path": "template/.gitignore",
@@ -101,12 +106,12 @@
     {
       "path": "template/.npmrc",
       "stored": "template/_npmrc",
-      "blob": "f6605efdae7d02cc1e9b9601471450ecdaf307a6"
+      "blob": "922c055ce3938324837b5cac290a7ea16c85902d"
     },
     {
       "path": "template/tests/feature/health.test.ts",
       "stored": "template/_tests/feature/health._test.ts",
-      "blob": "06669b2333a7653f81622744917c91d68839df70"
+      "blob": "9b5c69c57745532f6c07bba7dc280ecaaf27a1f7"
     },
     {
       "path": "template/tests/unit/health.controller.test.ts",
@@ -116,12 +121,12 @@
     {
       "path": "template/app/http/controllers/health.controller.ts",
       "stored": "template/app/http/controllers/health.controller.ts",
-      "blob": "2cbd0ed4afe22eaf4c0ae118e9e7cf589971144c"
+      "blob": "6f58f7bbe3468fa80aeb4353fe3963c76df025eb"
     },
     {
       "path": "template/app/http/controllers/welcome.controller.ts",
       "stored": "template/app/http/controllers/welcome.controller.ts",
-      "blob": "14d2eb07f987d455950ec4a90ade3df19c301800"
+      "blob": "fb2fc77ef25ca895b8cf28f530e50f72b09876b5"
     },
     {
       "path": "template/app/http/middleware/.gitkeep",
@@ -141,7 +146,7 @@
     {
       "path": "template/app/policies/user.policy.ts",
       "stored": "template/app/policies/user.policy.ts",
-      "blob": "1014420a0b771f181f4c431fa7ac1c4217dca30a"
+      "blob": "f0e6bb381966d79474a30b66076070f98e1415fc"
     },
     {
       "path": "template/app/providers/app.provider.ts",
@@ -151,7 +156,7 @@
     {
       "path": "template/bootstrap/app.ts",
       "stored": "template/bootstrap/app.ts",
-      "blob": "c16df30418d1c2a5ee7900383a89478693f34a3f"
+      "blob": "19913277e0b562f39ddb40a0ccdf95571a27d8ee"
     },
     {
       "path": "template/bootstrap/cache/.gitignore",
@@ -161,17 +166,17 @@
     {
       "path": "template/bootstrap/providers.ts",
       "stored": "template/bootstrap/providers.ts",
-      "blob": "29a2d455952f38b8f3ba39a119aceae05f08ea58"
+      "blob": "89d6c28eca34eead1d03da4c176447b49563f11c"
     },
     {
       "path": "template/config/app.ts",
       "stored": "template/config/app.ts",
-      "blob": "d06f6b96e7abcfb352459d3101f1b815aacaa395"
+      "blob": "cce1f3e9e6a8ed0362a1ae8994efa1936089a67a"
     },
     {
       "path": "template/config/auth.ts",
       "stored": "template/config/auth.ts",
-      "blob": "53a2389e7a33bd99c9e3e8febc08fde93772f9bb"
+      "blob": "5aac649fc4909c6a9e1d4713a6cbbaad05ba0dc3"
     },
     {
       "path": "template/config/cache.ts",
@@ -181,12 +186,12 @@
     {
       "path": "template/config/database.ts",
       "stored": "template/config/database.ts",
-      "blob": "8908132f0049aaef8615511a63a08620c0da7145"
+      "blob": "05284d4436f980d444aa819b348a5a264adcedaa"
     },
     {
       "path": "template/config/filesystems.ts",
       "stored": "template/config/filesystems.ts",
-      "blob": "486c09ab5173129d22239fd508a9b7e865458ba9"
+      "blob": "c5ddb18c4a7c78828b7aba428ac87d588c677ecd"
     },
     {
       "path": "template/config/index.ts",
@@ -236,12 +241,12 @@
     {
       "path": "template/database/seeders/user.seeder.ts",
       "stored": "template/database/seeders/user.seeder.ts",
-      "blob": "9732034720e7c8bb0c5b374264a1f0eee010f440"
+      "blob": "0fcc0f7fe81f63a8268755aa8c60ac7107ee2a66"
     },
     {
       "path": "template/package.json",
       "stored": "template/package.json",
-      "blob": "a88a21ae9e2987c96dd945b1a5b942468f5e1b7e"
+      "blob": "476d66edd7fb9a87a9b550dfabf11adc99d1a0ca"
     },
     {
       "path": "template/public/robots.txt",
@@ -256,7 +261,7 @@
     {
       "path": "template/resources/ui/main.tsx",
       "stored": "template/resources/ui/main.tsx",
-      "blob": "97428a25d5468a1db9b7765f9f011653bacbaa4e"
+      "blob": "1924f57cd522f5403cb7a7ad445eb35e21ac8d70"
     },
     {
       "path": "template/resources/ui/theme.css",
@@ -271,7 +276,7 @@
     {
       "path": "template/routes/api.ts",
       "stored": "template/routes/api.ts",
-      "blob": "0324fd3d0668ae880bf832d0cd8f9769d8e21bfd"
+      "blob": "8b2b9fab6e9b147697ee39934103a847b97e2aff"
     },
     {
       "path": "template/routes/web.ts",
@@ -281,7 +286,12 @@
     {
       "path": "template/storage/app/.gitignore",
       "stored": "template/storage/app/_gitignore",
-      "blob": "8f4803c05638697d84ea28d40693324ec70f7990"
+      "blob": "fedb287fece8049b6bd243804b133e3af7a43f4c"
+    },
+    {
+      "path": "template/storage/app/private/.gitignore",
+      "stored": "template/storage/app/private/_gitignore",
+      "blob": "d6b7ef32c8478a48c3994dcadc86837f4371184d"
     },
     {
       "path": "template/storage/app/public/.gitignore",

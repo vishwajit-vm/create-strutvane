@@ -197,6 +197,9 @@ describe('generated files', () => {
       'strict-allow-scripts=true',
       'min-release-age=1',
       'min-release-age-exclude[]=@strutvane/*',
+      'min-release-age-exclude[]=strutvane',
+      'min-release-age-exclude[]=create-strutvane',
+      'prefer-online=true',
       'allow-git=none',
       'engine-strict=true',
     ]) {

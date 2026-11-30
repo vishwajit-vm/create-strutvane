@@ -90,6 +90,46 @@ export function skeletonAnswers(options: ProjectOptions): Record<string, string>
 }
 
 /**
+ * The framework's API prefix when `withRouting` names none (`@strutvane/framework` 0.2: the
+ * routing blueprint's `apiPrefix ?? '/api'`).
+ */
+export const FRAMEWORK_DEFAULT_API_PREFIX = '/api'
+
+/** `apiPrefix: '/api/v1'` (or double quotes) in the skeleton's `bootstrap/app.ts`. */
+const API_PREFIX = /\bapiPrefix\s*:\s*(['"])(\/[A-Za-z0-9/_-]*)\1/
+
+/**
+ * Where the rendered app serves its API: the `apiPrefix` the skeleton's `bootstrap/app.ts` passes
+ * to `withRouting`, else the framework's default ({@link FRAMEWORK_DEFAULT_API_PREFIX}).
+ *
+ * Why it is read from the skeleton and never written here: the prefix is the app's URL contract
+ * (the routes, `@strutvane/auth` under `<prefix>/auth`, the UI's `VITE_API_URL`), and the skeleton
+ * owns it. The installer's own files that name it (`config/api.ts`, `AGENTS.md`) follow whatever
+ * the vendored skeleton says, so changing the prefix is one change in the skeleton plus a
+ * re-vendor (decision 2026-11-30: `/api/v1`, as the skeleton, auth 0.2.0-next.3+ and ui
+ * 0.2.0-next.2 use).
+ *
+ * Fails closed when the skeleton has no `bootstrap/app.ts` (a skeleton this installer does not
+ * understand).
+ *
+ * @example
+ * skeletonApiPrefix(renderSkeletonApp(options, generators)) // '/api/v1'
+ */
+export function skeletonApiPrefix(files: readonly GeneratedFile[]): string {
+  const bootstrap = files.find((file) => file.path === 'bootstrap/app.ts')
+  if (bootstrap === undefined)
+    throw new Error(
+      'The vendored skeleton has no bootstrap/app.ts, so the API prefix is unknown. Vendor a matching skeleton (npm run vendor:skeleton) or update the installer.',
+    )
+  // Comments may mention the prefix; only the withRouting argument counts.
+  const code = bootstrap.content
+    .split(/\r?\n/)
+    .filter((line) => !line.trimStart().startsWith('//'))
+    .join('\n')
+  return API_PREFIX.exec(code)?.[2] ?? FRAMEWORK_DEFAULT_API_PREFIX
+}
+
+/**
  * Render the skeleton for these options. `generators` writes the `answers`-mode files; a file
  * whose generator is not in the map stops the run with a message that says what to update.
  *

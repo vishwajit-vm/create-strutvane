@@ -34,8 +34,8 @@ export interface GeneratedFile {
  * @example
  * installerAppFiles(options).map((f) => f.path) // ['config/api.ts', 'config/mail.ts', ...]
  */
-export function installerAppFiles(options: ProjectOptions): GeneratedFile[] {
-  const files: GeneratedFile[] = [...answerConfigFiles(options)]
+export function installerAppFiles(options: ProjectOptions, apiPrefix: string): GeneratedFile[] {
+  const files: GeneratedFile[] = [...answerConfigFiles(options, apiPrefix)]
   if (options.auth !== 'none')
     files.push({ path: 'database/seeders/admin.seeder.ts', content: ADMIN_SEEDER })
   if (options.testing === 'vitest-playwright')
@@ -80,17 +80,18 @@ function dataConfig(
  * `config/cache.ts`, `session.ts` and `filesystems.ts` read `CACHE_STORE`, `SESSION_DRIVER` and
  * `FILESYSTEM_DISK` from `.env` (see `templates/env.ts`).
  */
-function answerConfigFiles(options: ProjectOptions): GeneratedFile[] {
+function answerConfigFiles(options: ProjectOptions, apiPrefix: string): GeneratedFile[] {
   const files = [
     dataConfig(
       'config/api.ts',
-      `// The API (/api). Deny by default: without sign-in every request needs an API token
+      `// The API (${apiPrefix}, the apiPrefix in bootstrap/app.ts; change both, and VITE_API_URL, together).
+// Deny by default: without sign-in every request needs an API token
 // (create one with: node strut token:create); a route opts out only explicitly, one by one.`,
       {
-        prefix: '/api',
+        prefix: apiPrefix,
         requireToken: options.auth === 'none',
         access: options.apiAccess,
-        publicRoutes: ['/api/health'],
+        publicRoutes: [`${apiPrefix}/health`],
       },
     ),
     dataConfig(

@@ -20,6 +20,11 @@ export default defineConfig((env) => ({
   /** The port `node strut dev` and `node strut start` listen on (--port wins). */
   port: env.integer('APP_PORT', 3000),
   /**
+   * How many proxies you run in front of the app (0 to 32; 0 = none). Only their X-Forwarded-*
+   * headers are trusted, so a client can't fake its address or the https scheme.
+   */
+  trustProxy: env.integer('TRUST_PROXY', 0),
+  /**
    * The one root secret: cookies, sessions, signed URLs and encrypted columns all derive their
    * keys from it. Required: `node strut key:generate` writes it into .env (never into
    * .env.example). No fallback on purpose, so a missing key stops the boot instead of running

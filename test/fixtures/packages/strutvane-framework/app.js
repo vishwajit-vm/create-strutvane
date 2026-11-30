@@ -4,7 +4,8 @@
 //
 // - Application.configure({ basePath }).withConfig().withProviders().withRouting().
 //   withMiddleware().withExceptions().create(): an app with boot(), handle(Request) -> Response
-//   and shutdown();
+//   and shutdown(); withRouting({ web, api, apiPrefix, health }) serves the API routes under
+//   apiPrefix (default '/api', like the real framework); providers are classes or objects;
 // - defineConfig((env) => ...) and config('file.key'), read from process.env;
 // - defineRoutes([...]) or defineRoutes((router) => [...]) with Route.get(path, Controller), where
 //   a controller is a class with __invoke(ctx) and ctx has json() and html();
@@ -124,8 +125,11 @@ function createApplication(routing, providers) {
     table.set(`${route.method} ${path}`, route.controller)
   }
   for (const route of routesOf(routing.web)) add('', route)
-  for (const route of routesOf(routing.api)) add('/api', route)
-  const instances = providers.map((Provider) => new Provider())
+  for (const route of routesOf(routing.api)) add(routing.apiPrefix ?? '/api', route)
+  // A provider is a class (AppServiceProvider) or a ready object (@strutvane/auth/provider).
+  const instances = providers.map((Provider) =>
+    typeof Provider === 'function' ? new Provider() : Provider,
+  )
   let booted = false
   const app = {
     async boot() {

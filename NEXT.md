@@ -1,3 +1,128 @@
+# NEXT.md: create-strutvane `release/0.2.0-next.3` → version 0.2.0-next.5: skeleton ad1fe26 + `/api/v1` (2026-11-30)
+
+## Done
+- **Skeleton pin moved** from ea31741 (18 Nov) to strutvane-skeleton `main`
+  **ad1fe2618fa0e972cbc0add75800c82d6062fcc8** (the integrated v2 template), pinned to the full sha
+  (`node scripts/vendor-skeleton.ts --repo ../../skeleton --ref <full sha>`; the pin test refuses a
+  short ref). It brings the role maps with scopes, every framework env key, the re-runnable
+  sample-user seeder, the auth provider in `bootstrap/providers.ts`, `/api/v1`, `.gitattributes`,
+  `storage/app/private`, and the `.npmrc` that exempts `strutvane`/`create-strutvane` from
+  `min-release-age` plus `prefer-online=true` (`test/env-and-templates.test.ts` checks those lines).
+- **API prefix `/api/v1`** (decision for now: follow the skeleton). The installer no longer has
+  its own prefix: `skeletonApiPrefix()` (`src/skeleton/app.ts`) reads the `apiPrefix` of the
+  rendered skeleton's `bootstrap/app.ts` `withRouting(...)` (comments ignored). If none is named,
+  it uses the framework's default `/api`. It fails closed when there is no `bootstrap/app.ts`.
+  What follows the prefix:
+  - `config/api.ts`: `prefix`, the public route `<prefix>/health`, and the comment;
+  - `AGENTS.md`: "served under /api/v1";
+  - the README says `/api/v1`;
+  - the e2e dev-server check asks for `/api/v1/health` and expects `/api/health` to be 404.
+
+  **The lead may still choose `/api`:** that is one change in the skeleton (`apiPrefix` in
+  `bootstrap/app.ts`, plus its comments, `VITE_API_URL`, `routes/api.ts` and the health test),
+  then a re-vendor here. The installer code follows on its own. Only the `/api/v1` literals in
+  `test/generated-files.test.ts` and `test/e2e.test.ts` need editing.
+- **`AUTH_RANGE` raised to `^0.2.0-next.3`.** Checked in the published tarballs: 0.2.0-next.3 is
+  the first auth that serves under `/api/v1/auth` (its `apiBase()`). 0.2.0-next.2 answers at
+  `/api/auth`, so the UI (`VITE_API_URL` = `/api/v1`) would get 404s.
+- **Test stand-ins** (`test/fixtures/packages`) now match the shapes the new skeleton uses. Their
+  old shapes caused every e2e and Docker e2e failure (details below).
+- **Changesets:** `skeleton-ad1fe26.md` and `api-v1-prefix.md`, plus the lead's
+  `npm-latest-own-packages.md`, went into ONE `npx changeset version` → **0.2.0-next.5**. The
+  earlier uncommitted next.5 bump was undone first, so all three land in one version. npm has
+  only reserved, 0.0.0-stage and 0.1.0-next.0 of create-strutvane, so next.3, next.4 and next.5
+  are all unpublished.
+- **CLAUDE.md:** auth floor, the packages now on npm, stand-ins must follow the skeleton, the
+  prefix rule.
+
+## Cause and fix per failing test (the 13 failures in the first run after vendoring)
+- **`vendored-skeleton`, "pinned to a full commit":** the ref was the short `ad1fe2618fa0`.
+  Re-vendored with the full sha.
+- **`generated-files`, "#33 /api, never /api/v1":** this was the old decision. The test is
+  rewritten as "one prefix, /api/v1, in every file that names it", for four answer sets:
+  - it checks bootstrap, `config/api.ts`, AGENTS.md, the health test and the UI default;
+  - no `/api/...` without a version appears in app, routes, config, resources, tests,
+    bootstrap, AGENTS or README.
+
+  Three new `skeletonApiPrefix` tests cover quotes, the default with a comment present, and
+  failing closed.
+- **`e2e.test.ts` (7) and `docker.e2e.test.ts` (4):** the test-only stand-in framework and auth
+  lacked what the new skeleton calls:
+  - `User.query().where().exists()` in the re-runnable seeder. The error was "User.query is not a
+    function": the seed failed and setup stopped at migrate. Git, resume, fresh clone, re-seed,
+    production start and Docker then failed in turn.
+  - `UserFactory.create({ email })` overrides.
+  - `@strutvane/auth/provider`. The error was "./provider is not exported", which failed the
+    generated app's own `npm test`.
+  - `withRouting({ apiPrefix })`, and provider objects: the real auth provider is an object, not
+    a class.
+
+  Fixed in `test/fixtures/packages/strutvane-framework/{database,app}.js` and the new
+  `strutvane-auth/provider.js`. No installer code and no security assertion changed for these.
+  The installer itself was fine: a real install from npm worked before the stand-in fix (below).
+- **`tests/feature/health.test.ts`:** NOT collected by the installer's Vitest, whose include is
+  `test/**` and `src/**`. That failure was the generated app's own `npm test` output, printed
+  inside the e2e assertion message. It had the same cause (`./provider` missing in the stand-in),
+  so no include/exclude change was needed.
+- **The auth 0.2.0-next.4 bug** (`auth:user:create` keeps accounts in memory) caused none of
+  these. The installer never runs `auth:user:create`; the first admin comes from
+  `createFirstAdmin()` in the seeder.
+
+## Real install from npm (no stand-ins), 2026-11-30, this agent
+Command: `node src/cli.ts realapp --db sqlite --no-docker --yes` in a scratch folder. Installed
+from npm: framework 0.2.0-next.4, auth 0.2.0-next.3, ui 0.2.0-next.2, design-crisp 0.2.0-next.1.
+- Exit 0; 4 migrations; the admin and 5 sample users are in SQLite.
+- `npm test`: 4 passed.
+- `node strut db:seed` again: "Admin exists (unchanged)", exit 0.
+- After a fresh `migrate --seed` with a known one-time password, `node strut start`:
+  - `POST /api/v1/auth/sign-in` returned **200** with a session cookie;
+  - `/api/v1/health` returned `{"status":"ok"}`.
+
+## Results (*agent-reported*; coordinator re-run pending)
+- `npm ci` OK, then `npm run ci` 3× in a row (logs `../_test-logs/installer-1130c-gate-{1,2,3}.log`).
+  Every run: lint (1 old warning, `env-and-templates.test.ts:43`), typecheck, **576 passed,
+  4 skipped**, 28 files passed and 1 skipped, build OK.
+
+  | Run | Coverage (stmts / branches / funcs / lines) | Time |
+  |---|---|---|
+  | 1 | 93.73 / 86.82 / 95.39 / 94.48 | 383 s |
+  | 2 | 93.69 / 86.73 / 95.39 / 94.48 | 343 s |
+  | 3 | 93.73 / 86.77 / 95.39 / 94.48 | 320 s |
+
+  Docker was up and its containers reached the npm registry. The Docker e2e passed inside the
+  gate, and on its own run before it (4 passed, 1 skipped: the "no Docker" variant).
+- An earlier series (`installer-1130b-*`) went green, green, then red. Its run 3 took 5,820 s
+  instead of about 350 s: the machine stalled or slept, a Vitest worker failed to start, and one
+  seeder test timed out at 120 s. Keep-awake was requested and the whole series was re-run,
+  giving the green 3× above.
+- **Not mine, left alone:** containers `s13-sqlite-ofo-ebht-app-1` and `-mailpit-1` were already
+  running (for hours) before these runs. They look like leftovers from an interrupted docker e2e
+  run; whoever started that run should remove them.
+
+## Skeleton changes to make (described, not done here)
+- **`template/package.json`, `@strutvane/auth`:** `^0.2.0-next.2` → `^0.2.0-next.3`. The
+  skeleton uses `/api/v1`, and auth next.2 serves `/api/auth`. Generated apps are already right,
+  because the installer writes `AUTH_RANGE`.
+- **The framework floor in `template/package.json` and `skeleton.json`:** `^0.2.0-next.0` names
+  a version npm never had (published: next.1, next.2, next.4). Consider raising it to the oldest
+  framework the template really boots on. It stays `^0.2.0-next.0` here because the installer's
+  `FRAMEWORK_RANGE` is shared with ui and the designs, and design-crisp is still at next.1.
+
+## Next
+- Coordinator: re-run the gate 3× and review the commit; push, open a PR to `main` (PR-only),
+  then release.
+- If the lead picks `/api` instead: change the skeleton, re-vendor, update the two test literals.
+
+## How to verify
+```bash
+npm ci
+npm run ci
+STRUT_SKELETON_REPO=../../skeleton npx vitest run test/vendored-skeleton.test.ts   # pin vs git
+npx vitest run test/e2e.test.ts test/docker.e2e.test.ts                          # the second needs Docker
+```
+
+---
+
 # NEXT.md: create-strutvane `release/0.2.0-next.3`: every `.env` key, decision #132 (2026-11-27, UNCOMMITTED on 1a790ae)
 
 Framework side: `v2/env-connections` (worktree `strutvane-work/fw-env`, uncommitted), which adds

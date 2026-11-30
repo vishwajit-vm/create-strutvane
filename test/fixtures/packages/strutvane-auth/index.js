@@ -1,4 +1,4 @@
-// TEST STAND-IN for @strutvane/auth 0.2.0-next.1 (create-strutvane's tests only). Same exported
+// TEST STAND-IN for @strutvane/auth 0.2.0-next.3 (create-strutvane's tests only). Same exported
 // names and contracts the generated app uses: createFirstAdmin() + FirstAdminError (codes
 // first_admin_exists, email_taken, validation_failed, auth_tables_missing), and the migrations an
 // app copies with copyAuthMigrations() / `node strut auth:migration`. The work runs on the

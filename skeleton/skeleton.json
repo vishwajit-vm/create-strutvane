@@ -118,6 +118,11 @@
   },
   "files": [
     { "path": ".editorconfig", "mode": "copy" },
+    {
+      "path": ".gitattributes",
+      "mode": "copy",
+      "note": "LF everywhere: no 'LF will be replaced by CRLF' on Windows (SKEL-3)."
+    },
     { "path": ".env.example", "mode": "template" },
     {
       "path": ".gitignore",
@@ -162,14 +167,18 @@
     { "path": "app/providers/app.provider.ts", "mode": "copy" },
     { "path": "bootstrap/app.ts", "mode": "copy" },
     { "path": "bootstrap/cache/.gitignore", "mode": "copy" },
-    { "path": "bootstrap/providers.ts", "mode": "copy" },
+    {
+      "path": "bootstrap/providers.ts",
+      "mode": "template",
+      "note": "Lists @strutvane/auth/provider when auth is not none (AUTH-2); node strut install:auth adds it later."
+    },
     { "path": "config/app.ts", "mode": "template" },
     {
       "path": "config/auth.ts",
       "mode": "answers",
       "generator": "configAuth",
       "when": { "auth": { "not": ["none"] } },
-      "note": "Sign-in feature switches from questions 5, 6, 9 and 11; the template holds the Recommended answers."
+      "note": "Sign-in feature switches from questions 5, 6, 9 and 11, and the role map from questions 10 and 11 (team roles get scope tenant and the reserved owner role; admin stays a platform role); the template holds the Recommended answers."
     },
     { "path": "config/cache.ts", "mode": "copy" },
     { "path": "config/database.ts", "mode": "template" },
@@ -202,6 +211,7 @@
     { "path": "routes/api.ts", "mode": "copy" },
     { "path": "routes/web.ts", "mode": "copy" },
     { "path": "storage/app/.gitignore", "mode": "copy" },
+    { "path": "storage/app/private/.gitignore", "mode": "copy" },
     { "path": "storage/app/public/.gitignore", "mode": "copy" },
     { "path": "storage/framework/.gitignore", "mode": "copy" },
     { "path": "storage/framework/cache/.gitignore", "mode": "copy" },
@@ -230,7 +240,7 @@
       { "name": "@strutvane/framework", "value": "^0.2.0-next.0" },
       {
         "name": "@strutvane/auth",
-        "value": "^0.2.0-next.0",
+        "value": "^0.2.0-next.2",
         "when": { "auth": { "not": ["none"] } }
       },
       { "name": "@strutvane/ui", "value": "^0.2.0-next.0", "when": { "ui": { "not": ["none"] } } },
@@ -338,7 +348,7 @@
     {
       "path": "config/permissions.ts",
       "whenText": "auth is not none",
-      "why": "Starting roles answer (question 10)."
+      "why": "Starting roles answer (question 10), recorded as data; the roles themselves are the role map in config/auth.ts."
     },
     {
       "path": "config/ai.ts",
