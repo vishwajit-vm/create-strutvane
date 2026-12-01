@@ -1,5 +1,11 @@
 # create-strutvane
 
+## 0.2.0-next.6
+
+### Patch Changes
+
+- Every command the installer prints works as printed. Pre-releases printed `npm create strutvane@next …` and `npx create-strutvane@next …` (the `--help` usage, the "same project without questions" line, the missing-name and swallowed-flags messages), but since decision #131 every pre-1.0 release is published to `latest` and npm has no `next` tag any more, so those commands failed: they now say `@latest`, for pre-releases and releases alike. The "Ready" summary, the no-terminal warning and the generated README told people to set the admin's password with `node strut user:password <email>`, a command no package has: they now name `node strut auth:user:password <email>` (it asks for the password without echoing it, or reads the variable named by `--password-env`; a password is never a flag), which ships in `@strutvane/auth` 0.2.0-next.5, so new apps need that auth or later. Two other commands that never existed are gone: `node strut token:create` (no-sign-in apps: the summary, README and `config/api.ts` now say no command creates an API token yet) and `node strut install:teams` (`config/tenancy.ts` now says what turning teams on takes).
+
 ## 0.2.0-next.5
 
 ### Patch Changes
