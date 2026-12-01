@@ -12,13 +12,17 @@
 /**
  * `@strutvane/framework`: the output of `node strut help --json` (`data.commands[].name`) in an
  * app rendered from strutvane-skeleton, with the framework packed from branch `v2/app-runtime`
- * cd6f01e (version 0.2.0-next.2), run 2026-11-27. Sources: framework `src/console/commands/**`
- * (built-ins and app commands), `src/console/commands/framework.ts` (database placeholders) and
- * `src/commands.ts` (`strutvane.commands`). `list` and `help` are answered by the runner itself
+ * cd6f01e (version 0.2.0-next.2), run 2026-11-27. Re-checked 2026-12-01 against the PUBLISHED
+ * framework 0.2.0-next.4 (the version `npm create strutvane@latest` installs today): the help
+ * output of a freshly created app, minus the auth commands below, is exactly this list (minus
+ * `list` and `help`). Sources: framework `src/console/commands/**` (built-ins and app commands),
+ * `src/console/commands/framework.ts` (database placeholders) and `src/commands.ts`
+ * (`strutvane.commands`). `list` and `help` are answered by the runner itself
  * (`src/console/framework/run.ts`), so they are not in the help output.
  *
- * Not in the framework (checked with a grep of `src/` at cd6f01e): `db:prepare`, `docker:prod`,
- * `install:<name>`, `user:password`, `token:create`.
+ * Not in the framework: `db:prepare`, `docker:prod`, `install:<name>` (packages install
+ * through `add <package>`, which runs their `strutvane.installer`), `user:password`,
+ * `token:create`, `install:teams`.
  */
 export const FRAMEWORK_COMMANDS: readonly string[] = [
   'about',
@@ -90,12 +94,21 @@ export const FRAMEWORK_COMMANDS: readonly string[] = [
 ]
 
 /**
- * `@strutvane/auth` 0.2.0-next.2 (`src/commands.ts`, package.json `strutvane.commands`), read on
- * 2026-11-27 from auth `origin/main` 1c4029e. Present in apps with sign-in.
+ * `@strutvane/auth` commands (package.json `strutvane.commands`, `src/commands.ts`), present in
+ * apps with sign-in. Read 2026-12-01 from the PUBLISHED auth 0.2.0-next.4
+ * (`dist/commands.mjs`, the same list `node strut help --json` shows in a freshly created app),
+ * plus one command that is not on npm yet (below).
  */
 export const AUTH_COMMANDS: readonly string[] = [
   'auth:migration',
   'auth:user:create',
+  // `node strut auth:user:password <email>`: sets a user's password (a hidden prompt on a
+  // terminal, or `--password-env <VAR>`; never a flag). Added on auth branch
+  // `feat/user-password-command`, to be first released in auth 0.2.0-next.5 (not on npm on
+  // 2026-12-01). That is why the
+  // installer's AUTH_RANGE is `^0.2.0-next.5` and the installer must not be released before it.
+  'auth:user:password',
+  'install:auth',
   'tenant:create',
   'tenant:member:add',
 ]

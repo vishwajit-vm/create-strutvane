@@ -584,7 +584,7 @@ describe('resume with a typed first-admin password', () => {
     expect(resumed.output()).toMatch(/no terminal and no STRUT_ADMIN_PASSWORD/)
     expect(resumed.output()).not.toMatch(/the one you typed/)
     expect(resumed.output()).toMatch(
-      /Password\s+not shown here\. Set one with: node strut user:password/,
+      /Password\s+not shown here\. Set one with: node strut auth:user:password /,
     )
   })
 

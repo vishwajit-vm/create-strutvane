@@ -12,7 +12,7 @@
 import { type ParseArgsOptionsConfig, parseArgs } from 'node:util'
 import type { Answers } from './options.ts'
 import { availabilityProblems, QUESTION_GROUPS, QUESTIONS } from './question-registry.ts'
-import { releaseTag } from './version.ts'
+import { DIST_TAG } from './version.ts'
 
 /** What the user asked the installer to do. */
 export type Command = 'create' | 'resume' | 'help' | 'version'
@@ -249,9 +249,9 @@ export function helpText(version: string): string {
   return `create-strutvane ${version}: create a new Strutvane app
 
 Usage
-  npm create strutvane@${releaseTag(version)} my-app
-  npm create strutvane@${releaseTag(version)} my-app -- --db postgres --yes   (npm needs -- before flags)
-  npx create-strutvane@${releaseTag(version)} my-app --db postgres --yes      (npx does not)
+  npm create strutvane@${DIST_TAG} my-app
+  npm create strutvane@${DIST_TAG} my-app -- --db postgres --yes   (npm needs -- before flags)
+  npx create-strutvane@${DIST_TAG} my-app --db postgres --yes      (npx does not)
 
 Questions you can answer with flags (default in [brackets])
 ${groups.join('\n')}

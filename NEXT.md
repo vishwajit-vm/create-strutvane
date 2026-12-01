@@ -1,3 +1,103 @@
+# NEXT.md: create-strutvane `fix/printed-commands` → version 0.2.0-next.6 (2026-12-01)
+
+> **DO NOT RELEASE this installer before `@strutvane/auth` 0.2.0-next.5 is on npm.**
+> `AUTH_RANGE` is now `^0.2.0-next.5` (the first auth with `node strut auth:user:password`, auth
+> branch `feat/user-password-command`). On 2026-12-01 npm has auth up to 0.2.0-next.4, so every
+> app this version creates would stop at the install step ("a package version this app needs is
+> not published yet") until auth next.5 is published. Check with `npm view @strutvane/auth versions`.
+
+Found by the 2026-12-01 demo run of `npm create strutvane@latest demo-app -- --db sqlite
+--no-docker --yes` (create-strutvane 0.2.0-next.5; log `../_test-logs/demo-create-1201.log`).
+
+## Done
+- **`@next` → `@latest` in every printed command.** `releaseTag()` (`next` for a pre-release) is
+  replaced by `DIST_TAG = 'latest'` in `src/version.ts` (decision #131: every pre-1.0 release goes
+  to `latest`; npm's stale `next` tags were removed 2026-12-01; `npm view create-strutvane
+  dist-tags` = `latest`, `reserved`). Call sites: `src/args.ts` (help usage, 3 lines),
+  `src/finish.ts` (the "same project without questions" command), `src/main.ts` (missing-name
+  message), `src/swallowed-flags.ts` (2 lines). README and CLAUDE.md updated.
+- **`node strut user:password` → `node strut auth:user:password <email>`**: `src/finish.ts`
+  (Ready box), `src/main.ts` (no-terminal warning), `src/templates/project.ts` (generated README:
+  also says it prompts without echo or reads `--password-env`, never a flag). `AUTH_RANGE`
+  `^0.2.0-next.5`; the stand-in auth's version follows.
+- **Other commands that never existed, removed** (they were allow-listed in the test):
+  `node strut token:create` (`src/finish.ts`, README in `src/templates/project.ts`,
+  `config/api.ts` in `src/templates/app-files.ts`: now "no command creates one yet") and
+  `node strut install:teams` (`config/tenancy.ts` comment in `src/templates/app-files.ts`: now says
+  what turning teams on takes). Source comments naming `install:redis` / `install:files` /
+  `install:<name>` now say `node strut add <name>` (the framework's real command).
+- **The test gap, closed for the whole class** (`test/printed-commands.test.ts`):
+  - why `user:password` passed: it (with `token:create`, `install:teams`) was in a
+    `NOT_PROVIDED_YET` allow-list since 2026-11-27, so the known gap stayed green and shipped. The
+    list is gone; the installer's own text has no exceptions.
+  - the scan only read `src/` literals: now it also renders 8 answer sets (each sign-in mode,
+    teams, Docker MySQL/PostgreSQL, API stack, deploy recipes, dev container, typed password) and
+    scans every generated file (comments included) plus the printed "Ready" box, the
+    unfinished-setup message and the repeat command.
+  - a command built at runtime (`node strut ${x}`, `'node strut ' + x`, `['strut.js', ...args]`
+    outside the `runStrut` forwarder, `runStrut(ctx, list)` with no literal list) was skipped
+    silently: it now fails. `npx strutvane <cmd>` is scanned too.
+  - a self-test runs the scanner on `test/fixtures/printed-commands-sample.txt` (one case per
+    failure class), and reverting `src/finish.ts` to the old text fails 6 tests (checked by hand).
+  - tags: every `strutvane@…` / `create-strutvane@…` / `@strutvane/x@…` in `src/` literals must be a
+    tag in `test/fixtures/npm-dist-tags.ts` (`latest`) or `${DIST_TAG}`; the help for
+    `0.2.0-next.6` and `1.0.0`, the swallowed-flags message, the Ready output and every generated
+    file are checked at runtime (strut.js's exact `create-strutvane@${version}` pin is allowed).
+  - fixtures: `FRAMEWORK_COMMANDS` re-checked against the PUBLISHED framework 0.2.0-next.4 (exact
+    match); `AUTH_COMMANDS` = published auth 0.2.0-next.4 (`install:auth` added) +
+    `auth:user:password` (comment cites `feat/user-password-command`).
+  - skeleton text: `SKELETON_GAPS` pins, per file, the three commands the vendored skeleton
+    itself writes (`config/cache.ts` `install:redis`, `config/filesystems.ts` `install:files`,
+    `bootstrap/providers.ts` `install:<name>`); accepted only in that file and only while the
+    vendored file has it; shrink-only.
+- Changeset `printed-commands.md` (patch) → `npx changeset version` → **0.2.0-next.6**.
+
+## For other repos (found here, not fixed here)
+- **framework 0.2.0-next.4:** `node strut add <package>` (and anything else using `channelSpec`)
+  installs `@strutvane/<name>@next` when the framework is a pre-release (`releaseChannel()`), so
+  since the `next` tags were removed `node strut add redis` fails the same way.
+- **skeleton:** `config/cache.ts` (`node strut install:redis`), `config/filesystems.ts`
+  (`node strut install:files`), `bootstrap/providers.ts` (`node strut install:<name>`): no such
+  commands; the framework's is `node strut add <name>`. Re-vendor after the fix and delete the
+  `SKELETON_GAPS` entries.
+- **framework/auth:** `config/api.ts` `requireToken` (written for no-sign-in apps) is read by no
+  package (grep of framework and auth 0.2.0-next.4 dist), so "every request needs an API token"
+  in a no-sign-in app is not enforced by anything yet, and no command creates a token.
+
+## Results
+*(agent-reported; coordinator re-run pending)* `npm ci` + `npm run ci` 3x in a row, logs
+`../_test-logs/installer-1201b-gate-{1,2,3}.log`. Every run: lint (the 1 old warning,
+`env-and-templates.test.ts:43`), typecheck, **583 passed, 4 skipped** (28 files + 1 skipped),
+build OK. Docker was up; the Docker e2e and own-server e2e ran (the 4 skips are the "no Docker"
+variant, the framework tarball test, a non-Windows test and the skeleton-clone check).
+
+| Run | Coverage (stmts / branches / funcs / lines) | Time |
+|---|---|---|
+| 1 | 93.69 / 86.71 / 95.38 / 94.48 | 299 s |
+| 2 | 93.69 / 86.67 / 95.38 / 94.48 | 316 s |
+| 3 | 93.73 / 86.76 / 95.38 / 94.48 | 493 s |
+
+Earlier series `installer-1201-gate-{1,2,3}`: runs 1 and 2 green (583 passed, 976 s / 1,243 s
+under load from other jobs); run 3 was killed when the Claude app restarted (vitest workers exited
+with 0xC0000142, own-server e2e containers left running). That was the environment, not the
+code: its three `s13own-*-j38-g4bi` containers were removed and the full series re-run above.
+
+## Release order
+1. `@strutvane/auth` 0.2.0-next.5 (branch `feat/user-password-command`) on npm, with
+   `node strut auth:user:password`.
+2. Only then this installer, 0.2.0-next.6. Before merging, re-check the auth command list in
+   `test/fixtures/framework-commands.ts` against the published auth tarball.
+
+## How to verify
+```bash
+npm ci
+npm run ci                                   # 3x
+npx vitest run test/printed-commands.test.ts  # the whole-class check
+npm view @strutvane/auth versions            # must list 0.2.0-next.5 before releasing
+```
+
+---
+
 # NEXT.md: create-strutvane `release/0.2.0-next.3` → version 0.2.0-next.5: skeleton ad1fe26 + `/api/v1` (2026-11-30)
 
 ## Done
