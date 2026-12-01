@@ -51,7 +51,7 @@ import { secretsNeedingValues } from './steps/secrets.ts'
 import { swallowedFlagsMessage } from './swallowed-flags.ts'
 import type { TypedSecrets } from './templates/env.ts'
 import { type RenderSettings, renderProject } from './templates/project.ts'
-import { releaseTag, VERSION } from './version.ts'
+import { DIST_TAG, VERSION } from './version.ts'
 import {
   type FileWriter,
   targetProblem,
@@ -341,7 +341,7 @@ function checkGivenAnswers(
   interactive: boolean,
 ): string | undefined {
   if (answers.name === undefined && !interactive) {
-    return `A project name is needed when there are no questions (--yes, CI or no terminal). For example:\n\n  npm create strutvane@${releaseTag()} my-app -- --yes`
+    return `A project name is needed when there are no questions (--yes, CI or no terminal). For example:\n\n  npm create strutvane@${DIST_TAG} my-app -- --yes`
   }
   try {
     // A placeholder name checks the other answers before the name is known.
@@ -601,7 +601,7 @@ async function typedAdminPasswordForResume(
     }
   }
   reporter.warn(
-    `You chose to type the first admin's password, but this run has no terminal and no STRUT_ADMIN_PASSWORD (at least ${MIN_ADMIN_PASSWORD} characters). If the admin is created now it gets a one-time password; set yours with: node strut user:password ${options.adminEmail ?? '<email>'}`,
+    `You chose to type the first admin's password, but this run has no terminal and no STRUT_ADMIN_PASSWORD (at least ${MIN_ADMIN_PASSWORD} characters). If the admin is created now it gets a one-time password; set yours with: node strut auth:user:password ${options.adminEmail ?? '<email>'}`,
   )
   return undefined
 }

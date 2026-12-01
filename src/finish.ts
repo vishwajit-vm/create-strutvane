@@ -19,7 +19,7 @@ import { QUESTIONS, type Question } from './question-registry.ts'
 import { STATE_FILE, type StepId } from './setup-state.ts'
 import { readEnvFile } from './steps/env-io.ts'
 import type { ShowOnce } from './steps/types.ts'
-import { releaseTag } from './version.ts'
+import { DIST_TAG } from './version.ts'
 
 /**
  * The same project as one non-interactive command, so it can be repeated (or pasted into CI).
@@ -36,7 +36,7 @@ export function equivalentCommand(options: ProjectOptions): string {
     (q) => q.id !== 'mode' && q.when(answers) && (q.visible(answers) || !isDefault(q, answers)),
   ).flatMap((q) => q.flagWords(answers))
   const preview = options.previewCatalogue ? ['--preview-catalogue'] : []
-  return `npm create strutvane@${releaseTag()} ${options.name} -- ${[...words, ...preview, '--yes'].join(' ')}`
+  return `npm create strutvane@${DIST_TAG} ${options.name} -- ${[...words, ...preview, '--yes'].join(' ')}`
 }
 
 /**
@@ -109,7 +109,7 @@ export function readyLines(
       lines.push(
         options.adminPasswordMode === 'type' && typedUsed
           ? `${'Password'.padEnd(13)}the one you typed (never saved in a file)`
-          : `${'Password'.padEnd(13)}not shown here. Set one with: node strut user:password ${email}`,
+          : `${'Password'.padEnd(13)}not shown here. Set one with: node strut auth:user:password ${email}`,
       )
     }
   }
@@ -118,7 +118,7 @@ export function readyLines(
   if (options.auth === 'none') {
     // No sign-in is still deny by default: say how to get the token the API now requires.
     lines.push(
-      `${'API'.padEnd(13)}every request needs an API token. Create one: node strut token:create`,
+      `${'API'.padEnd(13)}every request needs an API token (no command creates one yet; public routes are listed in config/api.ts)`,
     )
   }
   lines.push(

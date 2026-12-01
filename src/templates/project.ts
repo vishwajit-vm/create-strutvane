@@ -85,7 +85,7 @@ export function renderProject(
   const files: GeneratedFile[] = [
     ...skeleton.map((file) => finishSkeletonFile(file, options, env, deps)),
     { path: '.env', content: env.env },
-    // Every answer (never a secret), so `node strut install:<name>` later knows what was picked,
+    // Every answer (never a secret), so `node strut add <name>` later knows what was picked,
     // and a fresh clone can be set up from this file alone (decision #9).
     { path: 'strutvane.json', content: strutvaneJson(options) },
     ...(options.agents ? [{ path: 'AGENTS.md', content: agents(options, apiPrefix) }] : []),
@@ -240,8 +240,8 @@ function localPackageFiles(source: string, names: readonly string[]): GeneratedF
 }
 
 /**
- * `strutvane.json`: the installer's answers, committed with the app. `node strut install:<name>`
- * and `node strut add` read it to know what was picked, `strut.js` reads the Docker choice from it
+ * `strutvane.json`: the installer's answers, committed with the app. `node strut add <name>`
+ * (and the package installers it runs) read it to know what was picked, `strut.js` reads the Docker choice from it
  * (decision #110), and `npm run setup` sets up a fresh clone from it (decision #9). Built from the
  * resolved options, which never hold a secret; the typed passwords are removed again anyway, so
  * a future option can never leak one here by accident.
@@ -375,10 +375,10 @@ function signInSection(options: ProjectOptions): string {
   const admin = options.adminEmail ?? ''
   const text =
     options.auth === 'none'
-      ? 'There is no sign-in. The API is still closed by default: every request needs an API token\n(`node strut token:create`); a route opts out only explicitly.'
+      ? 'There is no sign-in. The API is still closed by default: every request needs an API token\n(no command creates one yet); a route opts out only explicitly, in `config/api.ts`.'
       : options.auth === 'magic-link'
         ? `People sign in with a single-use link sent by email (valid 15 minutes). First admin: ${admin}.`
-        : `People sign in with email and password. First admin: ${admin}\n(\`node strut user:password <email>\` sets a new one-time password).`
+        : `People sign in with email and password. First admin: ${admin}\n(\`node strut auth:user:password <email>\` sets a new password: it asks without echoing it, or reads\nthe variable named by \`--password-env\`; a password is never a flag).`
   const features =
     options.auth === 'none'
       ? ''

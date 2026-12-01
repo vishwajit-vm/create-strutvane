@@ -86,7 +86,7 @@ function answerConfigFiles(options: ProjectOptions, apiPrefix: string): Generate
       'config/api.ts',
       `// The API (${apiPrefix}, the apiPrefix in bootstrap/app.ts; change both, and VITE_API_URL, together).
 // Deny by default: without sign-in every request needs an API token
-// (create one with: node strut token:create); a route opts out only explicitly, one by one.`,
+// (no command creates one yet); a route opts out only explicitly, one by one.`,
       {
         prefix: apiPrefix,
         requireToken: options.auth === 'none',
@@ -224,7 +224,7 @@ const ROLES_COMMENT_TEAMS = `${ROLES_COMMENT_COMMON}// Teams are on: "admin" is 
  */
 export function tenancyConfig(options: ProjectOptions): string {
   const how = !options.teams
-    ? 'Teams are off. Turn them on later with node strut install:teams.'
+    ? 'Teams are off. No command turns them on yet: that takes "enabled" here, the teams feature in config/auth.ts and a tenant_id column on team data.'
     : options.database === 'postgres'
       ? 'Isolation: the ORM tenant scope, plus PostgreSQL row-level security as a second lock.'
       : 'Isolation: the ORM tenant scope (PostgreSQL would add row-level security as a second lock).'

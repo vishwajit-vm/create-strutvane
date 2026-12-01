@@ -12,12 +12,12 @@
 </div>
 
 > [!NOTE]
-> **v2 pre-release (`0.2.0-next.N`).** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). It releases in lockstep with the core train (framework, auth, ui and the designs, decision #128), and the apps it creates depend on `@strutvane/framework` `^0.2.0-next.0`. Pre-releases are published under the `next` dist-tag, so use `@next` until 1.0; `@latest` points at a placeholder. If a core-train package is not on npm yet, the install step stops with "a package version this app needs is not published yet" and `npm run setup` finishes later.
+> **v2 pre-release (`0.2.0-next.N`).** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). It releases in lockstep with the core train (framework, auth, ui and the designs, decision #128), and the apps it creates depend on `@strutvane/framework` `^0.2.0-next.0`. Pre-releases are published under the `latest` dist-tag (decision #131), so `@latest` installs the newest one; there is no `next` tag. If a core-train package is not on npm yet, the install step stops with "a package version this app needs is not published yet" and `npm run setup` finishes later.
 
 ## Quick start
 
 ```bash
-npm create strutvane@next my-app        # @latest from 1.0
+npm create strutvane@latest my-app
 cd my-app
 npm run dev
 ```
@@ -27,11 +27,11 @@ It asks **how much you want to decide**: *Recommended* (a few starred questions,
 Every question has a flag, so CI (or `--yes`) never needs a prompt:
 
 ```bash
-npm create strutvane@next acme -- --stack full --design vivid --sign-in magic-link --teams --db postgres --docker --yes
-npx create-strutvane@next acme --db sqlite --yes            # npx needs no "--"
+npm create strutvane@latest acme -- --stack full --design vivid --sign-in magic-link --teams --db postgres --docker --yes
+npx create-strutvane@latest acme --db sqlite --yes            # npx needs no "--"
 ```
 
-Every command the installer prints uses its own channel (`@next` for a pre-release). `npm create` needs `--` before flags. Without it, npm swallows some of them; the installer notices the traces npm leaves and prints the exact command to run instead. `--help` lists every flag.
+Every command the installer prints names `@latest`, the only dist-tag npm has for it. `npm create` needs `--` before flags. Without it, npm swallows some of them; the installer notices the traces npm leaves and prints the exact command to run instead. `--help` lists every flag.
 
 ## What it does
 
@@ -78,7 +78,7 @@ v1 (`0.1.0-next.0`, pnpm, presets) and v2 have nothing in common but the name: v
 
 | v1 | v2 |
 |---|---|
-| `npm create strutvane@next`, pnpm by default | `npm create strutvane@next` (`@latest` from 1.0), npm only |
+| `npm create strutvane@next`, pnpm by default | `npm create strutvane@latest`, npm only |
 | `--preset full\|api\|ui` | `--stack full\|api` (a UI-only preset is gone: the UI ships with the full app) |
 | `--auth email,google` | `--sign-in email\|magic-link\|none`, `--security`, `--social` |
 | `--tenancy` | `--teams` (`--tenant switcher\|subdomain`) |

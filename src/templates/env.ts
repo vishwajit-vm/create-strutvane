@@ -147,7 +147,7 @@ function logging(): EnvSection {
  * The cache store for the cache/queue/sessions answer (INSTALLER.md §5, bug 7). The framework's
  * cache drivers are `file` and `memory`; there is no `database` store. The "no extra service"
  * answer is the `file` store, and Redis (`@strutvane/redis`, not released yet) switches
- * `CACHE_STORE` itself when `node strut install:redis` adds its store, so until then it is
+ * `CACHE_STORE` itself when `node strut add redis` adds its store, so until then it is
  * `file` too: never a store the app cannot boot with.
  *
  * @example
@@ -159,7 +159,7 @@ export function cacheStore(_options: ProjectOptions): 'file' {
 
 /**
  * Cache and file storage. `FILESYSTEM_DISK` stays `local` for the S3 answer as well:
- * `@strutvane/files` adds the s3 disk and switches it (`node strut install:files`).
+ * `@strutvane/files` adds the s3 disk and switches it (`node strut add files`).
  */
 function storage(options: ProjectOptions): EnvSection {
   return {

@@ -129,9 +129,10 @@ describe('strutvane.json', () => {
           for (const absorbed of ABSORBED_PACKAGES) expect(named).not.toContain(absorbed)
           expect(named).toContain('@strutvane/framework')
           expect(manifest['dependencies']?.['@strutvane/framework']).toBe('^0.2.0-next.0')
-          // The first auth under /api/v1/auth (with the owner role and role scopes before it).
+          // The first auth with auth:user:password (and, before it, /api/v1/auth, the owner role
+          // and role scopes).
           const auth = manifest['dependencies']?.['@strutvane/auth']
-          if (auth !== undefined) expect(auth).toBe('^0.2.0-next.3')
+          if (auth !== undefined) expect(auth).toBe('^0.2.0-next.5')
         },
       ),
       { numRuns: 200 },
@@ -332,7 +333,7 @@ describe('secrets: never asked for, never in a committed file', () => {
     expect(file(none, 'package.json')).not.toContain('@strutvane/auth')
   })
 
-  it('no sign-in: the API requires tokens (deny by default), and the summary says how to get one', async () => {
+  it('no sign-in: the API requires tokens (deny by default), and the summary says so without a command no package has', async () => {
     const project = files({ auth: 'none' })
     expect(file(project, 'config/api.ts')).toContain('"requireToken": true')
     expect(file(project, 'config/api.ts')).toContain('"access": "tokens"')
@@ -346,7 +347,7 @@ describe('secrets: never asked for, never in a committed file', () => {
     })
     expect(await main(environment)).toBe(0)
     expect(output()).toMatch(
-      /API\s+every request needs an API token. Create one: node strut token:create/,
+      /API\s+every request needs an API token \(no command creates one yet; public routes are listed in config\/api\.ts\)/,
     )
   })
 

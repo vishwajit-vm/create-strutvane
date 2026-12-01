@@ -36,10 +36,14 @@ export const FRAMEWORK_RANGE = '^0.2.0-next.0'
  * platform role there, and get no team grants). 0.2.0-next.3 is the first that serves its
  * endpoints under the app's versioned API prefix (`/api/v1/auth`, from `config/api.ts`), where the
  * skeleton's UI (`VITE_API_URL` = `/api/v1`) calls them; with 0.2.0-next.2 sign-in would answer at
- * `/api/auth` and the UI would get 404s. Checked in the published tarballs on 2026-11-30. Within
- * the core train, but with its own floor.
+ * `/api/auth` and the UI would get 404s. Checked in the published tarballs on 2026-11-30.
+ * 0.2.0-next.5 is the first with `node strut auth:user:password <email>` (auth branch
+ * `feat/user-password-command`), the command the "Ready" summary, the setup warning and the
+ * generated README tell people to run to set the admin's password; with 0.2.0-next.4 that command
+ * does not exist. **This installer must not be released before auth 0.2.0-next.5 is on npm**
+ * (every install would fail to resolve the range). Within the core train, but with its own floor.
  */
-export const AUTH_RANGE = '^0.2.0-next.3'
+export const AUTH_RANGE = '^0.2.0-next.5'
 
 /**
  * The framework version catalogue ranges are checked against: the lowest version
@@ -119,14 +123,18 @@ export const DRIVERS: Readonly<Record<'mysql' | 'postgres', PinnedPackage>> = Ob
 export const VITEST: PinnedPackage = Object.freeze({ name: 'vitest', version: '5.1.0' })
 
 /**
- * The npm dist-tag this installer is published under: pre-releases go to `next` (ADR-0018), so a
- * command printed by a pre-release must say `@next`; `@latest` would fetch another version (or,
- * before 1.0, the name placeholder). Every printed `npm create` / `npx` command uses this.
+ * The npm dist-tag every printed `npm create strutvane@…` / `npx create-strutvane@…` command
+ * names: `latest`, for pre-releases and releases alike.
+ *
+ * Why not `next` for a pre-release (what this installer printed up to 0.2.0-next.5): since hub
+ * decision #131 (2026-11-19) every pre-1.0 release is published to `latest` (the synced release
+ * workflow stages `next` versions as `latest` and never moves it backwards), and the stale
+ * `next` dist-tags were removed from npm on 2026-12-01. A command that says `@next` now fails
+ * with "No matching version found". Checked 2026-12-01 with `npm view create-strutvane
+ * dist-tags`: only `latest` (0.2.0-next.5) and `reserved`. `test/printed-commands.test.ts`
+ * fails if a printed command names any other tag.
  *
  * @example
- * releaseTag('0.2.0-next.0') // 'next'
- * releaseTag('1.0.0')        // 'latest'
+ * `npm create strutvane@${DIST_TAG} my-app` // 'npm create strutvane@latest my-app'
  */
-export function releaseTag(version: string = VERSION): 'next' | 'latest' {
-  return version.includes('-') ? 'next' : 'latest'
-}
+export const DIST_TAG = 'latest'

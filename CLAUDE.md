@@ -10,12 +10,12 @@ The file below is synced from strutvane-tooling and is identical in every repo. 
 
 ## What this repo is
 
-The v2 installer: `npm create strutvane@next my-app` (`@latest` from 1.0) (hub blueprint `docs/18-v2-blueprint.md` §2.1–§2.2, Laravel's flow on npm). Questions (or flags) → review → files → secrets → ports → database → install → migrate + seed → git → `npm run dev`. It is the hub's spike 13 ported to production, with the consistency decisions of `spikes/CONSISTENCY-2026-11-15.md` applied.
+The v2 installer: `npm create strutvane@latest my-app` (hub blueprint `docs/18-v2-blueprint.md` §2.1–§2.2, Laravel's flow on npm). Questions (or flags) → review → files → secrets → ports → database → install → migrate + seed → git → `npm run dev`. It is the hub's spike 13 ported to production, with the consistency decisions of `spikes/CONSISTENCY-2026-11-15.md` applied.
 
 ## Status
 
-- **v2, `0.2.0-next.N`, lockstep with the core train (decision #128).** Changesets is in pre mode (`next`); changesets are `minor` before 1.0. Printed commands use `releaseTag()` (`@next` for a pre-release). The release gates are hub `docs/19-production-readiness.md` (R1–R9); evidence goes in `RELEASE-READINESS.md`.
-- Generated apps depend on `@strutvane/framework` `^0.2.0-next.0` (and the core train at the same range, except `@strutvane/auth`, whose floor is `AUTH_RANGE`, `^0.2.0-next.3`: the first under `/api/v1/auth`). They are on npm (2026-11-30: framework 0.2.0-next.4, auth 0.2.0-next.3, ui 0.2.0-next.2), and a real install from the registry works; the end-to-end tests still use local stand-ins (`STRUT_LOCAL_PACKAGES`, `test/fixtures/packages`) so they stay fast and independent of the registry. Keep the stand-ins in step with the shapes the vendored skeleton uses (for example `Model.query().where().exists()`, `@strutvane/auth/provider`, `withRouting({ apiPrefix })`).
+- **v2, `0.2.0-next.N`, lockstep with the core train (decision #128).** Changesets is in pre mode (`next`); changesets are `minor` before 1.0. Printed commands use `DIST_TAG` (`@latest`: since decision #131 every pre-1.0 release goes to `latest`, and npm has no `next` tag since 2026-12-01). The release gates are hub `docs/19-production-readiness.md` (R1–R9); evidence goes in `RELEASE-READINESS.md`.
+- Generated apps depend on `@strutvane/framework` `^0.2.0-next.0` (and the core train at the same range, except `@strutvane/auth`, whose floor is `AUTH_RANGE`, `^0.2.0-next.5`: the first with `node strut auth:user:password`; **do not release this installer before auth 0.2.0-next.5 is on npm**). They are on npm (2026-11-30: framework 0.2.0-next.4, auth 0.2.0-next.3, ui 0.2.0-next.2), and a real install from the registry works; the end-to-end tests still use local stand-ins (`STRUT_LOCAL_PACKAGES`, `test/fixtures/packages`) so they stay fast and independent of the registry. Keep the stand-ins in step with the shapes the vendored skeleton uses (for example `Model.query().where().exists()`, `@strutvane/auth/provider`, `withRouting({ apiPrefix })`).
 - The API prefix (`/api/v1`) is the skeleton's (`bootstrap/app.ts` `apiPrefix`); `skeletonApiPrefix()` reads it, and `config/api.ts` and `AGENTS.md` follow it.
 - npm only (`npm ci`, `npm run ci`); no pnpm.
 
@@ -42,7 +42,7 @@ The v2 installer: `npm create strutvane@next my-app` (`@latest` from 1.0) (hub b
 - Secrets never reach a flag, `strutvane.json`, `setup.json`, `.env.example`, the review or the log.
 - File names: models plain, everything else dot-suffixed (`user.policy.ts`, `database.seeder.ts` with `strut:seeders` markers). Vitest tests. `DB_CONNECTION=pgsql`. `/up` JSON. `migrations` table. SQLite at `database/database.sqlite`.
 - The end-to-end suites use throw-away, uniquely named containers and remove them; never touch other stacks.
-- Every `node strut <command>` the installer prints, writes or runs exists in the framework, `@strutvane/auth` or `strut.js` (`test/printed-commands.test.ts`, lists in `test/fixtures/framework-commands.ts`; the few known gaps are listed there and must shrink).
+- Every `node strut <command>` the installer prints, writes or runs exists in the framework, `@strutvane/auth` or `strut.js` (`test/printed-commands.test.ts`, lists in `test/fixtures/framework-commands.ts`). It scans `src/` literals AND the rendered apps plus the "Ready" summary; there is no allow-list for the installer's own text, and a command built at runtime fails. Only verbatim skeleton text has a pinned, shrink-only list (`SKELETON_GAPS`). Every printed `npm create strutvane@<tag>` names a tag in `test/fixtures/npm-dist-tags.ts`.
 
 ## Commands
 

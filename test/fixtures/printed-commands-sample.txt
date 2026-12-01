@@ -1,0 +1,12 @@
+// TypeScript read by test/printed-commands.test.ts to prove its scanner sees every failure class.
+// A .txt file so the linter and the type checker leave it alone; never imported or run.
+const a = 'Set one with: node strut user:password admin@x.test'
+const b = (name: string) => `run node strut ${name} now`
+const c = (name: string) => 'node strut ' + name
+const d = `npm create strutvane@${tag} my-app`
+const e = 'npx create-strutvane@next my-app'
+const f = `npm create strutvane@${DIST_TAG} my-app`
+const g = 'npx strutvane token:create'
+function runStrut(context: unknown, args: string[]) { return ['strut.js', ...args] }
+function other(args: string[]) { return ['strut.js', ...args] }
+const h = (list: string[]) => runStrut(undefined, list)

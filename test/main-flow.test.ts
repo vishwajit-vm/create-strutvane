@@ -8,7 +8,6 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkNodeVersion, main } from '../src/main.ts'
 import { CANCEL } from '../src/prompter.ts'
-import { releaseTag } from '../src/version.ts'
 import {
   describeCall,
   FAKE_NODE,
@@ -107,7 +106,7 @@ describe('CI mode (--yes and flags)', () => {
     expect(migrate?.redact).toEqual(['Abcd-Efgh-Jkmn-Pqrs'])
     expect(output()).not.toContain('Abcd-Efgh-Jkmn-Pqrs')
     expect(output()).toContain(
-      'not shown here. Set one with: node strut user:password admin@acme.test',
+      'not shown here. Set one with: node strut auth:user:password admin@acme.test',
     )
     // The same project without questions: every question's flag, from the registry.
     expect(output()).toMatch(
@@ -183,7 +182,7 @@ describe('CI mode (--yes and flags)', () => {
   it('needs a name when there are no questions', async () => {
     const { environment, output } = fakeEnvironment({ cwd: tempFolder(), argv: ['--yes'] })
     expect(await main(environment)).toBe(1)
-    expect(output()).toContain(`npm create strutvane@${releaseTag()} my-app -- --yes`)
+    expect(output()).toContain(`npm create strutvane@latest my-app -- --yes`)
   })
 
   it('stops on flags npm swallowed, with the corrected command, before writing anything', async () => {
@@ -194,7 +193,7 @@ describe('CI mode (--yes and flags)', () => {
       env: { npm_config_user_agent: NPM_AGENT, npm_config_db: 'sqlite' },
     })
     expect(await main(environment)).toBe(1)
-    expect(output()).toContain(`npm create strutvane@${releaseTag()} acme -- --db sqlite`)
+    expect(output()).toContain(`npm create strutvane@latest acme -- --db sqlite`)
     expect(existsSync(join(cwd, 'acme'))).toBe(false)
   })
 
