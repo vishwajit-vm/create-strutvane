@@ -654,28 +654,25 @@ describe('config files follow the answers', () => {
     expect(paths({ testing: 'none' }).some((p) => p.startsWith('tests/'))).toBe(false)
   })
 
-  // #33 said /api; the lead's decision of 2026-11-30 follows the skeleton (ad1fe26): /api/v1, which
-  // @strutvane/auth 0.2.0-next.3+ (auth under /api/v1/auth) and ui 0.2.0-next.2 (VITE_API_URL)
-  // already use. The prefix is read from the skeleton, so going back to /api is a skeleton change.
-  it('the API is served under one prefix, /api/v1, in every file that names it', () => {
+  // #33 said /api; the demo of 2026-11-30 moved to /api/v1; the lead's decision of 2026-12-02 is
+  // /api again, exactly like Laravel. The prefix is read from the skeleton (its bootstrap/app.ts).
+  it('the API is served under one prefix, /api like Laravel, in every file that names it', () => {
     for (const answers of [{}, { auth: 'none' }, { stack: 'api' }, { teams: true }] as Answers[]) {
       const project = files(answers)
-      expect(file(project, 'bootstrap/app.ts')).toContain("apiPrefix: '/api/v1'")
+      expect(file(project, 'bootstrap/app.ts')).toContain("apiPrefix: '/api'")
       const api = file(project, 'config/api.ts')
-      expect(api).toContain('"prefix": "/api/v1"')
-      expect(api).toContain('"/api/v1/health"')
-      expect(file(project, 'AGENTS.md')).toContain('served under /api/v1)')
-      for (const f of project) {
-        // Every API URL in the app's code, config, tests and docs carries a version (routes/api.ts
-        // mentions a later /api/v2 as an example); none is the unversioned /api/... of #33.
-        if (/^(app|routes|config|resources|tests|bootstrap)\/|^(AGENTS|README)\.md$/.test(f.path))
-          expect(f.content, f.path).not.toMatch(/(?<![\w.-])\/api\/(?!v\d+\b)/)
-      }
+      expect(api).toContain('"prefix": "/api"')
+      // No version segment: auth (any release from 0.2.0-next.3) answers at /api/auth, not /api/v1.
+      expect(api).toContain('"version": ""')
+      expect(api).toContain('"/api/health"')
+      expect(file(project, 'AGENTS.md')).toContain('served under /api)')
+      // No file of the app names the old versioned API (comments may show /api/v2 as an example).
+      for (const f of project) expect(f.content, f.path).not.toContain('/api/v1')
     }
     expect(file(files(), 'tests/feature/health.test.ts')).toContain(
-      "new Request('http://localhost/api/v1/health')",
+      "new Request('http://localhost/api/health')",
     )
-    expect(file(files(), 'resources/ui/main.tsx')).toContain("?? '/api/v1'")
+    expect(file(files(), 'resources/ui/main.tsx')).toContain("?? '/api'")
   })
 })
 

@@ -95,7 +95,7 @@ export function skeletonAnswers(options: ProjectOptions): Record<string, string>
  */
 export const FRAMEWORK_DEFAULT_API_PREFIX = '/api'
 
-/** `apiPrefix: '/api/v1'` (or double quotes) in the skeleton's `bootstrap/app.ts`. */
+/** `apiPrefix: '/api'` (or double quotes) in the skeleton's `bootstrap/app.ts`. */
 const API_PREFIX = /\bapiPrefix\s*:\s*(['"])(\/[A-Za-z0-9/_-]*)\1/
 
 /**
@@ -106,14 +106,14 @@ const API_PREFIX = /\bapiPrefix\s*:\s*(['"])(\/[A-Za-z0-9/_-]*)\1/
  * (the routes, `@strutvane/auth` under `<prefix>/auth`, the UI's `VITE_API_URL`), and the skeleton
  * owns it. The installer's own files that name it (`config/api.ts`, `AGENTS.md`) follow whatever
  * the vendored skeleton says, so changing the prefix is one change in the skeleton plus a
- * re-vendor (decision 2026-11-30: `/api/v1`, as the skeleton, auth 0.2.0-next.3+ and ui
- * 0.2.0-next.2 use).
+ * re-vendor (decision 2026-12-02: `/api`, exactly like Laravel; it replaced the 2026-11-30
+ * `/api/v1` of the demo).
  *
  * Fails closed when the skeleton has no `bootstrap/app.ts` (a skeleton this installer does not
  * understand).
  *
  * @example
- * skeletonApiPrefix(renderSkeletonApp(options, generators)) // '/api/v1'
+ * skeletonApiPrefix(renderSkeletonApp(options, generators)) // '/api'
  */
 export function skeletonApiPrefix(files: readonly GeneratedFile[]): string {
   const bootstrap = files.find((file) => file.path === 'bootstrap/app.ts')

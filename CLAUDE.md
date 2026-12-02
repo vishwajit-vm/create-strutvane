@@ -16,7 +16,7 @@ The v2 installer: `npm create strutvane@latest my-app` (hub blueprint `docs/18-v
 
 - **v2, `0.2.0-next.N`, lockstep with the core train (decision #128).** Changesets is in pre mode (`next`); changesets are `minor` before 1.0. Printed commands use `DIST_TAG` (`@latest`: since decision #131 every pre-1.0 release goes to `latest`, and npm has no `next` tag since 2026-12-01). The release gates are hub `docs/19-production-readiness.md` (R1–R9); evidence goes in `RELEASE-READINESS.md`.
 - Generated apps depend on `@strutvane/framework` `^0.2.0-next.0` (and the core train at the same range, except `@strutvane/auth`, whose floor is `AUTH_RANGE`, `^0.2.0-next.5`: the first with `node strut auth:user:password`; **do not release this installer before auth 0.2.0-next.5 is on npm**). They are on npm (2026-11-30: framework 0.2.0-next.4, auth 0.2.0-next.3, ui 0.2.0-next.2), and a real install from the registry works; the end-to-end tests still use local stand-ins (`STRUT_LOCAL_PACKAGES`, `test/fixtures/packages`) so they stay fast and independent of the registry. Keep the stand-ins in step with the shapes the vendored skeleton uses (for example `Model.query().where().exists()`, `@strutvane/auth/provider`, `withRouting({ apiPrefix })`).
-- The API prefix (`/api/v1`) is the skeleton's (`bootstrap/app.ts` `apiPrefix`); `skeletonApiPrefix()` reads it, and `config/api.ts` and `AGENTS.md` follow it.
+- The API prefix (`/api`, like Laravel; decision 2026-12-02) is the skeleton's (`bootstrap/app.ts` `apiPrefix`); `skeletonApiPrefix()` reads it, and `config/api.ts` (with `version: ''`, so auth never adds `/v1`) and `AGENTS.md` follow it.
 - npm only (`npm ci`, `npm run ci`); no pnpm.
 
 ## Code map (`src/`, one concept per file)
