@@ -34,9 +34,10 @@ export const FRAMEWORK_RANGE = '^0.2.0-next.0'
  * `owner` role and role map scopes separate platform roles from team roles, which the generated
  * `config/auth.ts` role map relies on (with 0.2.0-next.1 a team's creator would hold `admin`, a
  * platform role there, and get no team grants). 0.2.0-next.3 is the first that serves its
- * endpoints under the app's versioned API prefix (`/api/v1/auth`, from `config/api.ts`), where the
- * skeleton's UI (`VITE_API_URL` = `/api/v1`) calls them; with 0.2.0-next.2 sign-in would answer at
- * `/api/auth` and the UI would get 404s. Checked in the published tarballs on 2026-11-30.
+ * endpoints under the app's `config/api.ts` base; the generated `config/api.ts` says
+ * `version: ''`, so every auth from 0.2.0-next.3 answers at `/api/auth`, where the skeleton's UI
+ * (`VITE_API_URL` = `/api`, decision 2026-12-02) calls it (without `version: ''`, auth
+ * 0.2.0-next.3..next.5 would add `/v1` to `/api`). Checked in the published tarballs on 2026-11-30.
  * 0.2.0-next.5 is the first with `node strut auth:user:password <email>` (auth branch
  * `feat/user-password-command`), the command the "Ready" summary, the setup warning and the
  * generated README tell people to run to set the admin's password; with 0.2.0-next.4 that command

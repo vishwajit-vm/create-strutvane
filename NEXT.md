@@ -1,3 +1,31 @@
+# NEXT.md: create-strutvane `fix/api-prefix-laravel`: the API under `/api`, like Laravel (2026-12-02)
+
+Decision of the lead (2026-12-02): generated apps serve their API under `/api`, exactly like
+Laravel (tracking issue vishwajit-vm/strutvane-skeleton#5). It replaces the `/api/v1` of
+2026-11-30 (section below).
+
+- **Re-vendored for LOCAL TESTING ONLY** from the skeleton BRANCH commit `bfeede6`
+  (`fix/api-prefix-laravel`, skeleton PR #6, not merged). **Before this PR merges, re-vendor from
+  the MERGED skeleton `main` commit:** `npm run vendor:skeleton -- --ref <main commit>`, then
+  re-run the gate; `skeleton/vendor.json` must name a commit on skeleton `main`.
+- `config/api.ts` (`src/templates/app-files.ts`): `prefix: '/api'` (read from the skeleton), the
+  public route `/api/health`, and **`version: ''`**: the prefix is the whole base. Why: published
+  `@strutvane/auth` 0.2.0-next.3..next.5 appends `v1` when `config/api.ts` names no version, so
+  without it sign-in would be at `/api/v1/auth` while the UI calls `/api/auth`. With it, every
+  auth from next.3 answers at `/api/auth`, so this installer does not wait for the auth fix
+  (auth PR #12). `AUTH_RANGE` is unchanged (`^0.2.0-next.5`).
+- `AGENTS.md` / README / CLAUDE.md say `/api`; `src/skeleton/app.ts` and `src/version.ts` docs
+  updated; the auth stand-in comment says `/api/auth`.
+- Tests: `generated-files` "one prefix, /api like Laravel": `apiPrefix: '/api'`,
+  `"prefix": "/api"`, `"version": ""`, `/api/health`, AGENTS.md, and NO generated file names
+  `/api/v1` (four answer sets). `e2e`: `/api/health` answers, `/api/v1/health` is 404.
+- Changeset `api-prefix-laravel.md` (patch; pre mode untouched).
+- Gate `npm ci` + `npm run ci` (2026-12-02, machine under load from a framework gate): run 1 had
+  one real failure (vendor.json pinned to a SHORT sha; re-vendored with the full sha). Run 2:
+  582 passed, 4 skipped, 1 failed: `docker.e2e` MySQL, `npm install` inside took 7m17s (file-lock
+  retry) and the CLI was killed (code -1): a load timeout. That file was re-run on its own:
+  4 passed, 1 skipped (green).
+
 # NEXT.md: create-strutvane `fix/printed-commands` → version 0.2.0-next.6 (2026-12-01)
 
 > **DO NOT RELEASE this installer before `@strutvane/auth` 0.2.0-next.5 is on npm.**

@@ -85,10 +85,12 @@ function answerConfigFiles(options: ProjectOptions, apiPrefix: string): Generate
     dataConfig(
       'config/api.ts',
       `// The API (${apiPrefix}, the apiPrefix in bootstrap/app.ts; change both, and VITE_API_URL, together).
+// version '': the prefix is the whole API base, nothing is added to it (so auth is at ${apiPrefix}/auth).
 // Deny by default: without sign-in every request needs an API token
 // (no command creates one yet); a route opts out only explicitly, one by one.`,
       {
         prefix: apiPrefix,
+        version: '',
         requireToken: options.auth === 'none',
         access: options.apiAccess,
         publicRoutes: [`${apiPrefix}/health`],

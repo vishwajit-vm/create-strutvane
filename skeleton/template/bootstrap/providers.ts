@@ -2,7 +2,7 @@
 // no auto-discovery from node_modules: a package's installer (`node strut install:<name>`) adds
 // its provider here, so you can always see what runs.
 // @strut:if auth not none
-// Sign-in, sessions and the auth endpoints under /api/v1/auth (node strut install:auth adds it).
+// Sign-in, sessions and the auth endpoints under /api/auth (node strut install:auth adds it).
 import auth from '@strutvane/auth/provider'
 // @strut:endif
 import type { AnyProvider } from '@strutvane/framework'
