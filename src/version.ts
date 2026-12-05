@@ -22,35 +22,29 @@ export const VERSION: string = manifest.version
  * absorbed core, contracts, cli and devkit (hub release/0.2/patches, B7). Generated apps name only
  * this package and the ones the answers bring, never an absorbed one.
  *
- * Why a caret range on a pre-release: `^0.2.0-next.0` accepts the later pre-releases of 0.2.0 and
- * the 0.2.x releases, so an app created today keeps installing when 0.2.0 itself ships.
+ * Plain 0.x from 0.3.0 on (decision #137): `^0.3.0` accepts every 0.3.x fix and never 0.4, which
+ * may change the API (a 0.x minor is a breaking release in semver). 0.3.0 is the first with the
+ * mail manager (`MailManagerToken`) that the skeleton's `app/providers/auth-mail.provider.ts` uses.
  */
-export const FRAMEWORK_RANGE = '^0.2.0-next.0'
+export const FRAMEWORK_RANGE = '^0.3.0'
 
 /**
- * The lowest @strutvane/auth a generated app may install. 0.2.0-next.1 is the first with
- * `createFirstAdmin()`, `FirstAdminError` and `auth:migration` (the first-admin seeder and the
- * migrate step use them); 0.2.0-next.2 is the first where a team's creator holds the reserved
- * `owner` role and role map scopes separate platform roles from team roles, which the generated
- * `config/auth.ts` role map relies on (with 0.2.0-next.1 a team's creator would hold `admin`, a
- * platform role there, and get no team grants). 0.2.0-next.3 is the first that serves its
- * endpoints under the app's versioned API prefix (`/api/v1/auth`, from `config/api.ts`), where the
- * skeleton's UI (`VITE_API_URL` = `/api/v1`) calls them; with 0.2.0-next.2 sign-in would answer at
- * `/api/auth` and the UI would get 404s. Checked in the published tarballs on 2026-11-30.
- * 0.2.0-next.5 is the first with `node strut auth:user:password <email>` (auth branch
- * `feat/user-password-command`), the command the "Ready" summary, the setup warning and the
- * generated README tell people to run to set the admin's password; with 0.2.0-next.4 that command
- * does not exist. **This installer must not be released before auth 0.2.0-next.5 is on npm**
- * (every install would fail to resolve the range). Within the core train, but with its own floor.
+ * The @strutvane/auth range generated apps install: 0.3.0 is the first release for framework 0.3,
+ * and the first that refuses to boot when `config/auth.ts` exists but `config/index.ts` never
+ * registered it (the skeleton registers it), accepts personal access tokens on every route, and
+ * serves its endpoints at `/api/auth` with no `version` in `config/api.ts`. It also has
+ * `createFirstAdmin()`, `auth:migration`, team `owner` scopes and `node strut auth:user:password`
+ * (all from the 0.2 pre-releases), which the seeder, the role map and the printed commands rely on.
+ * **This installer must not be released before auth 0.3.0 is on npm** (every install would fail
+ * to resolve the range).
  */
-export const AUTH_RANGE = '^0.2.0-next.5'
+export const AUTH_RANGE = '^0.3.0'
 
 /**
  * The framework version catalogue ranges are checked against: the lowest version
- * {@link FRAMEWORK_RANGE} accepts. A pre-release satisfies no catalogue range (they name releases
- * only), so add-ons are offered once the framework they declare is released (fail closed).
+ * {@link FRAMEWORK_RANGE} accepts.
  */
-export const FRAMEWORK_VERSION = '0.2.0-next.0'
+export const FRAMEWORK_VERSION = '0.3.0'
 
 /**
  * The core train (blueprint §3.3 item 5): framework, auth, ui and the first-party designs are

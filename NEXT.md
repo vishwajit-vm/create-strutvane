@@ -1,3 +1,68 @@
+# NEXT.md: create-strutvane `fix/vapt-config-auth` → 0.3.0 (2026-12-05)
+
+On top of `fix/api-prefix-laravel` (PR #7, included).
+
+- **Version 0.3.0**: changesets left pre mode (decision #137, plain 0.x). `FRAMEWORK_RANGE` and
+  `AUTH_RANGE` `^0.3.0`, `FRAMEWORK_VERSION` `0.3.0` (`src/version.ts`); the designs follow the
+  core-train range. **Do not release before auth, ui, design-crisp and design-vivid 0.3.0 are on
+  npm** (the designs' published peer excludes ui 0.3).
+- **Re-vendored for LOCAL TESTING ONLY** from the skeleton BRANCH commit `d789eef`
+  (`fix/vapt-config-auth`, skeleton PR #7). Before this PR merges, re-vendor from the MERGED
+  skeleton `main` commit (`npm run vendor:skeleton -- --ref <main commit>`) and re-run the gate.
+  The skeleton now registers every config file in `config/index.ts`, binds auth mail and marks
+  `users` global.
+- Stand-ins (`test/fixtures/packages`): a container (`singleton`/`has`/`make`),
+  `MailManagerToken`, `@strutvane/framework/core` `LoggerToken`, auth's `AuthMailerToken`.
+- `test/fixtures/framework-commands.ts`: the 21 commands framework 0.3.0 adds (cache, mail,
+  notifications, queue, schedule), from `node strut help --json` on the published 0.3.0.
+- `test/skeleton-render.test.ts` bug 2: every config file is loaded by `config/index.ts`
+  (defineConfig file, or plain data wrapped there), and `auth`/`tenancy`/`ui` are listed whenever
+  their file exists (fails on the old vendored skeleton).
+- **New opt-in `test/auth-features.e2e.test.ts`** on the REAL framework and auth: the installer
+  creates an API app with sign-in on the stand-ins, then the real packages replace them as tarball
+  installs (`.strutvane/local/real/`) and `node strut setup` re-runs the installer's migrate step.
+  Signed out, the two-factor and verification routes refuse (401/403, the session guard answers
+  403), a made-up auth route is 404 (the control), and an unconfirmed account gets 403
+  `email_not_verified`. Why not real packages through `STRUT_LOCAL_PACKAGES`: those are `file:`
+  folder links, and the framework refuses to load commands from a package outside node_modules
+  ("Unknown command auth:migration"). Runs with `STRUT_AUTH_TARBALL` (+ optional
+  `STRUT_FRAMEWORK_TARBALL`) or `STRUT_E2E_REGISTRY=1` (once auth 0.3.0 is published).
+  2026-12-05, auth 0.3.0 tarball from `fix/vapt-config-auth` + published framework 0.3.0:
+  **3 passed** (176 s).
+- Gate 2026-12-05 (Windows, Node 24): `npm ci`, then `npm run ci` 3×: **583 passed, 7 skipped**
+  each run (the opt-in real-package e2e skips without its variables); coverage 93.73 / 86.76 /
+  95.38 / 94.48; build OK.
+- Left: re-vendor from the merged skeleton `main`, re-run the gate, and release only after auth,
+  ui and both designs 0.3.0 are on npm.
+
+# NEXT.md: create-strutvane `fix/api-prefix-laravel`: the API under `/api`, like Laravel (2026-12-02)
+
+Decision of the lead (2026-12-02): generated apps serve their API under `/api`, exactly like
+Laravel (tracking issue vishwajit-vm/strutvane-skeleton#5). It replaces the `/api/v1` of
+2026-11-30 (section below).
+
+- **Re-vendored for LOCAL TESTING ONLY** from the skeleton BRANCH commit `bfeede6`
+  (`fix/api-prefix-laravel`, skeleton PR #6, not merged). **Before this PR merges, re-vendor from
+  the MERGED skeleton `main` commit:** `npm run vendor:skeleton -- --ref <main commit>`, then
+  re-run the gate; `skeleton/vendor.json` must name a commit on skeleton `main`.
+- `config/api.ts` (`src/templates/app-files.ts`): `prefix: '/api'` (read from the skeleton), the
+  public route `/api/health`, and **`version: ''`**: the prefix is the whole base. Why: published
+  `@strutvane/auth` 0.2.0-next.3..next.5 appends `v1` when `config/api.ts` names no version, so
+  without it sign-in would be at `/api/v1/auth` while the UI calls `/api/auth`. With it, every
+  auth from next.3 answers at `/api/auth`, so this installer does not wait for the auth fix
+  (auth PR #12). `AUTH_RANGE` is unchanged (`^0.2.0-next.5`).
+- `AGENTS.md` / README / CLAUDE.md say `/api`; `src/skeleton/app.ts` and `src/version.ts` docs
+  updated; the auth stand-in comment says `/api/auth`.
+- Tests: `generated-files` "one prefix, /api like Laravel": `apiPrefix: '/api'`,
+  `"prefix": "/api"`, `"version": ""`, `/api/health`, AGENTS.md, and NO generated file names
+  `/api/v1` (four answer sets). `e2e`: `/api/health` answers, `/api/v1/health` is 404.
+- Changeset `api-prefix-laravel.md` (patch; pre mode untouched).
+- Gate `npm ci` + `npm run ci` (2026-12-02, machine under load from a framework gate): run 1 had
+  one real failure (vendor.json pinned to a SHORT sha; re-vendored with the full sha). Run 2:
+  582 passed, 4 skipped, 1 failed: `docker.e2e` MySQL, `npm install` inside took 7m17s (file-lock
+  retry) and the CLI was killed (code -1): a load timeout. That file was re-run on its own:
+  4 passed, 1 skipped (green).
+
 # NEXT.md: create-strutvane `fix/printed-commands` → version 0.2.0-next.6 (2026-12-01)
 
 > **DO NOT RELEASE this installer before `@strutvane/auth` 0.2.0-next.5 is on npm.**

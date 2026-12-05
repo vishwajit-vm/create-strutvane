@@ -15,7 +15,9 @@
  * cd6f01e (version 0.2.0-next.2), run 2026-11-27. Re-checked 2026-12-01 against the PUBLISHED
  * framework 0.2.0-next.4 (the version `npm create strutvane@latest` installs today): the help
  * output of a freshly created app, minus the auth commands below, is exactly this list (minus
- * `list` and `help`). Sources: framework `src/console/commands/**` (built-ins and app commands),
+ * `list` and `help`). Re-checked 2026-12-05 against the PUBLISHED framework 0.3.0 (`node strut
+ * help --json` in the skeleton's integration app): 0.3 adds the cache, mail, notifications, queue
+ * and schedule commands below. Sources: framework `src/console/commands/**` (built-ins and app commands),
  * `src/console/commands/framework.ts` (database placeholders) and `src/commands.ts`
  * (`strutvane.commands`). `list` and `help` are answered by the runner itself
  * (`src/console/framework/run.ts`), so they are not in the help output.
@@ -30,6 +32,8 @@ export const FRAMEWORK_COMMANDS: readonly string[] = [
   'build',
   'cache:clear',
   'cache:forget',
+  'cache:prune-stale',
+  'cache:table',
   'config:cache',
   'config:clear',
   'db:backup',
@@ -49,11 +53,14 @@ export const FRAMEWORK_COMMANDS: readonly string[] = [
   'event:cache',
   'event:clear',
   'event:list',
+  'help',
   'key:generate',
   'key:rotate',
+  'list',
   'log:clear',
   'log:list',
   'log:tail',
+  'mail:test',
   'make:command',
   'make:factory',
   'make:migration',
@@ -72,9 +79,21 @@ export const FRAMEWORK_COMMANDS: readonly string[] = [
   'migrate:squash',
   'migrate:status',
   'models',
+  'notifications:prune',
+  'notifications:table',
   'optimize',
   'optimize:clear',
   'permissions',
+  'queue:clear',
+  'queue:failed',
+  'queue:flush',
+  'queue:forget',
+  'queue:prune-batches',
+  'queue:prune-outbox',
+  'queue:restart',
+  'queue:retry',
+  'queue:table',
+  'queue:work',
   'registry:build',
   'registry:watch',
   'remove',
@@ -82,6 +101,12 @@ export const FRAMEWORK_COMMANDS: readonly string[] = [
   'route:clear',
   'route:list',
   'routes',
+  'schedule:clear-locks',
+  'schedule:list',
+  'schedule:run',
+  'schedule:table',
+  'schedule:test',
+  'schedule:work',
   'security:check',
   'session:flush',
   'start',
@@ -89,8 +114,6 @@ export const FRAMEWORK_COMMANDS: readonly string[] = [
   'sync',
   'up',
   'upgrade',
-  'list',
-  'help',
 ]
 
 /**

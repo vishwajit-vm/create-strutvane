@@ -1,6 +1,6 @@
 {
   "name": "@strutvane/framework",
-  "version": "0.2.0-next.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "bin": {
@@ -10,6 +10,7 @@
     ".": "./index.js",
     "./database": "./database.js",
     "./schema": "./schema.js",
-    "./cli": "./cli.js"
+    "./cli": "./cli.js",
+    "./core": "./core.js"
   }
 }

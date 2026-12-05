@@ -1,5 +1,15 @@
 # create-strutvane
 
+## 0.3.0
+
+### Minor Changes
+
+- New apps get the 0.3 core train: `@strutvane/framework`, `@strutvane/auth`, `@strutvane/ui` and the designs at `^0.3.0` (plain 0.x versions from now on, no more `-next.N`). The rendered skeleton registers every config file in `config/index.ts` (so `config/auth.ts`, `config/tenancy.ts` and `config/ui.ts` take effect), binds auth's mail (`app/providers/auth-mail.provider.ts`: your mail transport, `storage/logs/mail.log` in local development, a setup error elsewhere) and shares the `users` table across teams, so `--teams` apps seed. A new opt-in suite (`test/auth-features.e2e.test.ts`) checks on the real packages that two-factor and verification routes answer 401, not 404, and that an unconfirmed account cannot sign in.
+
+### Patch Changes
+
+- 32e6a0b: New apps serve their API under `/api`, exactly like Laravel (decision of 2026-12-02; it replaces the `/api/v1` of 2026-11-30). The vendored skeleton says `apiPrefix: '/api'`, and the installer's own files follow it: `config/api.ts` (`prefix: '/api'`, the public route `/api/health`), `AGENTS.md` and the README. `config/api.ts` also says `version: ''`, so `@strutvane/auth` (every release from 0.2.0-next.3) answers at `/api/auth`, where the UI calls it, and never adds `/v1` on its own.
+
 ## 0.2.0-next.6
 
 ### Patch Changes

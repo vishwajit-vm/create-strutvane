@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "framework": "^0.2.0-next.0",
+  "framework": "^0.3.0",
   "templateDir": "template",
   "answers": {
     "name": {
@@ -162,9 +162,21 @@
     { "path": "app/http/controllers/welcome.controller.ts", "mode": "copy" },
     { "path": "app/http/middleware/.gitkeep", "mode": "copy" },
     { "path": "app/http/requests/.gitkeep", "mode": "copy" },
+    {
+      "path": "app/mail/auth-mailer.ts",
+      "mode": "copy",
+      "when": { "auth": { "not": ["none"] } },
+      "note": "Where auth mail goes: the framework mailer, storage/logs/mail.log in local, a setup error elsewhere."
+    },
     { "path": "app/models/user.ts", "mode": "copy" },
     { "path": "app/policies/user.policy.ts", "mode": "copy" },
     { "path": "app/providers/app.provider.ts", "mode": "copy" },
+    {
+      "path": "app/providers/auth-mail.provider.ts",
+      "mode": "copy",
+      "when": { "auth": { "not": ["none"] } },
+      "note": "Binds AuthMailerToken; listed before auth in bootstrap/providers.ts."
+    },
     { "path": "bootstrap/app.ts", "mode": "copy" },
     { "path": "bootstrap/cache/.gitignore", "mode": "copy" },
     {
@@ -183,7 +195,11 @@
     { "path": "config/cache.ts", "mode": "copy" },
     { "path": "config/database.ts", "mode": "template" },
     { "path": "config/filesystems.ts", "mode": "copy" },
-    { "path": "config/index.ts", "mode": "copy" },
+    {
+      "path": "config/index.ts",
+      "mode": "template",
+      "note": "Registers every config file, auth and ui only when they exist: a file not listed is never loaded."
+    },
     { "path": "config/logging.ts", "mode": "copy" },
     { "path": "config/session.ts", "mode": "template" },
     {
@@ -237,13 +253,13 @@
   ],
   "packageJson": {
     "dependencies": [
-      { "name": "@strutvane/framework", "value": "^0.2.0-next.0" },
+      { "name": "@strutvane/framework", "value": "^0.3.0" },
       {
         "name": "@strutvane/auth",
-        "value": "^0.2.0-next.2",
+        "value": "^0.3.0",
         "when": { "auth": { "not": ["none"] } }
       },
-      { "name": "@strutvane/ui", "value": "^0.2.0-next.0", "when": { "ui": { "not": ["none"] } } },
+      { "name": "@strutvane/ui", "value": "^0.3.0", "when": { "ui": { "not": ["none"] } } },
       {
         "name": "@strutvane/design-crisp",
         "value": "^0.2.0-next.0",
