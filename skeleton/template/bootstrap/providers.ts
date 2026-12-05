@@ -7,10 +7,18 @@ import auth from '@strutvane/auth/provider'
 // @strut:endif
 import type { AnyProvider } from '@strutvane/framework'
 import { AppServiceProvider } from '../app/providers/app.provider.ts'
+// @strut:if auth not none
+import { AuthMailServiceProvider } from '../app/providers/auth-mail.provider.ts'
 
+// @strut:endif
+// @strut:if auth is none
+
+// @strut:endif
 const providers: readonly AnyProvider[] = [
   AppServiceProvider,
   // @strut:if auth not none
+  // Where auth's mail goes (app/mail/auth-mailer.ts); before auth, which uses it.
+  AuthMailServiceProvider,
   auth,
   // @strut:endif
 ]

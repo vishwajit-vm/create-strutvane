@@ -9,7 +9,8 @@
 // - defineConfig((env) => ...) and config('file.key'), read from process.env;
 // - defineRoutes([...]) or defineRoutes((router) => [...]) with Route.get(path, Controller), where
 //   a controller is a class with __invoke(ctx) and ctx has json() and html();
-// - ServiceProvider, APP_ENVIRONMENTS.
+// - ServiceProvider, APP_ENVIRONMENTS, and a container (singleton/has/make) with MailManagerToken
+//   (0.3), so app/providers/auth-mail.provider.ts can bind AuthMailerToken.
 
 /** The APP_ENV values the framework accepts. */
 export const APP_ENVIRONMENTS = Object.freeze(['local', 'testing', 'staging', 'production'])
@@ -46,6 +47,16 @@ export function config(path) {
   return value
 }
 
+/** A container token (the real one is a branded object; the stand-in only needs identity). */
+export function token(name) {
+  return Object.freeze({ name })
+}
+
+/** The framework mail manager (0.3); the stand-in never binds one. */
+export const MailManagerToken = token('strutvane.mail.manager')
+/** The framework logger. */
+export const LoggerToken = token('strutvane.logger')
+
 /** Your providers extend this (Laravel's ServiceProvider). */
 export class ServiceProvider {
   register() {}
@@ -81,7 +92,7 @@ const json = (body, status = 200) =>
 
 /** Laravel 11's fluent bootstrap. */
 export const Application = {
-  configure() {
+  configure(options = {}) {
     let routing = {}
     let providers = []
     const builder = {
@@ -106,7 +117,7 @@ export const Application = {
         return builder
       },
       create() {
-        return createApplication(routing, providers)
+        return createApplication(routing, providers, options.basePath ?? process.cwd())
       },
     }
     return builder
@@ -118,7 +129,7 @@ function routesOf(definition) {
   return typeof definition === 'function' ? definition(Route) : definition
 }
 
-function createApplication(routing, providers) {
+function createApplication(routing, providers, basePath) {
   const table = new Map()
   const add = (prefix, route) => {
     const path = route.path === '/' && prefix !== '' ? prefix : `${prefix}${route.path}`
@@ -131,7 +142,32 @@ function createApplication(routing, providers) {
     typeof Provider === 'function' ? new Provider() : Provider,
   )
   let booted = false
+  // Lazy singletons, like the real container: a factory runs on the first make().
+  const factories = new Map()
+  const values = new Map()
+  const logger = { warn() {}, info() {}, error() {}, debug() {} }
+  values.set(LoggerToken, logger)
+  const container = {
+    singleton(key, factory) {
+      factories.set(key, factory)
+    },
+    has: (key) => factories.has(key) || values.has(key),
+    make(key) {
+      if (!values.has(key)) {
+        const factory = factories.get(key)
+        if (factory === undefined) throw new Error('nothing is bound under ' + String(key?.name))
+        values.set(key, factory())
+      }
+      return values.get(key)
+    },
+  }
   const app = {
+    basePath,
+    container,
+    make: (key) => container.make(key),
+    get environment() {
+      return process.env.APP_ENV ?? 'production'
+    },
     async boot() {
       if (booted) return
       for (const provider of instances) provider.register(app)

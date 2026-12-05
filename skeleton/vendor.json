@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/vishwajit-vm/strutvane-skeleton",
-  "ref": "bfeede6dea678a48aed5cbb6e0c04134edb179a0",
-  "commit": "bfeede6dea678a48aed5cbb6e0c04134edb179a0",
+  "ref": "d789eef5e9a981056997cfbc3561ad9a136bf94e",
+  "commit": "d789eef5e9a981056997cfbc3561ad9a136bf94e",
   "files": [
     {
       "path": "LICENSE",
@@ -11,7 +11,7 @@
     {
       "path": "skeleton.json",
       "stored": "skeleton.json",
-      "blob": "5b6cb825924b0143f14c67679c2980c9fab3bfb0"
+      "blob": "62f5bcdb07bcbb1fe1329e52703bd2806ac1ffb0"
     },
     {
       "path": "src/manifest.ts",
@@ -46,7 +46,7 @@
     {
       "path": "template/.strutvane/schema.json",
       "stored": "template/.strutvane/schema.json",
-      "blob": "f2b2f6605337e081195c8b394dffc9103b9a0f2f"
+      "blob": "23f1db0b9e2dabbbb4b61425a60da26b04fc66c0"
     },
     {
       "path": "template/.strutvane/sql/migrations.mariadb.sql",
@@ -139,6 +139,11 @@
       "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
     },
     {
+      "path": "template/app/mail/auth-mailer.ts",
+      "stored": "template/app/mail/auth-mailer.ts",
+      "blob": "2c9962dddc86f0105474a2e6c3f494a27f79158b"
+    },
+    {
       "path": "template/app/models/user.ts",
       "stored": "template/app/models/user.ts",
       "blob": "5a15e98aa56c7f2773af72a299d8361916b5332f"
@@ -154,6 +159,11 @@
       "blob": "0ff03627ec9f0c899db00c21ee01a00f2c8e8717"
     },
     {
+      "path": "template/app/providers/auth-mail.provider.ts",
+      "stored": "template/app/providers/auth-mail.provider.ts",
+      "blob": "0ea6febdc1b5873752a7cbe4e74e8bbf5154402e"
+    },
+    {
       "path": "template/bootstrap/app.ts",
       "stored": "template/bootstrap/app.ts",
       "blob": "994d76cdffce9845d6c8b3cbaed12afc60ba74e0"
@@ -166,7 +176,7 @@
     {
       "path": "template/bootstrap/providers.ts",
       "stored": "template/bootstrap/providers.ts",
-      "blob": "a9e10fcdf6492b88a3726439ae25c4e8ce0ee465"
+      "blob": "ac75afed7b5ae36deff0b8ae06febd0d142074b7"
     },
     {
       "path": "template/config/app.ts",
@@ -196,7 +206,7 @@
     {
       "path": "template/config/index.ts",
       "stored": "template/config/index.ts",
-      "blob": "6af143d736f0541348a5f67857c1c43143628b99"
+      "blob": "18649ec0a79406121cb03b5d10353815b21e7e03"
     },
     {
       "path": "template/config/logging.ts",
@@ -231,7 +241,7 @@
     {
       "path": "template/database/migrations/0001_01_01_000000_create_users_table.ts",
       "stored": "template/database/migrations/0001_01_01_000000_create_users_table.ts",
-      "blob": "5aed08a8e8cfda8c1d49de557331beedc7866cce"
+      "blob": "533f04da1d78a38fd62e2a16933a52387a7cdcff"
     },
     {
       "path": "template/database/seeders/database.seeder.ts",
@@ -246,7 +256,7 @@
     {
       "path": "template/package.json",
       "stored": "template/package.json",
-      "blob": "476d66edd7fb9a87a9b550dfabf11adc99d1a0ca"
+      "blob": "ada3c2e726950919958d4c05df7a0b5682aa9fa8"
     },
     {
       "path": "template/public/robots.txt",

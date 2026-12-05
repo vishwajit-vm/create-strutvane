@@ -40,7 +40,7 @@ let manifestCache: Manifest | undefined
  * The vendored `skeleton.json`, validated once per process.
  *
  * @example
- * skeletonManifest().framework // '^0.2.0-next.0'
+ * skeletonManifest().framework // '^0.3.0'
  */
 export function skeletonManifest(): Manifest {
   manifestCache ??= loadManifest(join(skeletonRoot(), 'skeleton.json'))
