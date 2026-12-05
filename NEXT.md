@@ -1,3 +1,23 @@
+# NEXT.md: create-strutvane `fix/0.3.x-acceptance` → 0.3.1 (2026-12-06)
+
+From the 0.3 acceptance run (hub `packages/_work/_acceptance/ACCEPTANCE-2026-12-05-0.3.md`).
+
+- **G-10:** the `--features` help default is computed from what the bundled catalogue really
+  installs (`[none]` today), not `DEFAULTS.features` (`[log-viewer]`, dropped quietly because
+  log-viewer is not published for this framework). Test: `test/availability.test.ts`.
+- **G-07:** `CACHE_STORE` / `QUEUE_CONNECTION` follow the recorded cache answer (`database` →
+  both `database`; `redis` → `file` until @strutvane/redis switches it, queue `database`). The
+  migrate step runs `node strut cache:table` / `queue:table` after `auth:migration`, skipping a
+  command whose migration already exists (the framework refuses a second copy). Stand-in
+  framework: both commands plus the database API `tests/support/test-database.ts` uses. Tests:
+  `test/migrate-tables.test.ts`, `test/skeleton-render.test.ts` (7), call sequences, e2e.
+  The generated table migrations fail `npm run typecheck` until the framework fixes G-06
+  (`ColumnBuilder` has no `primary()`); they run fine. Release after the framework fix.
+- **#142:** `config/auth.ts` (`configAuth`) writes `passwords: { rejectCommon: true }`.
+- **Last commit: skeleton re-vendored** from strutvane-skeleton `fix/0.3.x-acceptance` (PR #8,
+  f7c1428). After that PR merges, re-run `npm run vendor:skeleton -- --ref <main commit>` so
+  `vendor.json` pins a commit on the skeleton's `main`.
+
 # NEXT.md: create-strutvane `fix/vapt-config-auth` → 0.3.0 (2026-12-05)
 
 On top of `fix/api-prefix-laravel` (PR #7, included).

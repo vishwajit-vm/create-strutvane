@@ -15,11 +15,17 @@
  *   (@strutvane/auth's createFirstAdmin()) needs auth's tables, and those arrive as ordinary
  *   migration files the app owns. It is idempotent (files already there are left alone), so a
  *   retry or a fresh clone's setup runs it again safely;
+ * - then the framework's table migrations the answers need (`node strut cache:table`,
+ *   `node strut queue:table`: the database cache store and queue, acceptance G-07). Those commands
+ *   refuse to write a second copy, so each is skipped when its migration is already there;
  * - all output goes to the setup log (password redacted); the last lines are shown on failure.
  *
  * @module
  */
+import { existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { type CommandResult, lastLines } from '../spawn.ts'
+import { type FrameworkTable, frameworkTables } from '../templates/env.ts'
 import { execInApp } from './compose.ts'
 import { failed, type Step, type StepContext } from './types.ts'
 
@@ -51,6 +57,14 @@ function runStrut(
       })
 }
 
+/** Whether `database/migrations` already holds the migration a table command writes. */
+function hasMigration(directory: string, table: FrameworkTable): boolean {
+  const folder = join(directory, 'database', 'migrations')
+  return (
+    existsSync(folder) && readdirSync(folder).some((file) => file.endsWith(table.migrationSuffix))
+  )
+}
+
 /**
  * The migrate step.
  *
@@ -71,6 +85,22 @@ export const migrateStep: Step = {
           `node strut auth:migration failed (exit code ${copied.code}), so auth's migrations are not in database/migrations.`,
           `Fix the cause shown, then run: npm run setup  (full log: ${context.logFile})`,
           lastLines(copied.output, 8),
+        )
+      }
+    }
+    for (const table of frameworkTables(context.options)) {
+      if (hasMigration(context.directory, table)) continue
+      // Literal argument lists, so the printed-commands test can check each command exists.
+      const written =
+        table.command === 'cache:table'
+          ? await runStrut(context, ['cache:table'])
+          : await runStrut(context, ['queue:table'])
+      if (written.code !== 0) {
+        return failed(
+          'command-failed',
+          `${table.typed} failed (exit code ${written.code}), so its migration is not in database/migrations.`,
+          `Fix the cause shown, then run: npm run setup  (full log: ${context.logFile})`,
+          lastLines(written.output, 8),
         )
       }
     }

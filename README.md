@@ -40,7 +40,7 @@ Every command the installer prints names `@latest`, the only dist-tag npm has fo
 3. **Picks free ports** and moves away from any taken between the check and the start.
 4. **Starts the database**: your own MySQL, MariaDB or PostgreSQL server (XAMPP, WAMP, MAMP, Laragon, Postgres.app, a local install, a remote or cloud database), Docker (like Laravel Sail: the app, the database and Mailpit in containers), or SQLite. Docker is never required.
 5. **Installs** with npm, with no dependency install scripts.
-6. **Migrates and seeds**, creating the first admin with a one-time password shown once. With sign-in, `node strut auth:migration` first copies `@strutvane/auth`'s migrations into `database/migrations` (they become the app's own files).
+6. **Migrates and seeds**, creating the first admin with a one-time password shown once. With sign-in, `node strut auth:migration` first copies `@strutvane/auth`'s migrations into `database/migrations` (they become the app's own files). With the default cache answer (`--cache-store database`), `node strut cache:table` and `node strut queue:table` then write the migrations for the database cache store and queue (skipped when they are already there).
 7. **Makes the first git commit**, after checking that secrets and local data are ignored.
 8. Offers to run `npm run dev`.
 
@@ -55,8 +55,8 @@ Progress is saved after every step. If one fails, it explains why in plain words
 | `strut.js` | `node strut <command>`, the project CLI. It runs the framework's `strutvane` program, forwards into the app container in Docker mode, and handles `setup`, `services:*`, `db:shell` and the `npm`/`npx`/`node`/`shell` pass-throughs |
 | `strutvane.json` | Every answer (never a secret), committed. `npm run setup` sets up a fresh clone from it, and `node strut install:<name>` reads it |
 | `.strutvane/local/` | Machine-local state, git-ignored: setup progress, logs, a per-computer Docker override (`env.json`). The rest of `.strutvane/` is generated and committed |
-| `config/auth.ts` | The sign-in features you picked (`password`, `emailLink`, `registration`, `emailVerification`, `passwordReset`, `passwordConfirmation`, `twoFactor`, `passkeys`, `apiTokens`, `teams`, `impersonation`). Not env keys |
-| `.env`, `.env.example` | The skeleton's `.env.example` lists every key the config files read, production-safe and without secrets; `.env` gets this machine's values (`APP_ENV=local`, `APP_DEBUG=true`, `LOG_LEVEL=debug`, ports, secrets). Logging channels come from `LOG_CHANNEL`, `LOG_STACK`, `LOG_LEVEL` (ADR-0022) |
+| `config/auth.ts` | The sign-in features you picked (`password`, `emailLink`, `registration`, `emailVerification`, `passwordReset`, `passwordConfirmation`, `twoFactor`, `passkeys`, `apiTokens`, `teams`, `impersonation`), and `passwords.rejectCommon: true` (common passwords are refused, decision #142; `false` turns it off). Not env keys |
+| `.env`, `.env.example` | The skeleton's `.env.example` lists every key the config files read, production-safe and without secrets; `.env` gets this machine's values (`APP_ENV=local`, `APP_DEBUG=true`, `LOG_LEVEL=debug`, ports, secrets). Logging channels come from `LOG_CHANNEL`, `LOG_STACK`, `LOG_LEVEL` (ADR-0022). `CACHE_STORE` and `QUEUE_CONNECTION` follow the cache answer that `strutvane.json` records (`database`: the database store and queue) |
 | `database/seeders/admin.seeder.ts` | With sign-in: the first admin through `@strutvane/auth`'s `createFirstAdmin()` (auth 0.2.0-next.1 or later). Seeding again keeps an existing admin (`first_admin_exists`); a password auth generates on a manual run is printed once |
 | `Dockerfile`, `.dockerignore` | Only with `--deploy docker` (ADR-0021): multi-stage, non-root, no secrets, runs `node strut start` from the sources, `HEALTHCHECK` on `/up`, logs as JSON to stderr |
 | `.devcontainer/` | Only with `--dev-container` (ADR-0021) |

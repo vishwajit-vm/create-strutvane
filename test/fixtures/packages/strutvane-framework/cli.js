@@ -6,7 +6,7 @@
 // Exit codes: 0 ok, 1 failed, 3 database unreachable (the installer offers Retry / Skip for 3).
 import { spawnSync } from 'node:child_process'
 import { randomBytes, scryptSync } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -141,7 +141,7 @@ async function migrateStatus(root, env, json) {
 }
 
 /** Run every migration in database/migrations that has not run yet, in file-name order. */
-async function migrate(root, db) {
+export async function migrate(root, db) {
   await db.exec(
     'CREATE TABLE IF NOT EXISTS migrations (name VARCHAR(255) PRIMARY KEY, ran_at VARCHAR(40) NOT NULL)',
   )
@@ -293,9 +293,22 @@ async function serve(root, env, label) {
       )
       return
     }
-    const answer = await app.handle(
-      new Request(new URL(request.url, 'http://localhost'), { method: request.method }),
-    )
+    const url = new URL(request.url, 'http://localhost')
+    const answer = await app.handle(new Request(url, { method: request.method }))
+    // Like framework 0.3's static files: a page no route claims (outside /api, no file extension)
+    // gets the UI's index.html, so `/` is the UI in apps that have one.
+    const ui = join(root, 'resources', 'ui', 'index.html')
+    if (
+      answer.status === 404 &&
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      !url.pathname.startsWith('/api/') &&
+      !/\.[a-z0-9]+$/i.test(url.pathname) &&
+      existsSync(ui)
+    ) {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      response.end(request.method === 'HEAD' ? undefined : readFileSync(ui, 'utf8'))
+      return
+    }
     response.writeHead(answer.status, {
       'content-type': answer.headers.get('content-type') ?? 'text/plain',
     })
@@ -347,6 +360,8 @@ const HELP = `Usage: node strut <command>
   migrate [--seed]       Run new migrations (and the seeders)
   migrate:status         Show ran and pending migrations (setup runs it to check the connection)
   db:seed                Run the seeders (development only)
+  cache:table            Write the migration for the database cache tables
+  queue:table            Write the migration for the database queue tables
   user:password <email>  Set a new one-time password and show it once
   test                   Run the tests
   setup                  Finish or repeat setup (what npm run setup calls)
@@ -429,6 +444,68 @@ function commandContext(root, rest) {
   }
 }
 
+/**
+ * (The stand-in's schema builder does not quote identifiers, so its columns avoid MySQL's reserved
+ * words such as `key`; the real framework's tables are its own business.)
+ *
+ * `cache:table` / `queue:table`, like framework 0.3.1: write `<timestamp>_create_<name>.ts` (with
+ * the stand-in's column types), and refuse a second copy with the "conflict" exit code (6).
+ */
+const TABLE_MIGRATIONS = {
+  'cache:table': {
+    name: 'create_cache_tables',
+    tables: ['cache', 'cache_locks'],
+  },
+  'queue:table': {
+    name: 'create_queue_tables',
+    tables: ['jobs', 'failed_jobs'],
+  },
+}
+
+function writeTableMigration(root, command) {
+  const { name, tables } = TABLE_MIGRATIONS[command]
+  const folder = join(root, 'database', 'migrations')
+  const existing = existsSync(folder)
+    ? readdirSync(folder).find((file) => file.endsWith(`_${name}.ts`))
+    : undefined
+  if (existing !== undefined) {
+    process.stderr.write(`error database/migrations/${existing} already exists.\n`)
+    return 6
+  }
+  mkdirSync(folder, { recursive: true })
+  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+  const file = `${stamp.slice(0, 4)}_${stamp.slice(4, 6)}_${stamp.slice(6, 8)}_${stamp.slice(8)}_${name}.ts`
+  const creates = tables
+    .map(
+      (table) =>
+        `    schema.create('${table}', (t) => {
+      t.string('entry_key', 64).primary()
+      t.text('value').nullable()
+      t.integer('expiration').nullable()
+    })`,
+    )
+    .join('\n')
+  const drops = tables.map((table) => `    schema.dropIfExists('${table}')`).join('\n')
+  writeFileSync(
+    join(folder, file),
+    `import { migration } from '@strutvane/framework/schema'
+
+export default migration({
+  up(schema) {
+${creates}
+  },
+  down(schema) {
+${drops}
+  },
+})
+`,
+    { flag: 'wx' },
+  )
+  process.stdout.write(`Created database/migrations/${file}.
+`)
+  return 0
+}
+
 /** Entry point used by strut.js. Returns the exit code. */
 export async function run(argv, { root }) {
   const [given = 'list', ...rest] = argv
@@ -449,6 +526,9 @@ export async function run(argv, { root }) {
       case 'db:seed':
         await withDatabase(root, env, 'app', (db) => seed(root, db, env))
         return 0
+      case 'cache:table':
+      case 'queue:table':
+        return writeTableMigration(root, command)
       case 'user:password':
         await resetPassword(root, env, rest[0])
         return 0

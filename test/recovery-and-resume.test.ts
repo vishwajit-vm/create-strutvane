@@ -433,7 +433,12 @@ describe('migrate and git failures', () => {
       spawn: world.spawn,
     })
     expect(await main(resumed.environment)).toBe(0)
-    expect(world.calls.map(describeCall)).toEqual(['strut auth:migration', 'strut migrate'])
+    expect(world.calls.map(describeCall)).toEqual([
+      'strut auth:migration',
+      'strut cache:table',
+      'strut queue:table',
+      'strut migrate',
+    ])
   })
 
   it('no git identity: exit 2 with the git config commands; resume commits', async () => {

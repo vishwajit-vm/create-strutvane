@@ -58,6 +58,8 @@ describe('question 14: Docker is the default only when it is running (never requ
       'npm install',
       'strut migrate:status',
       'strut auth:migration',
+      'strut cache:table',
+      'strut queue:table',
       'strut migrate',
     ])
     expect(result.env().get('DB_HOST')).toBe('127.0.0.1')
@@ -77,6 +79,8 @@ describe('question 14: Docker is the default only when it is running (never requ
       'npm install',
       'strut migrate:status',
       'strut auth:migration',
+      'strut cache:table',
+      'strut queue:table',
       'strut migrate',
     ])
     expect(existsSync(join(result.directory, 'docker'))).toBe(false)
@@ -180,6 +184,8 @@ describe('after a Docker problem: your own server first, then Docker, then SQLit
       'npm install',
       'strut migrate:status',
       'strut auth:migration',
+      'strut cache:table',
+      'strut queue:table',
       'strut migrate',
     ])
     const env = result.env()

@@ -12,7 +12,12 @@ import { parseEnv } from '../src/env-file.ts'
 import { type Answers, type ProjectOptions, resolveOptions } from '../src/options.ts'
 import { renderSkeletonApp, skeletonAnswers, skeletonManifest } from '../src/skeleton/app.ts'
 import { databaseSeeder, uiConfig } from '../src/templates/app-files.ts'
-import { buildEnvSections, cacheStore, renderEnvFiles } from '../src/templates/env.ts'
+import {
+  buildEnvSections,
+  cacheStore,
+  frameworkTables,
+  renderEnvFiles,
+} from '../src/templates/env.ts'
 import { renderProject } from '../src/templates/project.ts'
 import { tempFolder } from './helpers/fakes.ts'
 
@@ -224,20 +229,32 @@ describe('INSTALLER.md §5: the seven bugs of the old inline templates, each wit
     for (const file of seeders) expect(file.content, file.path).not.toMatch(/(?<!process\.)env\[/)
   })
 
-  it('7. cache: CACHE_STORE is a store the framework has (file or memory), never database', () => {
+  it('7. cache (G-07): CACHE_STORE and QUEUE_CONNECTION are what strutvane.json records, and the store is configured', () => {
+    // 0.3.0 recorded "cache": "database" and wrote CACHE_STORE=file, with no QUEUE_CONNECTION.
     for (const cache of ['database', 'redis'] as const) {
       const project = renderProject(options({ cache, previewCatalogue: true }))
+      const recorded = JSON.parse(project.find((f) => f.path === 'strutvane.json')?.content ?? '{}')
+        .answers?.cache
+      expect(recorded, cache).toBe(cache)
+      const expected = cache === 'database' ? 'database' : 'file'
       for (const name of ['.env', '.env.example']) {
-        const store = parseEnv(project.find((f) => f.path === name)?.content ?? '').get(
-          'CACHE_STORE',
-        )
-        expect(['file', 'memory'], `${cache} ${name}`).toContain(store)
+        const env = parseEnv(project.find((f) => f.path === name)?.content ?? '')
+        expect(env.get('CACHE_STORE'), `${cache} ${name}`).toBe(expected)
+        expect(env.get('QUEUE_CONNECTION'), `${cache} ${name}`).toBe('database')
       }
+      expect(cacheStore(options({ cache }))).toBe(expected)
       const config = project.find((f) => f.path === 'config/cache.ts')?.content ?? ''
       expect(config).toContain("file: { driver: 'file'")
-      expect(config).not.toMatch(/store['"]?: ['"]database/)
-      expect(cacheStore(options({ cache }))).toBe('file')
+      // The store CACHE_STORE names exists in config/cache.ts (else the app cannot boot).
+      expect(config).toContain(`${expected}: { driver: '${expected}'`)
     }
+    expect(frameworkTables(options({ cache: 'database' })).map((t) => t.command)).toEqual([
+      'cache:table',
+      'queue:table',
+    ])
+    expect(
+      frameworkTables(options({ cache: 'redis', previewCatalogue: true })).map((t) => t.command),
+    ).toEqual(['queue:table'])
   })
 })
 

@@ -248,7 +248,7 @@ describe.runIf(dockerWorks)(
         /MySQL at 127\.0\.0\.1:\d+: connected, database own_mysql ready/,
       )
       expect(run.env().get('DB_CONNECTION')).toBe('mysql')
-      expect(mysqlSql('SELECT COUNT(*) FROM own_mysql.migrations')).toBe('1')
+      expect(mysqlSql('SELECT COUNT(*) FROM own_mysql.migrations')).toBe('3') // users + the cache and queue tables (G-07)
       expect(`${run.output}${resumed.output}`).not.toContain(ROOT_PASSWORD)
     }, 600_000)
 
@@ -301,7 +301,7 @@ describe.runIf(dockerWorks)(
       for (const line of sql) mysqlSql(line)
       const resumed = run.resume()
       expect(resumed.code, resumed.output).toBe(0)
-      expect(mysqlSql('SELECT COUNT(*) FROM own_limited.migrations')).toBe('1')
+      expect(mysqlSql('SELECT COUNT(*) FROM own_limited.migrations')).toBe('3') // users + the cache and queue tables (G-07)
       expect(`${run.output}${resumed.output}`).not.toContain('Lim-Pass-4711')
     }, 600_000)
 
@@ -344,7 +344,7 @@ describe.runIf(dockerWorks)(
       expect(readFileSync(join(run.directory, 'strutvane.json'), 'utf8')).not.toContain(
         ROOT_PASSWORD,
       )
-      expect(mysqlSql('SELECT COUNT(*) FROM url_app.migrations')).toBe('1')
+      expect(mysqlSql('SELECT COUNT(*) FROM url_app.migrations')).toBe('3') // users + the cache and queue tables (G-07)
     }, 600_000)
 
     it('PostgreSQL: a missing database stops setup with CREATE DATABASE lines; after an admin runs them, npm run setup finishes', () => {

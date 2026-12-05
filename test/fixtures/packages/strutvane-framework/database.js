@@ -2,6 +2,8 @@
 // `Model.query().where(column, value).exists()`), defineSeeder() and defineFactory() in the
 // shapes the strutvane-skeleton app uses. Factories and queries use the database the running
 // `node strut db:seed` opened (useSeedingDatabase).
+import { join } from 'node:path'
+import { connect, connectionSettings, dialectOf } from './db.js'
 import { sqlValue } from './index.js'
 
 /** Where the seeding database lives: one per process, shared by every copy of this module. */
@@ -81,4 +83,45 @@ export function defineFactory(model, define) {
     count: (count) => ({ create: (overrides) => create(count, overrides) }),
     create: (overrides) => create(1, overrides),
   }
+}
+
+/**
+ * The framework 0.3 database API the skeleton's tests/support/test-database.ts uses
+ * (databaseSettings, migrationSettings, openDatabase, replayInSandbox, runMigrations), with the
+ * stand-in's own connections: SQLite (the file is created, like the real driver) or a server.
+ */
+export function databaseSettings(env, root) {
+  return { env, root }
+}
+
+export function migrationSettings(settings) {
+  return settings
+}
+
+export async function openDatabase(settings) {
+  const { env, root } = settings
+  const dialect = dialectOf(env.DB_CONNECTION)
+  if (dialect !== 'sqlite') return { root, ...(await connect(connectionSettings(env, 'migrate'))) }
+  const { DatabaseSync } = await import('node:sqlite')
+  const db = new DatabaseSync(join(root, env.DB_DATABASE))
+  return {
+    root,
+    dialect,
+    exec: async (sql) => void db.exec(sql),
+    column: async (sql) =>
+      db
+        .prepare(sql)
+        .all()
+        .map((row) => String(Object.values(row)[0])),
+    close: async () => db.close(),
+  }
+}
+
+export async function replayInSandbox(folder) {
+  return folder
+}
+
+export async function runMigrations(connection) {
+  const { migrate } = await import('./cli.js')
+  await migrate(connection.root, connection)
 }

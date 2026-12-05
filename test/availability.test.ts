@@ -138,3 +138,18 @@ describe('--help and unreleased packages', () => {
     }
   })
 })
+
+describe('G-10: the --features default in --help is what the installer really installs', () => {
+  it('shows [none] while the catalogue offers none of the default features, and resolves to none', () => {
+    // 0.3.0 printed `--features <ids>|none ... [log-viewer]` and installed nothing: the default
+    // log-viewer is not published for this framework yet, so resolveFeatures drops it quietly.
+    const line = helpText('0.0.0')
+      .split('\n')
+      .find((text) => text.includes('--features <ids>|none'))
+    const installed = resolveOptions({ name: 'demo' }, '/code')
+    const shown = installed.features.length === 0 ? 'none' : installed.features.join(',')
+    expect(line).toBeDefined()
+    expect(line?.trimEnd().endsWith(`[${shown}]`)).toBe(true)
+    expect(line).not.toContain('[log-viewer]')
+  })
+})

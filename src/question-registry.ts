@@ -691,7 +691,17 @@ const featuresQuestion: Question = {
     type: 'string',
     usage: '--features <ids>|none',
     help: 'Extra packages by catalogue id (node strut add lists them)',
-    defaultLabel: DEFAULTS.features.join(','),
+    // G-10: the defaults the catalogue really installs, not DEFAULTS.features as written. A default
+    // the catalogue does not offer yet is dropped quietly (resolveFeatures), so `[log-viewer]` was
+    // shown while nothing was installed. A getter: read when the help is printed.
+    get defaultLabel(): string {
+      return safeDefaultLabel(
+        () =>
+          pickedEntries({})
+            .map((entry) => entry.id)
+            .join(',') || 'none',
+      )
+    },
   },
   secretEnv: undefined,
   when: always,
