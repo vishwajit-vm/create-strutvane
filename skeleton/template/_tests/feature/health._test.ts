@@ -1,14 +1,17 @@
 // A first feature test: the app boots and answers its health routes. Run: npm test
 //
 // The app is booted in-process and requests go straight to `app.handle()`, so no port is opened.
-// Tests get their own random APP_KEY: they never need (or see) the key in your .env.
+// Tests get their own random APP_KEY: they never need (or see) the key in your .env, and their own
+// database (DB_TEST_DATABASE), migrated first by migrateTestDatabase().
 import { randomBytes } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import app from '../../bootstrap/app.ts'
+import { migrateTestDatabase } from '../support/test-database.ts'
 
 beforeAll(async () => {
   process.env['APP_ENV'] = 'testing'
   process.env['APP_KEY'] = `base64:${randomBytes(32).toString('base64')}`
+  await migrateTestDatabase()
   await app.boot()
 })
 

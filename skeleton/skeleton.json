@@ -159,7 +159,12 @@
     },
     { "path": "README.md", "mode": "template" },
     { "path": "app/http/controllers/health.controller.ts", "mode": "copy" },
-    { "path": "app/http/controllers/welcome.controller.ts", "mode": "copy" },
+    {
+      "path": "app/http/controllers/welcome.controller.ts",
+      "mode": "copy",
+      "when": { "ui": { "is": ["none"] } },
+      "note": "API-only apps: the welcome page at /. With a UI, / is the admin's home (sign-in first), so the server registers no / route (0.3 acceptance F-17)."
+    },
     { "path": "app/http/middleware/.gitkeep", "mode": "copy" },
     { "path": "app/http/requests/.gitkeep", "mode": "copy" },
     {
@@ -225,7 +230,7 @@
     { "path": "resources/ui/theme.css", "mode": "template", "when": { "ui": { "not": ["none"] } } },
     { "path": "resources/ui/tsconfig.json", "mode": "copy", "when": { "ui": { "not": ["none"] } } },
     { "path": "routes/api.ts", "mode": "copy" },
-    { "path": "routes/web.ts", "mode": "copy" },
+    { "path": "routes/web.ts", "mode": "template" },
     { "path": "storage/app/.gitignore", "mode": "copy" },
     { "path": "storage/app/private/.gitignore", "mode": "copy" },
     { "path": "storage/app/public/.gitignore", "mode": "copy" },
@@ -242,6 +247,12 @@
       "path": "tests/feature/health.test.ts",
       "mode": "copy",
       "when": { "testing": { "not": ["none"] } }
+    },
+    {
+      "path": "tests/support/test-database.ts",
+      "mode": "copy",
+      "when": { "testing": { "not": ["none"] } },
+      "note": "Migrates DB_TEST_DATABASE before a feature test boots the app (0.3 acceptance F-25)."
     },
     {
       "path": "tests/unit/health.controller.test.ts",
