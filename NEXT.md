@@ -6,10 +6,11 @@ On top of `fix/api-prefix-laravel` (PR #7, included).
   `AUTH_RANGE` `^0.3.0`, `FRAMEWORK_VERSION` `0.3.0` (`src/version.ts`); the designs follow the
   core-train range. **Do not release before auth, ui, design-crisp and design-vivid 0.3.0 are on
   npm** (the designs' published peer excludes ui 0.3).
-- **Re-vendored for LOCAL TESTING ONLY** from the skeleton BRANCH commit `d789eef`
-  (`fix/vapt-config-auth`, skeleton PR #7). Before this PR merges, re-vendor from the MERGED
-  skeleton `main` commit (`npm run vendor:skeleton -- --ref <main commit>`) and re-run the gate.
-  The skeleton now registers every config file in `config/index.ts`, binds auth mail and marks
+- **Vendored from the MERGED skeleton `main` commit `efc35f3b6de779ade684596b3feb8647dbcb0660`**
+  (2026-12-05; skeleton PRs #6 and #7 merged). It replaced the branch commit `d789eef` used for
+  local testing; the two commits have identical trees, so only `skeleton/vendor.json`'s `ref` and
+  `commit` changed. Checked: all 68 vendored files match skeleton `main`'s blobs (vendor.json and
+  the bytes on disk). The skeleton registers every config file in `config/index.ts`, binds auth mail and marks
   `users` global.
 - Stand-ins (`test/fixtures/packages`): a container (`singleton`/`has`/`make`),
   `MailManagerToken`, `@strutvane/framework/core` `LoggerToken`, auth's `AuthMailerToken`.
@@ -32,8 +33,19 @@ On top of `fix/api-prefix-laravel` (PR #7, included).
 - Gate 2026-12-05 (Windows, Node 24): `npm ci`, then `npm run ci` 3×: **583 passed, 7 skipped**
   each run (the opt-in real-package e2e skips without its variables); coverage 93.73 / 86.76 /
   95.38 / 94.48; build OK.
-- Left: re-vendor from the merged skeleton `main`, re-run the gate, and release only after auth,
-  ui and both designs 0.3.0 are on npm.
+- Gate after the re-vendor from skeleton `main` (2026-12-05, Windows, Node 24.21, npm 11.19,
+  shared machine): `npm ci`, then `npm run ci` 4 times: runs 1, 2 and 4 **583 passed, 7 skipped**
+  (coverage 93.73/86.76/95.38/94.48, 93.69/86.76/95.38/94.48, 93.66/86.67/95.38/94.48; build OK).
+  Run 3: 582 passed, 1 failed, `docker.e2e` MySQL: the db container missed compose's health
+  deadline ("dependency db failed to start", 9 other containers were running on the machine), so a
+  load timeout. That file re-run alone: 4 passed, 1 skipped.
+- Real-package e2e after the re-vendor (2026-12-05): `test/auth-features.e2e.test.ts` with
+  `STRUT_AUTH_TARBALL` = auth 0.3.0 packed from auth `main` 346b1d2 (PR #13 merged; `git archive`
+  → `npm ci` → `tsdown` → `npm pack`) and framework 0.3.0 from npm: **3 passed** (64 s). Not run:
+  anything needing ui or the designs at 0.3.0 (not published yet; this test does not use them).
+- Left: release only after auth, ui and both designs 0.3.0 are on npm (on 2026-12-05 npm has
+  framework 0.3.0, auth 0.2.0-next.5, ui 0.2.0-next.3, designs 0.2.0-next.1). Then run
+  `STRUT_E2E_REGISTRY=1 npx vitest run test/auth-features.e2e.test.ts` against the registry.
 
 # NEXT.md: create-strutvane `fix/api-prefix-laravel`: the API under `/api`, like Laravel (2026-12-02)
 
