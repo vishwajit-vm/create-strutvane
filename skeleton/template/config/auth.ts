@@ -33,6 +33,11 @@ export default {
     teams: false,
     impersonation: false,
   },
+  // Password rules (NIST: length, no composition rules). Common passwords are refused (decision
+  // #142); `rejectCommon: false` turns that off. `min` (default 12) and `max` (256) also go here.
+  passwords: {
+    rejectCommon: true,
+  },
   roles: {
     admin: {
       scope: 'global',

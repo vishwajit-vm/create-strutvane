@@ -179,10 +179,13 @@ export function configAuth(options: ProjectOptions): string {
   return `// Sign-in features, read by @strutvane/auth and chosen in the installer. Change them here, not in
 // .env: APP_KEY is the one root secret, and every signing and encryption key is derived from it.
 // Plain data on purpose, so the file loads without the auth package.
+// passwords.rejectCommon: common passwords are refused (decision #142); false turns that off.
+// passwords.min (default 12) and max (256) also go there.
 ${mode}//
 ${options.teams ? ROLES_COMMENT_TEAMS : ROLES_COMMENT}export default ${JSON.stringify(
     {
       features,
+      passwords: { rejectCommon: true },
       // Client ids and secrets for these come from .env, never from this file.
       social: options.social,
       enterpriseSso: options.sso,

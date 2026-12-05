@@ -143,7 +143,7 @@ describe('real end-to-end run (SQLite, no Docker)', () => {
     )
     expect(result.code, result.output).toBe(2)
     expect(result.output).toMatch(/Dependencies installed with npm/)
-    expect(result.output).toMatch(/Migrations run \(3 new, 3 total\)/)
+    expect(result.output).toMatch(/Migrations run \(5 new, 5 total\)/)
     expect(result.output).toMatch(/git config --global user.name/)
     for (const file of AUTH_MIGRATION_FILES)
       expect(existsSync(join(directory, 'database', 'migrations', file)), file).toBe(true)
@@ -203,7 +203,14 @@ describe('real end-to-end run (SQLite, no Docker)', () => {
       )
       expect(fake.every((row) => row['password'] === null)).toBe(true)
       // Applied migrations are recorded in Laravel's table (#36).
-      expect(db.prepare('SELECT COUNT(*) AS n FROM migrations').get()).toEqual({ n: 3 })
+      expect(db.prepare('SELECT COUNT(*) AS n FROM migrations').get()).toEqual({ n: 5 })
+      // G-07: the "database" cache answer brings the cache and queue tables (cache:table,
+      // queue:table ran before migrate), matching CACHE_STORE / QUEUE_CONNECTION in .env.
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .all()
+        .map((row) => String(row['name']))
+      expect(tables).toEqual(expect.arrayContaining(['cache', 'cache_locks', 'jobs']))
       // auth:migration ran before migrate: auth's migrations are the app's files now, and the
       // first admin holds auth's admin role (createFirstAdmin writes both rows at once).
       expect(
@@ -363,7 +370,10 @@ describe('real end-to-end run (SQLite, no Docker)', () => {
     children.push(dev)
     const home = await get(port, '/', `localhost:${port}`)
     expect(home.status).toBe(200)
-    expect(home.body).toContain('acme-e2e')
+    // G-02 / F-17: with a UI, / is the UI (its index.html; the sign-in screen, then home), not a
+    // server welcome page.
+    expect(home.body).toContain('<title>acme-e2e</title>')
+    expect(home.body).toContain('<div id="root"></div>')
     // The API lives under the skeleton's apiPrefix, /api like Laravel; /api/v1 is not an API route.
     expect((await get(port, '/api/health', `127.0.0.1:${port}`)).body).toBe('{"status":"ok"}')
     expect((await get(port, '/api/v1/health', `127.0.0.1:${port}`)).status).toBe(404)
@@ -453,7 +463,7 @@ describe('real end-to-end run (SQLite, no Docker)', () => {
     expect(result.code, result.output).toBe(0)
     expect(result.output).toMatch(/setting up from strutvane.json/)
     expect(result.output).toMatch(/Restored local files: \.env/)
-    expect(result.output).toMatch(/Migrations run \(3 new, 3 total\)/)
+    expect(result.output).toMatch(/Migrations run \(5 new, 5 total\)/)
     expect(result.output).toMatch(/already has its first commit/)
     // Seeding again in a new database: a new first admin there (the clone's own database).
     expect(result.output).toMatch(/Admin created/)

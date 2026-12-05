@@ -144,21 +144,69 @@ function logging(): EnvSection {
 }
 
 /**
- * The cache store for the cache/queue/sessions answer (INSTALLER.md §5, bug 7). The framework's
- * cache drivers are `file` and `memory`; there is no `database` store. The "no extra service"
- * answer is the `file` store, and Redis (`@strutvane/redis`, not released yet) switches
- * `CACHE_STORE` itself when `node strut add redis` adds its store, so until then it is
- * `file` too: never a store the app cannot boot with.
+ * The cache store for the cache/queue/sessions answer, so what `strutvane.json` records is what
+ * the app runs (acceptance G-07: 0.3.0 recorded `database` and wrote `file`). Framework 0.3 has a
+ * `database` cache store (the skeleton's `config/cache.ts` configures it); its tables come from
+ * `node strut cache:table`, which the migrate step runs ({@link frameworkTables}). Redis
+ * (`@strutvane/redis`, not released yet) switches `CACHE_STORE` itself when `node strut add redis`
+ * adds its store, so until then that answer keeps `file`: never a store the app cannot boot with.
  *
  * @example
- * cacheStore(options) // 'file'
+ * cacheStore(options) // 'database' for the default answer
  */
-export function cacheStore(_options: ProjectOptions): 'file' {
-  return 'file'
+export function cacheStore(options: ProjectOptions): 'database' | 'file' {
+  return options.cache === 'database' ? 'database' : 'file'
 }
 
 /**
- * Cache and file storage. `FILESYSTEM_DISK` stays `local` for the S3 answer as well:
+ * The queue connection: `database` (framework 0.3's database queue, Laravel's default), whose
+ * tables come from `node strut queue:table` (run by the migrate step). There is no Redis queue
+ * driver yet, so both answers use the database queue.
+ *
+ * @example
+ * queueConnection(options) // 'database'
+ */
+export function queueConnection(_options: ProjectOptions): 'database' {
+  return 'database'
+}
+
+/** A framework command that writes a table migration, and the file-name suffix it writes. */
+export interface FrameworkTable {
+  /** The `node strut` command (`cache:table`, `queue:table`). */
+  readonly command: 'cache:table' | 'queue:table'
+  /** The command as the developer types it, for messages (always a literal: printed-commands test). */
+  readonly typed: 'node strut cache:table' | 'node strut queue:table'
+  /** The suffix of the migration it writes; when one exists, the command is not run again. */
+  readonly migrationSuffix: string
+}
+
+/**
+ * The table migrations the answers need, in the order the migrate step creates them. The
+ * framework's commands refuse to write a second copy (exit "conflict"), so the step skips a
+ * command whose migration is already in `database/migrations` (a retry, or a fresh clone).
+ *
+ * @example
+ * frameworkTables(options).map((t) => t.command) // ['cache:table', 'queue:table']
+ */
+export function frameworkTables(options: ProjectOptions): readonly FrameworkTable[] {
+  const tables: FrameworkTable[] = []
+  if (cacheStore(options) === 'database')
+    tables.push({
+      command: 'cache:table',
+      typed: 'node strut cache:table',
+      migrationSuffix: '_create_cache_tables.ts',
+    })
+  if (queueConnection(options) === 'database')
+    tables.push({
+      command: 'queue:table',
+      typed: 'node strut queue:table',
+      migrationSuffix: '_create_queue_tables.ts',
+    })
+  return tables
+}
+
+/**
+ * Cache, queues and file storage. `FILESYSTEM_DISK` stays `local` for the S3 answer as well:
  * `@strutvane/files` adds the s3 disk and switches it (`node strut add files`).
  */
 function storage(options: ProjectOptions): EnvSection {
@@ -166,6 +214,7 @@ function storage(options: ProjectOptions): EnvSection {
     title: 'Cache, files and sessions',
     vars: [
       { key: 'CACHE_STORE', value: cacheStore(options) },
+      { key: 'QUEUE_CONNECTION', value: queueConnection(options) },
       { key: 'FILESYSTEM_DISK', value: 'local' },
     ],
   }

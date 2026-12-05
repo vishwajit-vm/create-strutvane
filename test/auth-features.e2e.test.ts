@@ -102,6 +102,11 @@ function resetMigrations(directory: string): void {
   for (const name of readdirSync(join(STAND_INS, 'strutvane-auth', 'migrations'))) {
     rmSync(join(database, 'migrations', name), { force: true })
   }
+  // The stand-in's cache and queue table migrations too: the real framework writes its own.
+  for (const name of readdirSync(join(database, 'migrations'))) {
+    if (/_create_(cache|queue)_tables\.ts$/.test(name))
+      rmSync(join(database, 'migrations', name), { force: true })
+  }
   const statePath = join(directory, '.strutvane', 'local', 'setup.json')
   const state = JSON.parse(readFileSync(statePath, 'utf8')) as {
     steps: Record<string, { status: string }>
@@ -169,7 +174,27 @@ describe.skipIf(!ENABLED)(
       resetMigrations(directory)
       const setup = run(process.execPath, ['strut.js', 'setup'], directory, env)
       expect(setup.code, setup.output).toBe(0)
-      expect(readdirSync(join(directory, 'database', 'migrations')).join(' ')).toMatch(/auth/)
+      const migrations = readdirSync(join(directory, 'database', 'migrations')).join(' ')
+      expect(migrations).toMatch(/auth/)
+      // G-07: the "database" cache answer: the real cache:table and queue:table ran, migrate
+      // applied them, and .env names the stores that now have tables.
+      expect(migrations).toMatch(/_create_cache_tables\.ts/)
+      expect(migrations).toMatch(/_create_queue_tables\.ts/)
+      const dotenv = readFileSync(join(directory, '.env'), 'utf8')
+      expect(dotenv).toMatch(/^CACHE_STORE=database$/m)
+      expect(dotenv).toMatch(/^QUEUE_CONNECTION=database$/m)
+      const tablesDb = new DatabaseSync(join(directory, 'database', 'database.sqlite'), {
+        readOnly: true,
+      })
+      try {
+        const tables = tablesDb
+          .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+          .all()
+          .map((row) => String(row['name']))
+        expect(tables).toEqual(expect.arrayContaining(['cache', 'cache_locks', 'jobs']))
+      } finally {
+        tablesDb.close()
+      }
       // What the installer wrote: two-factor and verification on (the Recommended answers).
       const authConfig = readFileSync(join(directory, 'config', 'auth.ts'), 'utf8')
       expect(authConfig).toMatch(/"twoFactor": true/)

@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/vishwajit-vm/strutvane-skeleton",
-  "ref": "efc35f3b6de779ade684596b3feb8647dbcb0660",
-  "commit": "efc35f3b6de779ade684596b3feb8647dbcb0660",
+  "ref": "4fd899096ad835264051500a096a4fb3b10ef89f",
+  "commit": "4fd899096ad835264051500a096a4fb3b10ef89f",
   "files": [
     {
       "path": "LICENSE",
@@ -11,7 +11,7 @@
     {
       "path": "skeleton.json",
       "stored": "skeleton.json",
-      "blob": "62f5bcdb07bcbb1fe1329e52703bd2806ac1ffb0"
+      "blob": "e3f9ec48f02c2b54feeb6fbac277aa7d29384f22"
     },
     {
       "path": "src/manifest.ts",
@@ -31,7 +31,7 @@
     {
       "path": "template/.env.example",
       "stored": "template/.env.example",
-      "blob": "56e2d3af1da3907cbf219517e1fb94f50b9659a6"
+      "blob": "ff028bb7b7d3049d27b8fcf6f914671529f0b710"
     },
     {
       "path": "template/.gitattributes",
@@ -111,7 +111,12 @@
     {
       "path": "template/tests/feature/health.test.ts",
       "stored": "template/_tests/feature/health._test.ts",
-      "blob": "06669b2333a7653f81622744917c91d68839df70"
+      "blob": "a3b8af7b1adf640a3247dbd4ff4d7ffe5df53b5b"
+    },
+    {
+      "path": "template/tests/support/test-database.ts",
+      "stored": "template/_tests/support/test-database.ts",
+      "blob": "9b8c0ce3f949b1fc2ddda9aa9011d05cd75c3789"
     },
     {
       "path": "template/tests/unit/health.controller.test.ts",
@@ -126,7 +131,7 @@
     {
       "path": "template/app/http/controllers/welcome.controller.ts",
       "stored": "template/app/http/controllers/welcome.controller.ts",
-      "blob": "14d2eb07f987d455950ec4a90ade3df19c301800"
+      "blob": "b3042a5b1262d673c76314e4d092701c5c9e19de"
     },
     {
       "path": "template/app/http/middleware/.gitkeep",
@@ -186,12 +191,12 @@
     {
       "path": "template/config/auth.ts",
       "stored": "template/config/auth.ts",
-      "blob": "5aac649fc4909c6a9e1d4713a6cbbaad05ba0dc3"
+      "blob": "a3e4b7b4dbb275e544c835bd16ec3f225c491bc2"
     },
     {
       "path": "template/config/cache.ts",
       "stored": "template/config/cache.ts",
-      "blob": "c3d4fabb3925031446ac37de3ebfffed1cc40d5c"
+      "blob": "bc76e04fe49558421e2c6827e1863bf778a65913"
     },
     {
       "path": "template/config/database.ts",
@@ -291,7 +296,7 @@
     {
       "path": "template/routes/web.ts",
       "stored": "template/routes/web.ts",
-      "blob": "15efa7eb2959ae31859ee9c230ab491314b4a8a0"
+      "blob": "a9d159167ce4f7bcea99aeee03e4f0f928037aa3"
     },
     {
       "path": "template/storage/app/.gitignore",

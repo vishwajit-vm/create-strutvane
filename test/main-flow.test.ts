@@ -40,6 +40,8 @@ describe('CI mode (--yes and flags)', () => {
       'app: chown 1000:1000',
       'app: npm install',
       'app: strut auth:migration', // auth's migrations first: the admin seeder needs its tables
+      'app: strut cache:table', // the database cache store and queue (G-07)
+      'app: strut queue:table',
       'app: strut migrate',
       'git --version',
       'git rev-parse',
@@ -127,12 +129,14 @@ describe('CI mode (--yes and flags)', () => {
       spawn: world.spawn,
     })
     expect(await main(environment)).toBe(0)
-    expect(world.calls.map(describeCall).slice(0, 3)).toEqual([
+    expect(world.calls.map(describeCall).slice(0, 5)).toEqual([
       'npm install',
       'strut auth:migration',
+      'strut cache:table',
+      'strut queue:table',
       'strut migrate',
     ])
-    const [npm, authMigration, migrate] = world.calls
+    const [npm, authMigration, , , migrate] = world.calls
     expect(npm?.command).toBe(FAKE_NODE)
     expect(npm?.args).toEqual([
       FAKE_NPM_CLI,
