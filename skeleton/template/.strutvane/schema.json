@@ -57,7 +57,8 @@
           ],
           "unique": true
         }
-      ]
+      ],
+      "global": true
     }
   }
 }

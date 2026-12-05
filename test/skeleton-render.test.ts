@@ -160,15 +160,28 @@ describe('INSTALLER.md §5: the seven bugs of the old inline templates, each wit
     }
   })
 
-  it('2. config: every file in config/index.ts is a defineConfig file; no config reads process.env', () => {
+  it('2. config: config/index.ts loads every config file the skeleton ships; no config reads process.env', () => {
     for (const project of projects) {
       const index = project.find((f) => f.path === 'config/index.ts')?.content ?? ''
-      const listed = [...index.matchAll(/import (\w+) from '\.\/(\w+)\.ts'/g)].map((m) => m[2])
+      const listed = [...index.matchAll(/import (\w+) from '\.\/(\w+)\.ts'/g)].map((m) => ({
+        binding: m[1] ?? '',
+        name: m[2] ?? '',
+      }))
       expect(listed.length).toBeGreaterThan(4)
-      for (const name of listed) {
+      // A defineConfig file, or plain data (auth, tenancy, ui) wrapped in index.ts itself.
+      for (const { binding, name } of listed) {
         const config = project.find((f) => f.path === `config/${name}.ts`)?.content ?? ''
-        expect(config, name).toMatch(/export default defineConfig\(/)
+        if (/export default defineConfig\(/.test(config)) continue
+        expect(index, name).toContain(`${name}: defineConfig(() => ${binding})`)
       }
+      // Regression: a plain-data file the packages read but index.ts never loads is ignored at
+      // runtime (config/auth.ts was, up to the 0.2 train: sign-in features chosen here were off).
+      for (const name of ['auth', 'tenancy', 'ui'])
+        if (project.some((f) => f.path === `config/${name}.ts`))
+          expect(
+            listed.map((entry) => entry.name),
+            name,
+          ).toContain(name)
       for (const file of project.filter((f) => f.path.startsWith('config/')))
         expect(file.content, file.path).not.toContain('process.env')
       const bootstrap = project.find((f) => f.path === 'bootstrap/app.ts')?.content ?? ''

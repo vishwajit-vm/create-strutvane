@@ -62,7 +62,7 @@ Progress is saved after every step. If one fails, it explains why in plain words
 | `.devcontainer/` | Only with `--dev-container` (ADR-0021) |
 | `docker/compose.yaml` | Docker mode only, git-ignored (ADR-0006): every port on 127.0.0.1 |
 
-`/up` is built in and answers `{"status":"ok"}`. The API is served under `/api/v1` (the skeleton's `apiPrefix` in `bootstrap/app.ts`; `@strutvane/auth` answers under `/api/v1/auth`). Tests use Vitest.
+`/up` is built in and answers `{"status":"ok"}`. The API is served under `/api`, like Laravel (the skeleton's `apiPrefix` in `bootstrap/app.ts`; `@strutvane/auth` answers under `/api/auth`). Tests use Vitest.
 
 ## Packages and the catalogue
 

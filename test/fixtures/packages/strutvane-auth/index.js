@@ -1,4 +1,4 @@
-// TEST STAND-IN for @strutvane/auth 0.2.0-next.5 (create-strutvane's tests only). Same exported
+// TEST STAND-IN for @strutvane/auth 0.3.0 (create-strutvane's tests only). Same exported
 // names and contracts the generated app uses: createFirstAdmin() + FirstAdminError (codes
 // first_admin_exists, email_taken, validation_failed, auth_tables_missing), and the migrations an
 // app copies with copyAuthMigrations() / `node strut auth:migration`. The work runs on the
@@ -7,7 +7,10 @@ import { randomBytes, scryptSync } from 'node:crypto'
 import { constants, copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { sqlValue } from '@strutvane/framework'
+import { sqlValue, token } from '@strutvane/framework'
+
+/** Where auth mail goes (the app binds it: app/providers/auth-mail.provider.ts). */
+export const AuthMailerToken = token('strutvane.auth.mailer')
 
 /** A refusal of createFirstAdmin(): nothing was written. Match on `code`. */
 export class FirstAdminError extends Error {

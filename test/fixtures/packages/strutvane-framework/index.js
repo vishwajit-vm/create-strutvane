@@ -141,6 +141,9 @@ export {
   config,
   defineConfig,
   defineRoutes,
+  LoggerToken,
+  MailManagerToken,
   Route,
   ServiceProvider,
+  token,
 } from './app.js'
