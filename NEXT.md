@@ -1,5 +1,7 @@
 # feat/framework-0.4: create-strutvane on the 0.4 core train (2026-12-06)
 
+- **2026-12-06 later:** skeleton re-vendored from merged skeleton main 562a253 (core train `^0.4.0` in `skeleton/`). The catalogue rebuild stays a follow-up: the bundled snapshot already offered no add-on under 0.3 (G-10), so 0.4 changes nothing there.
+
 - `src/version.ts`: `FRAMEWORK_RANGE` and `AUTH_RANGE` `^0.4.0`, `FRAMEWORK_VERSION` `0.4.0`, docs
   comments say why (RFC-0009 allow-list; the 0.4 CLI refuses add-ons whose compat doesn't accept
   0.4). `test/generated-files.test.ts` expects `^0.4.0`. Changeset `framework-0-4.md` (minor).
