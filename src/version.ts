@@ -22,29 +22,35 @@ export const VERSION: string = manifest.version
  * absorbed core, contracts, cli and devkit (hub release/0.2/patches, B7). Generated apps name only
  * this package and the ones the answers bring, never an absorbed one.
  *
- * Plain 0.x from 0.3.0 on (decision #137): `^0.3.0` accepts every 0.3.x fix and never 0.4, which
- * may change the API (a 0.x minor is a breaking release in semver). 0.3.0 is the first with the
- * mail manager (`MailManagerToken`) that the skeleton's `app/providers/auth-mail.provider.ts` uses.
+ * Plain 0.x from 0.3.0 on (decision #137): `^0.4.0` accepts every 0.4.x fix and never 0.5, which
+ * may change the API (a 0.x minor is a breaking release in semver). 0.4.0 is the line where
+ * relations come from model methods and `node strut migrate` writes the include allow-list into
+ * `.strutvane/resources.json` (RFC-0009); its CLI refuses add-ons whose `strutvane.compat` doesn't
+ * accept 0.4 (exit 7), so auth, ui and the designs move to 0.4 with it. (0.3.0 brought the mail
+ * manager, `MailManagerToken`, that the skeleton's `app/providers/auth-mail.provider.ts` uses.)
+ * **This installer must not be released before framework, auth, ui and both designs 0.4.0 are on
+ * npm** (every install would fail to resolve the ranges).
  */
-export const FRAMEWORK_RANGE = '^0.3.0'
+export const FRAMEWORK_RANGE = '^0.4.0'
 
 /**
- * The @strutvane/auth range generated apps install: 0.3.0 is the first release for framework 0.3,
- * and the first that refuses to boot when `config/auth.ts` exists but `config/index.ts` never
- * registered it (the skeleton registers it), accepts personal access tokens on every route, and
+ * The @strutvane/auth range generated apps install: 0.4.0 is the release for framework 0.4 (its
+ * `strutvane.compat` is `^0.4.0`, which the 0.4 CLI requires). Since 0.3.0 auth refuses to boot
+ * when `config/auth.ts` exists but `config/index.ts` never registered it (the skeleton registers
+ * it), accepts personal access tokens on every route, and
  * serves its endpoints at `/api/auth` with no `version` in `config/api.ts`. It also has
  * `createFirstAdmin()`, `auth:migration`, team `owner` scopes and `node strut auth:user:password`
  * (all from the 0.2 pre-releases), which the seeder, the role map and the printed commands rely on.
- * **This installer must not be released before auth 0.3.0 is on npm** (every install would fail
+ * **This installer must not be released before auth 0.4.0 is on npm** (every install would fail
  * to resolve the range).
  */
-export const AUTH_RANGE = '^0.3.0'
+export const AUTH_RANGE = '^0.4.0'
 
 /**
  * The framework version catalogue ranges are checked against: the lowest version
  * {@link FRAMEWORK_RANGE} accepts.
  */
-export const FRAMEWORK_VERSION = '0.3.0'
+export const FRAMEWORK_VERSION = '0.4.0'
 
 /**
  * The core train (blueprint §3.3 item 5): framework, auth, ui and the first-party designs are

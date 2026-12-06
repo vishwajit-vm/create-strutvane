@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "framework": "^0.3.0",
+  "framework": "^0.4.0",
   "templateDir": "template",
   "answers": {
     "name": {
@@ -264,21 +264,21 @@
   ],
   "packageJson": {
     "dependencies": [
-      { "name": "@strutvane/framework", "value": "^0.3.0" },
+      { "name": "@strutvane/framework", "value": "^0.4.0" },
       {
         "name": "@strutvane/auth",
-        "value": "^0.3.0",
+        "value": "^0.4.0",
         "when": { "auth": { "not": ["none"] } }
       },
-      { "name": "@strutvane/ui", "value": "^0.3.0", "when": { "ui": { "not": ["none"] } } },
+      { "name": "@strutvane/ui", "value": "^0.4.0", "when": { "ui": { "not": ["none"] } } },
       {
         "name": "@strutvane/design-crisp",
-        "value": "^0.2.0-next.0",
+        "value": "^0.4.0",
         "when": { "ui": { "not": ["none"] }, "design": { "is": ["crisp"] } }
       },
       {
         "name": "@strutvane/design-vivid",
-        "value": "^0.2.0-next.0",
+        "value": "^0.4.0",
         "when": { "ui": { "not": ["none"] }, "design": { "is": ["vivid"] } }
       },
       { "name": "@tanstack/react-form", "value": "1.33.5", "when": { "ui": { "not": ["none"] } } },
