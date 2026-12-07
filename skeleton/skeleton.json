@@ -187,7 +187,7 @@
     {
       "path": "bootstrap/providers.ts",
       "mode": "template",
-      "note": "Lists @strutvane/auth/provider when auth is not none (AUTH-2); node strut install:auth adds it later."
+      "note": "Lists @strutvane/auth/provider when auth is not none (AUTH-2); node strut add auth adds it later."
     },
     { "path": "config/app.ts", "mode": "template" },
     {
@@ -318,7 +318,7 @@
     },
     {
       "path": "strutvane.json",
-      "why": "Every installer answer (never a secret), read by node strut install:<name>, strut.js (Docker mode) and npm run setup."
+      "why": "Every installer answer (never a secret), read by node strut add <name>, strut.js (Docker mode) and npm run setup."
     },
     {
       "path": "docker/compose.yaml",
@@ -385,7 +385,7 @@
     {
       "path": "database/seeders/admin.seeder.ts",
       "when": { "auth": { "not": ["none"] } },
-      "why": "The first admin depends on @strutvane/auth; it belongs to node strut install:auth."
+      "why": "The first admin depends on @strutvane/auth; it belongs to node strut add auth."
     }
   ]
 }

@@ -5,7 +5,7 @@ import { migration } from '@strutvane/framework/schema'
 // editing one that has already run.
 //
 // Sessions and the cache live in files (storage/framework) by default, so they need no tables.
-// Sign-in tables (tokens, two-factor, passkeys, teams) are added by `node strut install:auth`.
+// Sign-in tables (tokens, two-factor, passkeys, teams) are added by `node strut add auth`.
 // { global: true }: people are not team data. One account can belong to several teams (with teams
 // on, membership lives in auth's tables), so the users table is shared on purpose and has no
 // tenant column; without it, teams apps could not seed or query users at all.
