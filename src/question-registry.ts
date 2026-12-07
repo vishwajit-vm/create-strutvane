@@ -1467,10 +1467,18 @@ export const QUESTIONS: readonly Question[] = [
     title: 'Admin password',
     flag: 'admin-password',
     when: hasPasswords,
-    help: 'generate (shown once) or type (STRUT_ADMIN_PASSWORD in CI)',
+    // H-07: the password is printed only in an interactive terminal. With --yes, in CI or without
+    // a terminal the output usually ends up in a kept log, so it is never printed there and the
+    // Ready box says how to set one (node strut auth:user:password). Pinned by
+    // test/admin-password-wording.test.ts.
+    help: 'generate (shown once, interactive runs only; never printed with --yes or in CI) or type (STRUT_ADMIN_PASSWORD in CI)',
     message: "The first admin's password?",
     choices: [
-      { value: 'generate', label: 'Generate one and show it once', short: 'generated, shown once' },
+      {
+        value: 'generate',
+        label: 'Generate one and show it once at the end',
+        short: 'generated, shown once',
+      },
       { value: 'type', label: 'Let me type it (masked)', short: 'typed (masked)' },
     ],
     default: () => DEFAULTS.adminPasswordMode,

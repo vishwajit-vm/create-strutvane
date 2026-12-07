@@ -6,7 +6,7 @@
 //   them once: `node strut cache:table`, then `node strut migrate`.
 // - `memory`: per process, gone on restart; for tests.
 //
-// Redis arrives with `@strutvane/redis` (`node strut install:redis`).
+// Redis arrives with `@strutvane/redis` (`node strut add redis`).
 import { type CacheConfig, defineConfig } from '@strutvane/framework'
 
 export default defineConfig(

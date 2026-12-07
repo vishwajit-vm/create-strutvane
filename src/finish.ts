@@ -75,14 +75,20 @@ function databaseLine(options: ProjectOptions, env: Map<string, string>): string
  *
  * @param showOnce - values to show exactly once (the new admin's one-time password). Only passed
  *   in an interactive terminal: CI logs are kept and shared, so a password must never land there.
+ * @param typedUsed - the admin was created with the password the user typed.
+ * @param withheld - setup made a one-time password but this run is not interactive (`--yes`, CI,
+ *   no terminal), so it was not printed. The box says so plainly and gives the command that sets
+ *   one, instead of the old "shown once" promise the run could not keep (acceptance H-07).
  *
  * @example
  * readyLines(options, [{ label: 'Password', value: 'q7Vd-3kPz-Xm2c-8RtL' }])
+ * readyLines(options, [], true, true) // "not printed: … node strut auth:user:password …"
  */
 export function readyLines(
   options: ProjectOptions,
   showOnce: readonly ShowOnce[],
   typedUsed = true,
+  withheld = false,
 ): string[] {
   const env = parseEnv(readEnvFile(options.directory))
   const lines = [
@@ -105,13 +111,7 @@ export function readyLines(
         `${value.label.padEnd(13)}${value.value}   (shown once; change it at first sign-in)`,
       )
     }
-    if (showOnce.length === 0) {
-      lines.push(
-        options.adminPasswordMode === 'type' && typedUsed
-          ? `${'Password'.padEnd(13)}the one you typed (never saved in a file)`
-          : `${'Password'.padEnd(13)}not shown here. Set one with: node strut auth:user:password ${email}`,
-      )
-    }
+    if (showOnce.length === 0) lines.push(passwordLine(options, email, typedUsed, withheld))
   }
   if (options.auth === 'magic-link')
     lines.push(`${'Admin'.padEnd(13)}${email} (signs in with an emailed link; no password)`)
@@ -132,6 +132,22 @@ export function readyLines(
     equivalentCommand(options),
   )
   return lines
+}
+
+/** The admin password line of the "Ready" box when no password is shown. */
+function passwordLine(
+  options: ProjectOptions,
+  email: string,
+  typedUsed: boolean,
+  withheld: boolean,
+): string {
+  const label = 'Password'.padEnd(13)
+  if (options.adminPasswordMode === 'type' && typedUsed)
+    return `${label}the one you typed (never saved in a file)`
+  if (withheld)
+    return `${label}not printed (runs with --yes, in CI or without a terminal never print it). Set one with: node strut auth:user:password ${email}`
+  // The admin existed already, or setup was resumed after the seed: nothing new to show.
+  return `${label}not shown here. Set one with: node strut auth:user:password ${email}`
 }
 
 /**

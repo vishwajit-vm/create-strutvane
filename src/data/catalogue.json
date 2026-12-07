@@ -9,7 +9,11 @@
     },
     {
       "line": "0.3",
-      "latest": "0.3.0"
+      "latest": "0.3.4"
+    },
+    {
+      "line": "0.4",
+      "latest": "0.4.0"
     },
     {
       "line": "1.0",
@@ -88,58 +92,36 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/activity-log",
-      "followUps": [
-        {
-          "id": "all-models",
-          "label": "Activity log: record history for every model?",
-          "type": "confirm",
-          "default": true
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["audit", "history"],
       "docs": "https://github.com/vishwajit-vm/strutvane-activity-log#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/activity-log.ts"],
+        "config": [],
         "env": [],
-        "migrations": ["create_activity_log_table"],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/activity",
-            "title": "Activity"
-          }
-        ],
-        "sidebar": [
-          {
-            "label": "Activity",
-            "path": "/activity",
-            "icon": "history"
-          }
-        ],
-        "commands": [
-          {
-            "name": "activity:prune",
-            "description": "Delete old activity entries"
-          }
-        ]
+        "screens": [],
+        "sidebar": [],
+        "commands": []
       },
       "status": "planned",
-      "phase": 4
+      "phase": 4,
+      "repo": "https://github.com/vishwajit-vm/strutvane-activity-log"
     },
     {
       "id": "agent-tools",
@@ -155,35 +137,31 @@
       "origin": "first-party",
       "tags": ["agents", "ai", "mcp"],
       "docs": "https://github.com/vishwajit-vm/strutvane-agent-tools#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": [".ai/rules/strutvane.md"],
+        "config": [],
         "env": [],
         "migrations": [],
         "routes": [],
         "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "agents:sync",
-            "description": "Refresh AGENTS.md and skills"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 3
+      "phase": 2,
+      "repo": "https://github.com/vishwajit-vm/strutvane-agent-tools"
     },
     {
       "id": "ai",
@@ -194,84 +172,36 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/ai",
-      "followUps": [
-        {
-          "id": "provider",
-          "label": "AI SDK: which model provider first?",
-          "type": "select",
-          "choices": [
-            {
-              "value": "later",
-              "label": "Decide later"
-            },
-            {
-              "value": "anthropic",
-              "label": "Anthropic"
-            },
-            {
-              "value": "openai",
-              "label": "OpenAI"
-            },
-            {
-              "value": "google",
-              "label": "Google"
-            },
-            {
-              "value": "ollama",
-              "label": "Local (Ollama)"
-            }
-          ],
-          "default": "later"
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["agents", "embeddings", "llm"],
       "docs": "https://github.com/vishwajit-vm/strutvane-ai#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/ai.ts"],
-        "env": [
-          {
-            "key": "ANTHROPIC_API_KEY",
-            "description": "Anthropic API key",
-            "secret": true
-          },
-          {
-            "key": "OPENAI_API_KEY",
-            "description": "OpenAI API key",
-            "secret": true
-          }
-        ],
+        "config": [],
+        "env": [],
         "migrations": [],
         "routes": [],
         "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "make:agent",
-            "description": "Create an AI agent"
-          },
-          {
-            "name": "make:tool",
-            "description": "Create an agent tool"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 7
+      "phase": 7,
+      "repo": "https://github.com/vishwajit-vm/strutvane-ai"
     },
     {
       "id": "api-explorer",
@@ -287,40 +217,31 @@
       "origin": "first-party",
       "tags": ["api", "openapi"],
       "docs": "https://github.com/vishwajit-vm/strutvane-api-explorer#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/api-explorer.ts"],
+        "config": [],
         "env": [],
         "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/docs/explorer",
-            "title": "API explorer"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "api:diff",
-            "description": "Compare two API versions"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 4
+      "phase": 4,
+      "repo": "https://github.com/vishwajit-vm/strutvane-api-explorer"
     },
     {
       "id": "auth",
@@ -328,83 +249,49 @@
       "description": "Sign-in, 2FA, passkeys, tokens, teams, impersonation",
       "category": "app",
       "popular": false,
-      "published": false,
-      "frameworkRange": "^0.2",
+      "published": true,
+      "frameworkRange": "^0.4.0",
       "package": "@strutvane/auth",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["login", "passkeys", "teams", "two-factor"],
       "docs": "https://github.com/vishwajit-vm/strutvane-auth#readme",
-      "version": "0.2.0",
+      "version": "0.4.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.2.0",
-          "framework": "^0.2"
+          "version": "0.4.0",
+          "framework": "^0.4.0"
+        },
+        {
+          "version": "0.3.1",
+          "framework": "^0.3.0"
+        },
+        {
+          "version": "0.3.0",
+          "framework": "^0.3.0"
         }
       ],
       "compatibility": {
-        "0.2": "0.2.0"
+        "0.3": "0.3.1",
+        "0.4": "0.4.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/auth.ts"],
+        "config": [],
         "env": [],
-        "migrations": [
-          "create_users_table",
-          "create_personal_access_tokens_table",
-          "create_passkeys_table",
-          "create_teams_table"
-        ],
-        "routes": [
-          {
-            "method": "GET",
-            "path": "/login"
-          },
-          {
-            "method": "POST",
-            "path": "/login"
-          },
-          {
-            "method": "POST",
-            "path": "/logout"
-          }
-        ],
-        "screens": [
-          {
-            "path": "/login",
-            "title": "Sign in"
-          },
-          {
-            "path": "/settings/profile",
-            "title": "Profile"
-          },
-          {
-            "path": "/settings/security",
-            "title": "Security"
-          }
-        ],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "user:create",
-            "description": "Create a user"
-          },
-          {
-            "name": "team:create",
-            "description": "Create a team"
-          },
-          {
-            "name": "tokens:prune",
-            "description": "Delete expired tokens"
-          }
-        ]
+        "commands": []
       },
-      "status": "in-development",
+      "status": "available",
       "phase": 1,
-      "since": "0.2"
+      "since": "0.4",
+      "repo": "https://github.com/vishwajit-vm/strutvane-auth"
     },
     {
       "id": "backup",
@@ -420,56 +307,31 @@
       "origin": "first-party",
       "tags": ["backup", "restore"],
       "docs": "https://github.com/vishwajit-vm/strutvane-backup#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/backup.ts"],
-        "env": [
-          {
-            "key": "BACKUP_ENCRYPTION_KEY",
-            "description": "Key that encrypts backup archives",
-            "secret": true
-          },
-          {
-            "key": "BACKUP_DISK",
-            "description": "Disk the backups go to",
-            "secret": false,
-            "example": "local"
-          }
-        ],
+        "config": [],
+        "env": [],
         "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/_strutvane/backups",
-            "title": "Backups"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "backup:run",
-            "description": "Back up now"
-          },
-          {
-            "name": "backup:restore",
-            "description": "Restore a backup"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 4
+      "phase": 4,
+      "repo": "https://github.com/vishwajit-vm/strutvane-backup"
     },
     {
       "id": "billing",
@@ -480,98 +342,36 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/billing",
-      "followUps": [
-        {
-          "id": "provider",
-          "label": "Billing: which payment provider?",
-          "type": "select",
-          "choices": [
-            {
-              "value": "stripe",
-              "label": "Stripe"
-            },
-            {
-              "value": "paddle",
-              "label": "Paddle (merchant of record)"
-            }
-          ],
-          "default": "stripe"
-        },
-        {
-          "id": "stripe-tax",
-          "label": "Billing: let Stripe calculate sales tax?",
-          "when": {
-            "question": "provider",
-            "equals": "stripe"
-          },
-          "type": "confirm",
-          "default": false
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["paddle", "stripe", "subscriptions"],
       "docs": "https://github.com/vishwajit-vm/strutvane-billing#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/billing.ts"],
-        "env": [
-          {
-            "key": "STRIPE_SECRET",
-            "description": "Stripe secret API key",
-            "secret": true
-          },
-          {
-            "key": "STRIPE_WEBHOOK_SECRET",
-            "description": "Stripe webhook signing secret",
-            "secret": true
-          },
-          {
-            "key": "PADDLE_API_KEY",
-            "description": "Paddle API key",
-            "secret": true
-          }
-        ],
-        "migrations": [
-          "create_subscriptions_table",
-          "create_subscription_items_table",
-          "create_billing_customers_table"
-        ],
-        "routes": [
-          {
-            "method": "POST",
-            "path": "/webhooks/billing/:provider"
-          }
-        ],
-        "screens": [
-          {
-            "path": "/billing",
-            "title": "Billing"
-          }
-        ],
-        "sidebar": [
-          {
-            "label": "Billing",
-            "path": "/billing",
-            "icon": "credit-card"
-          }
-        ],
+        "config": [],
+        "env": [],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
+        "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 6
+      "phase": 6,
+      "repo": "https://github.com/vishwajit-vm/strutvane-billing"
     },
     {
       "id": "browser-testing",
@@ -587,35 +387,31 @@
       "origin": "first-party",
       "tags": ["playwright", "testing"],
       "docs": "https://github.com/vishwajit-vm/strutvane-browser-testing#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
-      "requires": ["ui"],
+      "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["playwright.config.ts"],
+        "config": [],
         "env": [],
         "migrations": [],
         "routes": [],
         "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "make:browser-test",
-            "description": "Create a browser test"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 7
+      "phase": 7,
+      "repo": "https://github.com/vishwajit-vm/strutvane-browser-testing"
     },
     {
       "id": "charts",
@@ -631,48 +427,31 @@
       "origin": "first-party",
       "tags": ["charts", "kpi", "widgets"],
       "docs": "https://github.com/vishwajit-vm/strutvane-charts#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/charts.ts"],
+        "config": [],
         "env": [],
         "migrations": [],
-        "routes": [
-          {
-            "method": "GET",
-            "path": "/api/_charts/metrics/:name"
-          }
-        ],
+        "routes": [],
         "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "make:metric",
-            "description": "Create a custom metric"
-          },
-          {
-            "name": "charts:suggest",
-            "description": "Suggest charts from the schema"
-          },
-          {
-            "name": "charts:cache:clear",
-            "description": "Clear cached chart data"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 3
+      "phase": 3,
+      "repo": "https://github.com/vishwajit-vm/strutvane-charts"
     },
     {
       "id": "cms",
@@ -688,58 +467,31 @@
       "origin": "first-party",
       "tags": ["pages", "seo", "sitemap"],
       "docs": "https://github.com/vishwajit-vm/strutvane-cms#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/cms.ts"],
+        "config": [],
         "env": [],
-        "migrations": [
-          "create_pages_table",
-          "create_page_revisions_table",
-          "create_menus_table",
-          "create_redirects_table"
-        ],
-        "routes": [
-          {
-            "method": "GET",
-            "path": "/{slug*}"
-          },
-          {
-            "method": "GET",
-            "path": "/sitemap.xml"
-          },
-          {
-            "method": "GET",
-            "path": "/robots.txt"
-          }
-        ],
-        "screens": [
-          {
-            "path": "/cms/pages",
-            "title": "Pages"
-          }
-        ],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "cms:sitemap",
-            "description": "Rebuild the sitemap"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 7
+      "phase": 7,
+      "repo": "https://github.com/vishwajit-vm/strutvane-cms"
     },
     {
       "id": "comments",
@@ -755,30 +507,31 @@
       "origin": "first-party",
       "tags": ["comments", "mentions"],
       "docs": "https://github.com/vishwajit-vm/strutvane-comments#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
         "config": [],
         "env": [],
-        "migrations": ["create_comments_table", "create_comment_reactions_table"],
+        "migrations": [],
         "routes": [],
         "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 4
+      "phase": 4,
+      "repo": "https://github.com/vishwajit-vm/strutvane-comments"
     },
     {
       "id": "create-strutvane",
@@ -786,24 +539,32 @@
       "description": "npm create strutvane@latest: asks, installs, runs",
       "category": "core",
       "popular": false,
-      "published": false,
-      "frameworkRange": "^0.2",
+      "published": true,
+      "frameworkRange": "^0.4",
       "package": "create-strutvane",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["installer"],
       "docs": "https://github.com/vishwajit-vm/create-strutvane#readme",
-      "version": "0.2.0",
+      "version": "0.4.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.2.0",
-          "framework": "^0.2"
+          "version": "0.4.0",
+          "framework": "^0.4"
+        },
+        {
+          "version": "0.3.1",
+          "framework": "^0.4"
+        },
+        {
+          "version": "0.3.0",
+          "framework": "^0.4"
         }
       ],
       "compatibility": {
-        "0.2": "0.2.0"
+        "0.4": "0.4.0"
       },
       "requires": [],
       "conflicts": [],
@@ -816,9 +577,10 @@
         "sidebar": [],
         "commands": []
       },
-      "status": "in-development",
+      "status": "available",
       "phase": 1,
-      "since": "0.2"
+      "since": "0.4",
+      "repo": "https://github.com/vishwajit-vm/create-strutvane"
     },
     {
       "id": "crisp",
@@ -826,29 +588,34 @@
       "description": "Clean, minimal and business-first (default)",
       "category": "design",
       "popular": false,
-      "published": false,
-      "frameworkRange": "^0.2",
+      "published": true,
+      "frameworkRange": "^0.4.0",
       "package": "@strutvane/design-crisp",
       "followUps": [],
       "kind": "design",
       "origin": "first-party",
       "tags": ["dense", "minimal"],
       "docs": "https://github.com/vishwajit-vm/strutvane-design-crisp#readme",
-      "version": "0.2.0",
+      "version": "0.4.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.2.0",
-          "framework": "^0.2"
+          "version": "0.4.0",
+          "framework": "^0.4.0"
+        },
+        {
+          "version": "0.3.0",
+          "framework": "^0.3.0"
         }
       ],
       "compatibility": {
-        "0.2": "0.2.0"
+        "0.3": "0.3.0",
+        "0.4": "0.4.0"
       },
-      "requires": ["ui"],
+      "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["resources/ui/theme.css"],
+        "config": [],
         "env": [],
         "migrations": [],
         "routes": [],
@@ -856,9 +623,10 @@
         "sidebar": [],
         "commands": []
       },
-      "status": "in-development",
+      "status": "available",
       "phase": 1,
-      "since": "0.2"
+      "since": "0.4",
+      "repo": "https://github.com/vishwajit-vm/strutvane-design-crisp"
     },
     {
       "id": "dashboards",
@@ -874,55 +642,31 @@
       "origin": "first-party",
       "tags": ["dashboard", "digest"],
       "docs": "https://github.com/vishwajit-vm/strutvane-dashboards#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/dashboards.ts"],
+        "config": [],
         "env": [],
-        "migrations": ["create_dashboard_layouts_table", "create_dashboard_digests_table"],
-        "routes": [
-          {
-            "method": "GET",
-            "path": "/api/_dashboards/:name"
-          }
-        ],
-        "screens": [
-          {
-            "path": "/",
-            "title": "Dashboard"
-          }
-        ],
-        "sidebar": [
-          {
-            "label": "Dashboard",
-            "path": "/",
-            "icon": "layout-dashboard"
-          }
-        ],
-        "commands": [
-          {
-            "name": "make:dashboard",
-            "description": "Create a dashboard"
-          },
-          {
-            "name": "dashboards:send-digests",
-            "description": "Email scheduled digests"
-          }
-        ]
+        "migrations": [],
+        "routes": [],
+        "screens": [],
+        "sidebar": [],
+        "commands": []
       },
       "status": "planned",
-      "phase": 3
+      "phase": 3,
+      "repo": "https://github.com/vishwajit-vm/strutvane-dashboards"
     },
     {
       "id": "feature-flags",
@@ -938,40 +682,31 @@
       "origin": "first-party",
       "tags": ["flags", "rollout"],
       "docs": "https://github.com/vishwajit-vm/strutvane-feature-flags#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/features.ts"],
+        "config": [],
         "env": [],
-        "migrations": ["create_features_table"],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/_strutvane/features",
-            "title": "Features"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "make:feature",
-            "description": "Create a feature flag"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 5
+      "phase": 5,
+      "repo": "https://github.com/vishwajit-vm/strutvane-feature-flags"
     },
     {
       "id": "files",
@@ -982,80 +717,36 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/files",
-      "followUps": [
-        {
-          "id": "disk",
-          "label": "Files: which cloud storage?",
-          "type": "select",
-          "choices": [
-            {
-              "value": "s3",
-              "label": "S3 or S3-compatible"
-            },
-            {
-              "value": "azure",
-              "label": "Azure Blob Storage"
-            }
-          ],
-          "default": "s3"
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["s3", "storage", "uploads"],
       "docs": "https://github.com/vishwajit-vm/strutvane-files#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/storage.ts"],
-        "env": [
-          {
-            "key": "AWS_ACCESS_KEY_ID",
-            "description": "S3 access key id",
-            "secret": true
-          },
-          {
-            "key": "AWS_SECRET_ACCESS_KEY",
-            "description": "S3 secret access key",
-            "secret": true
-          },
-          {
-            "key": "AWS_REGION",
-            "description": "S3 region",
-            "secret": false,
-            "example": "us-east-1"
-          },
-          {
-            "key": "AWS_BUCKET",
-            "description": "S3 bucket name",
-            "secret": false,
-            "example": "my-app"
-          },
-          {
-            "key": "AZURE_STORAGE_CONNECTION_STRING",
-            "description": "Azure Storage connection string (contains a key)",
-            "secret": true
-          }
-        ],
-        "migrations": ["create_uploads_table"],
+        "config": [],
+        "env": [],
+        "migrations": [],
         "routes": [],
         "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 3
+      "phase": 3,
+      "repo": "https://github.com/vishwajit-vm/strutvane-files"
     },
     {
       "id": "form-builder",
@@ -1071,39 +762,31 @@
       "origin": "first-party",
       "tags": ["custom-fields", "forms"],
       "docs": "https://github.com/vishwajit-vm/strutvane-form-builder#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
         "config": [],
         "env": [],
-        "migrations": [
-          "create_forms_table",
-          "create_form_submissions_table",
-          "create_custom_fields_table"
-        ],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/forms",
-            "title": "Forms"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 7
+      "phase": 7,
+      "repo": "https://github.com/vishwajit-vm/strutvane-form-builder"
     },
     {
       "id": "framework",
@@ -1111,73 +794,61 @@
       "description": "Kernel, HTTP, ORM, migrations, auth, tenancy, console",
       "category": "core",
       "popular": false,
-      "published": false,
-      "frameworkRange": "^0.2",
+      "published": true,
+      "frameworkRange": "^0.4.0",
       "package": "@strutvane/framework",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["http", "kernel", "orm"],
       "docs": "https://github.com/vishwajit-vm/strutvane-framework#readme",
-      "version": "0.2.0",
+      "version": "0.4.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.2.0",
-          "framework": "^0.2"
+          "version": "0.4.0",
+          "framework": "^0.4.0"
+        },
+        {
+          "version": "0.3.4",
+          "framework": "^0.3.0"
+        },
+        {
+          "version": "0.3.3",
+          "framework": "^0.3.0"
+        },
+        {
+          "version": "0.3.2",
+          "framework": "^0.3.0"
+        },
+        {
+          "version": "0.3.1",
+          "framework": "^0.3.0"
+        },
+        {
+          "version": "0.3.0",
+          "framework": "^0.3.0"
         }
       ],
       "compatibility": {
-        "0.2": "0.2.0"
+        "0.3": "0.3.4",
+        "0.4": "0.4.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/app.ts", "config/database.ts"],
-        "env": [
-          {
-            "key": "APP_KEY",
-            "description": "Encryption key, generated by the installer",
-            "secret": true
-          },
-          {
-            "key": "APP_URL",
-            "description": "The URL the app is served from",
-            "secret": false,
-            "example": "http://localhost:3000"
-          }
-        ],
+        "config": [],
+        "env": [],
         "migrations": [],
-        "routes": [
-          {
-            "method": "GET",
-            "path": "/up"
-          },
-          {
-            "method": "GET",
-            "path": "/ready"
-          },
-          {
-            "method": "GET",
-            "path": "/openapi.json"
-          }
-        ],
+        "routes": [],
         "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "migrate",
-            "description": "Run migrations, then seed"
-          },
-          {
-            "name": "make:migration",
-            "description": "Create a migration, model, factory and seeder"
-          }
-        ]
+        "commands": []
       },
-      "status": "in-development",
+      "status": "available",
       "phase": 1,
-      "since": "0.2"
+      "since": "0.4",
+      "repo": "https://github.com/vishwajit-vm/strutvane-framework"
     },
     {
       "id": "geo",
@@ -1188,64 +859,36 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/geo",
-      "followUps": [
-        {
-          "id": "geocoder",
-          "label": "Geo: which geocoding service?",
-          "type": "select",
-          "choices": [
-            {
-              "value": "none",
-              "label": "None for now"
-            },
-            {
-              "value": "nominatim",
-              "label": "Nominatim (OpenStreetMap)"
-            }
-          ],
-          "default": "none"
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["maps", "spatial"],
       "docs": "https://github.com/vishwajit-vm/strutvane-geo#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/geo.ts"],
-        "env": [
-          {
-            "key": "GEOCODER_URL",
-            "description": "Geocoding service URL",
-            "secret": false,
-            "example": "https://nominatim.openstreetmap.org"
-          }
-        ],
+        "config": [],
+        "env": [],
         "migrations": [],
         "routes": [],
         "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "geo:geocode",
-            "description": "Geocode the addresses of a resource"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 8
+      "phase": 8,
+      "repo": "https://github.com/vishwajit-vm/strutvane-geo"
     },
     {
       "id": "graphql",
@@ -1256,91 +899,62 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/graphql",
-      "followUps": [
-        {
-          "id": "mode",
-          "label": "GraphQL: who calls the API?",
-          "type": "select",
-          "choices": [
-            {
-              "value": "first-party",
-              "label": "Only our own apps (persisted queries)"
-            },
-            {
-              "value": "public",
-              "label": "Anyone with access (public API)"
-            }
-          ],
-          "default": "first-party"
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["api", "graphql"],
       "docs": "https://github.com/vishwajit-vm/strutvane-graphql#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/graphql.ts"],
+        "config": [],
         "env": [],
         "migrations": [],
-        "routes": [
-          {
-            "method": "POST",
-            "path": "/graphql"
-          }
-        ],
+        "routes": [],
         "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "graphql:schema",
-            "description": "Print the GraphQL schema"
-          },
-          {
-            "name": "graphql:persist",
-            "description": "Store persisted operations"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 5
+      "phase": 5,
+      "repo": "https://github.com/vishwajit-vm/strutvane-graphql"
     },
     {
       "id": "health",
       "name": "Health checks",
       "description": "Scheduled checks, history and alerts",
       "category": "operations",
-      "popular": true,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "popular": false,
+      "published": true,
+      "frameworkRange": "^0.3.0 || ^0.4.0",
       "package": "@strutvane/health",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["monitoring", "uptime"],
       "docs": "https://github.com/vishwajit-vm/strutvane-health#readme",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
-          "framework": "^1.0"
+          "version": "0.2.0",
+          "framework": "^0.3.0 || ^0.4.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "0.3": "0.2.0",
+        "0.4": "0.2.0"
       },
       "requires": [],
       "conflicts": [],
@@ -1349,7 +963,7 @@
         "env": [
           {
             "key": "HEALTH_CHECK_TOKEN",
-            "description": "Shared secret for the uptime JSON endpoint",
+            "description": "Shared secret for the health JSON endpoint (sent as Authorization: Bearer)",
             "secret": true
           }
         ],
@@ -1360,12 +974,7 @@
             "path": "/health.json"
           }
         ],
-        "screens": [
-          {
-            "path": "/_strutvane/health",
-            "title": "Health"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
         "commands": [
           {
@@ -1376,10 +985,12 @@
             "name": "health:list",
             "description": "List the health checks"
           }
-        ]
+        ],
+        "providers": ["@strutvane/health/provider"]
       },
-      "status": "planned",
-      "phase": 3
+      "status": "available",
+      "since": "0.4",
+      "repo": "https://github.com/vishwajit-vm/strutvane-health"
     },
     {
       "id": "import-export",
@@ -1395,41 +1006,31 @@
       "origin": "first-party",
       "tags": ["csv", "xlsx"],
       "docs": "https://github.com/vishwajit-vm/strutvane-import-export#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/import-export.ts"],
+        "config": [],
         "env": [],
-        "migrations": ["create_imports_table", "create_exports_table"],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/downloads",
-            "title": "Downloads"
-          }
-        ],
-        "sidebar": [
-          {
-            "label": "Downloads",
-            "path": "/downloads",
-            "icon": "download"
-          }
-        ],
+        "screens": [],
+        "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 3
+      "phase": 3,
+      "repo": "https://github.com/vishwajit-vm/strutvane-import-export"
     },
     {
       "id": "inspector",
@@ -1440,47 +1041,36 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/inspector",
-      "followUps": [
-        {
-          "id": "production",
-          "label": "Inspector: also allow it in production (operators only)?",
-          "type": "confirm",
-          "default": false
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["debug", "dev"],
       "docs": "https://github.com/vishwajit-vm/strutvane-inspector#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/inspector.ts"],
+        "config": [],
         "env": [],
         "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/_strutvane/inspector",
-            "title": "Inspector"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 3
+      "phase": 3,
+      "repo": "https://github.com/vishwajit-vm/strutvane-inspector"
     },
     {
       "id": "invoicing",
@@ -1491,63 +1081,36 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/invoicing",
-      "followUps": [
-        {
-          "id": "number-prefix",
-          "label": "Invoicing: invoice number prefix",
-          "type": "text",
-          "default": "INV-",
-          "placeholder": "INV-",
-          "maxLength": 12,
-          "pattern": {
-            "regex": "^[A-Z][A-Z0-9-]{0,11}$",
-            "message": "Use capital letters, digits and dashes, like INV-"
-          }
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["invoices", "tax"],
       "docs": "https://github.com/vishwajit-vm/strutvane-invoicing#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/invoicing.ts"],
+        "config": [],
         "env": [],
-        "migrations": [
-          "create_invoices_table",
-          "create_invoice_lines_table",
-          "create_credit_notes_table"
-        ],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/invoices",
-            "title": "Invoices"
-          }
-        ],
-        "sidebar": [
-          {
-            "label": "Invoices",
-            "path": "/invoices",
-            "icon": "receipt"
-          }
-        ],
+        "screens": [],
+        "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 6
+      "phase": 6,
+      "repo": "https://github.com/vishwajit-vm/strutvane-invoicing"
     },
     {
       "id": "log-viewer",
@@ -1563,36 +1126,32 @@
       "origin": "first-party",
       "tags": ["logs", "operator-panel"],
       "docs": "https://github.com/vishwajit-vm/strutvane-log-viewer#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^0.2"
         }
       ],
       "compatibility": {
-        "0.2": "0.1.0"
+        "0.2": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/log-viewer.ts"],
+        "config": [],
         "env": [],
         "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/_strutvane/logs",
-            "title": "Logs"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "in-development",
       "phase": 1,
-      "since": "0.2"
+      "since": "0.2",
+      "repo": "https://github.com/vishwajit-vm/strutvane-log-viewer"
     },
     {
       "id": "mail-templates",
@@ -1608,44 +1167,31 @@
       "origin": "first-party",
       "tags": ["email", "templates"],
       "docs": "https://github.com/vishwajit-vm/strutvane-mail-templates#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
         "config": [],
         "env": [],
-        "migrations": ["create_mail_templates_table", "create_mail_template_versions_table"],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/settings/mail-templates",
-            "title": "Mail templates"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "make:mail-template",
-            "description": "Create a mail template"
-          },
-          {
-            "name": "mail-templates:sync",
-            "description": "Sync templates from code"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 6
+      "phase": 6,
+      "repo": "https://github.com/vishwajit-vm/strutvane-mail-templates"
     },
     {
       "id": "mcp-server",
@@ -1661,40 +1207,31 @@
       "origin": "first-party",
       "tags": ["agents", "mcp"],
       "docs": "https://github.com/vishwajit-vm/strutvane-mcp-server#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["routes/ai.ts"],
+        "config": [],
         "env": [],
         "migrations": [],
-        "routes": [
-          {
-            "method": "POST",
-            "path": "/mcp"
-          }
-        ],
+        "routes": [],
         "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "make:mcp-tool",
-            "description": "Create an MCP tool"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 5
+      "phase": 5,
+      "repo": "https://github.com/vishwajit-vm/strutvane-mcp-server"
     },
     {
       "id": "media-library",
@@ -1710,46 +1247,31 @@
       "origin": "first-party",
       "tags": ["images", "media"],
       "docs": "https://github.com/vishwajit-vm/strutvane-media-library#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/media.ts"],
+        "config": [],
         "env": [],
-        "migrations": ["create_media_table"],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/media",
-            "title": "Media"
-          }
-        ],
-        "sidebar": [
-          {
-            "label": "Media",
-            "path": "/media",
-            "icon": "image"
-          }
-        ],
-        "commands": [
-          {
-            "name": "media:regenerate",
-            "description": "Rebuild image conversions"
-          }
-        ]
+        "screens": [],
+        "sidebar": [],
+        "commands": []
       },
       "status": "planned",
-      "phase": 4
+      "phase": 4,
+      "repo": "https://github.com/vishwajit-vm/strutvane-media-library"
     },
     {
       "id": "notification-channels",
@@ -1760,84 +1282,36 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/notification-channels",
-      "followUps": [
-        {
-          "id": "channels",
-          "label": "Notification channels: which ones?",
-          "type": "multiselect",
-          "choices": [
-            {
-              "value": "sms",
-              "label": "SMS"
-            },
-            {
-              "value": "slack",
-              "label": "Slack"
-            },
-            {
-              "value": "teams",
-              "label": "Microsoft Teams"
-            },
-            {
-              "value": "web-push",
-              "label": "Web push"
-            },
-            {
-              "value": "whatsapp",
-              "label": "WhatsApp"
-            }
-          ],
-          "default": ["slack"],
-          "min": 1
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["push", "slack", "sms"],
       "docs": "https://github.com/vishwajit-vm/strutvane-notification-channels#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/notification-channels.ts"],
-        "env": [
-          {
-            "key": "SLACK_WEBHOOK_URL",
-            "description": "Slack incoming webhook URL (contains a secret)",
-            "secret": true
-          },
-          {
-            "key": "TWILIO_AUTH_TOKEN",
-            "description": "Twilio auth for SMS",
-            "secret": true
-          }
-        ],
-        "migrations": [
-          "create_notification_preferences_table",
-          "create_notification_deliveries_table"
-        ],
+        "config": [],
+        "env": [],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/settings/notifications",
-            "title": "Notifications"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 6
+      "phase": 6,
+      "repo": "https://github.com/vishwajit-vm/strutvane-notification-channels"
     },
     {
       "id": "oauth-server",
@@ -1853,50 +1327,31 @@
       "origin": "first-party",
       "tags": ["api", "oauth"],
       "docs": "https://github.com/vishwajit-vm/strutvane-oauth-server#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
-      "requires": ["auth"],
+      "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/oauth-server.ts"],
-        "env": [
-          {
-            "key": "OAUTH_PRIVATE_KEY",
-            "description": "Signing key for issued tokens",
-            "secret": true
-          }
-        ],
-        "migrations": ["create_oauth_clients_table", "create_oauth_grants_table"],
-        "routes": [
-          {
-            "method": "GET",
-            "path": "/oauth/authorize"
-          },
-          {
-            "method": "POST",
-            "path": "/oauth/token"
-          }
-        ],
-        "screens": [
-          {
-            "path": "/settings/oauth-clients",
-            "title": "OAuth clients"
-          }
-        ],
+        "config": [],
+        "env": [],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 5
+      "phase": 5,
+      "repo": "https://github.com/vishwajit-vm/strutvane-oauth-server"
     },
     {
       "id": "observability",
@@ -1907,54 +1362,36 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/observability",
-      "followUps": [
-        {
-          "id": "otlp",
-          "label": "Observability: export to an OpenTelemetry collector?",
-          "type": "confirm",
-          "default": false
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["metrics", "opentelemetry"],
       "docs": "https://github.com/vishwajit-vm/strutvane-observability#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/observability.ts"],
-        "env": [
-          {
-            "key": "OTEL_EXPORTER_OTLP_ENDPOINT",
-            "description": "Where to send OpenTelemetry data",
-            "secret": false,
-            "example": "http://127.0.0.1:4318"
-          }
-        ],
-        "migrations": ["create_metrics_aggregates_table"],
+        "config": [],
+        "env": [],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/_strutvane/metrics",
-            "title": "Metrics"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 3
+      "phase": 3,
+      "repo": "https://github.com/vishwajit-vm/strutvane-observability"
     },
     {
       "id": "payments",
@@ -1965,82 +1402,36 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/payments",
-      "followUps": [
-        {
-          "id": "gateway",
-          "label": "Payments: which payment gateway?",
-          "type": "select",
-          "choices": [
-            {
-              "value": "stripe",
-              "label": "Stripe"
-            },
-            {
-              "value": "razorpay",
-              "label": "Razorpay"
-            }
-          ],
-          "default": "stripe"
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["checkout", "refunds"],
       "docs": "https://github.com/vishwajit-vm/strutvane-payments#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/payments.ts"],
-        "env": [
-          {
-            "key": "STRIPE_SECRET",
-            "description": "Stripe secret API key",
-            "secret": true
-          },
-          {
-            "key": "RAZORPAY_KEY_ID",
-            "description": "Razorpay key id",
-            "secret": true
-          },
-          {
-            "key": "RAZORPAY_KEY_SECRET",
-            "description": "Razorpay key secret",
-            "secret": true
-          }
-        ],
-        "migrations": [
-          "create_payments_table",
-          "create_refunds_table",
-          "create_payment_events_table"
-        ],
-        "routes": [
-          {
-            "method": "POST",
-            "path": "/webhooks/payments/:gateway"
-          }
-        ],
-        "screens": [
-          {
-            "path": "/payments",
-            "title": "Payments"
-          }
-        ],
+        "config": [],
+        "env": [],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 8
+      "phase": 8,
+      "repo": "https://github.com/vishwajit-vm/strutvane-payments"
     },
     {
       "id": "pdf",
@@ -2051,57 +1442,36 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/pdf",
-      "followUps": [
-        {
-          "id": "driver",
-          "label": "PDF: how should PDFs be rendered?",
-          "type": "select",
-          "choices": [
-            {
-              "value": "react-pdf",
-              "label": "React PDF (no browser needed)"
-            },
-            {
-              "value": "chromium",
-              "label": "Headless Chromium (pixel-perfect HTML)"
-            }
-          ],
-          "default": "react-pdf"
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["documents", "pdf"],
       "docs": "https://github.com/vishwajit-vm/strutvane-pdf#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/pdf.ts"],
+        "config": [],
         "env": [],
         "migrations": [],
         "routes": [],
         "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "make:pdf",
-            "description": "Create a PDF template"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 4
+      "phase": 4,
+      "repo": "https://github.com/vishwajit-vm/strutvane-pdf"
     },
     {
       "id": "privacy",
@@ -2117,44 +1487,31 @@
       "origin": "first-party",
       "tags": ["consent", "gdpr"],
       "docs": "https://github.com/vishwajit-vm/strutvane-privacy#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/privacy.ts"],
+        "config": [],
         "env": [],
-        "migrations": ["create_privacy_requests_table", "create_consents_table"],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/privacy",
-            "title": "Privacy requests"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "privacy:export",
-            "description": "Export a person's data"
-          },
-          {
-            "name": "privacy:erase",
-            "description": "Erase or anonymise a person's data"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 4
+      "phase": 4,
+      "repo": "https://github.com/vishwajit-vm/strutvane-privacy"
     },
     {
       "id": "queue-dashboard",
@@ -2170,35 +1527,31 @@
       "origin": "first-party",
       "tags": ["jobs", "queue", "scheduler"],
       "docs": "https://github.com/vishwajit-vm/strutvane-queue-dashboard#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^0.3"
         }
       ],
       "compatibility": {
-        "0.3": "0.1.0"
+        "0.3": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/queue-dashboard.ts"],
+        "config": [],
         "env": [],
-        "migrations": ["create_queue_metrics_table"],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/_strutvane/queues",
-            "title": "Queues"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 2
+      "phase": 2,
+      "repo": "https://github.com/vishwajit-vm/strutvane-queue-dashboard"
     },
     {
       "id": "realtime",
@@ -2209,51 +1562,27 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/realtime",
-      "followUps": [
-        {
-          "id": "transport",
-          "label": "Realtime: how should updates reach the browser?",
-          "type": "select",
-          "choices": [
-            {
-              "value": "websockets",
-              "label": "WebSockets"
-            },
-            {
-              "value": "sse",
-              "label": "Server-sent events (no extra service)"
-            }
-          ],
-          "default": "websockets"
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["live", "websockets"],
       "docs": "https://github.com/vishwajit-vm/strutvane-realtime#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/broadcasting.ts", "routes/channels.ts"],
-        "env": [
-          {
-            "key": "REALTIME_PORT",
-            "description": "Port of the WebSocket server",
-            "secret": false,
-            "example": "6001"
-          }
-        ],
+        "config": [],
+        "env": [],
         "migrations": [],
         "routes": [],
         "screens": [],
@@ -2261,7 +1590,8 @@
         "commands": []
       },
       "status": "planned",
-      "phase": 6
+      "phase": 6,
+      "repo": "https://github.com/vishwajit-vm/strutvane-realtime"
     },
     {
       "id": "redis",
@@ -2269,56 +1599,40 @@
       "description": "Redis/Valkey for cache, queue, locks and sessions",
       "category": "operations",
       "popular": false,
-      "published": false,
-      "frameworkRange": "^0.3",
+      "published": true,
+      "frameworkRange": "^0.3.0 || ^0.4.0",
       "package": "@strutvane/redis",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["cache", "queue", "valkey"],
       "docs": "https://github.com/vishwajit-vm/strutvane-redis#readme",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
-          "framework": "^0.3"
+          "version": "0.2.0",
+          "framework": "^0.3.0 || ^0.4.0"
         }
       ],
       "compatibility": {
-        "0.3": "0.1.0"
+        "0.3": "0.2.0",
+        "0.4": "0.2.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/redis.ts"],
-        "env": [
-          {
-            "key": "REDIS_URL",
-            "description": "Redis or Valkey connection URL (may contain a password)",
-            "secret": true
-          },
-          {
-            "key": "CACHE_STORE",
-            "description": "Cache driver",
-            "secret": false,
-            "example": "redis"
-          },
-          {
-            "key": "QUEUE_CONNECTION",
-            "description": "Queue driver",
-            "secret": false,
-            "example": "redis"
-          }
-        ],
+        "config": [],
+        "env": [],
         "migrations": [],
         "routes": [],
         "screens": [],
         "sidebar": [],
         "commands": []
       },
-      "status": "planned",
-      "phase": 2
+      "status": "available",
+      "since": "0.4",
+      "repo": "https://github.com/vishwajit-vm/strutvane-redis"
     },
     {
       "id": "resource-views",
@@ -2334,18 +1648,18 @@
       "origin": "first-party",
       "tags": ["calendar", "kanban"],
       "docs": "https://github.com/vishwajit-vm/strutvane-resource-views#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
-      "requires": ["ui"],
+      "requires": [],
       "conflicts": [],
       "installs": {
         "config": [],
@@ -2354,15 +1668,11 @@
         "routes": [],
         "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "views:suggest",
-            "description": "Suggest board and calendar views"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 6
+      "phase": 6,
+      "repo": "https://github.com/vishwajit-vm/strutvane-resource-views"
     },
     {
       "id": "search",
@@ -2373,73 +1683,36 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/search",
-      "followUps": [
-        {
-          "id": "engine",
-          "label": "Search: which search engine?",
-          "type": "select",
-          "choices": [
-            {
-              "value": "meilisearch",
-              "label": "Meilisearch"
-            },
-            {
-              "value": "typesense",
-              "label": "Typesense"
-            }
-          ],
-          "default": "meilisearch"
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["full-text", "meilisearch", "typesense"],
       "docs": "https://github.com/vishwajit-vm/strutvane-search#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/search.ts"],
-        "env": [
-          {
-            "key": "SEARCH_HOST",
-            "description": "Search engine URL",
-            "secret": false,
-            "example": "http://127.0.0.1:7700"
-          },
-          {
-            "key": "SEARCH_API_KEY",
-            "description": "Search engine admin key",
-            "secret": true
-          }
-        ],
+        "config": [],
+        "env": [],
         "migrations": [],
         "routes": [],
         "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "search:import",
-            "description": "Index every searchable record"
-          },
-          {
-            "name": "search:flush",
-            "description": "Empty the search index"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 3
+      "phase": 3,
+      "repo": "https://github.com/vishwajit-vm/strutvane-search"
     },
     {
       "id": "settings",
@@ -2455,44 +1728,31 @@
       "origin": "first-party",
       "tags": ["preferences", "settings"],
       "docs": "https://github.com/vishwajit-vm/strutvane-settings#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/settings.ts"],
+        "config": [],
         "env": [],
-        "migrations": ["create_settings_table"],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/settings/app",
-            "title": "App settings"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
-        "commands": [
-          {
-            "name": "make:settings",
-            "description": "Create a settings group"
-          },
-          {
-            "name": "settings:list",
-            "description": "List settings"
-          }
-        ]
+        "commands": []
       },
       "status": "planned",
-      "phase": 4
+      "phase": 4,
+      "repo": "https://github.com/vishwajit-vm/strutvane-settings"
     },
     {
       "id": "social-login",
@@ -2500,101 +1760,44 @@
       "description": "Sign in with Google, Microsoft, GitHub, Apple",
       "category": "identity",
       "popular": false,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.3.0 || ^0.4.0",
       "package": "@strutvane/social-login",
-      "followUps": [
-        {
-          "id": "providers",
-          "label": "Social login: which providers?",
-          "type": "multiselect",
-          "choices": [
-            {
-              "value": "google",
-              "label": "Google"
-            },
-            {
-              "value": "microsoft",
-              "label": "Microsoft"
-            },
-            {
-              "value": "github",
-              "label": "GitHub"
-            },
-            {
-              "value": "apple",
-              "label": "Apple"
-            }
-          ],
-          "default": ["google"],
-          "min": 1
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["github", "google", "oauth"],
       "docs": "https://github.com/vishwajit-vm/strutvane-social-login#readme",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
-          "framework": "^1.0"
+          "version": "0.3.0",
+          "framework": "^0.3.0 || ^0.4.0"
+        },
+        {
+          "version": "0.2.0",
+          "framework": "^0.3 || ^0.4"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "0.3": "0.3.0",
+        "0.4": "0.3.0"
       },
-      "requires": ["auth"],
+      "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/social-login.ts"],
-        "env": [
-          {
-            "key": "GOOGLE_CLIENT_ID",
-            "description": "Google OAuth client id",
-            "secret": false,
-            "example": ""
-          },
-          {
-            "key": "GOOGLE_CLIENT_SECRET",
-            "description": "Google OAuth client secret",
-            "secret": true
-          },
-          {
-            "key": "GITHUB_CLIENT_ID",
-            "description": "GitHub OAuth client id",
-            "secret": false,
-            "example": ""
-          },
-          {
-            "key": "GITHUB_CLIENT_SECRET",
-            "description": "GitHub OAuth client secret",
-            "secret": true
-          }
-        ],
-        "migrations": ["create_social_accounts_table"],
-        "routes": [
-          {
-            "method": "GET",
-            "path": "/auth/:provider/redirect"
-          },
-          {
-            "method": "GET",
-            "path": "/auth/:provider/callback"
-          }
-        ],
-        "screens": [
-          {
-            "path": "/settings/connected-accounts",
-            "title": "Connected accounts"
-          }
-        ],
+        "config": [],
+        "env": [],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
         "sidebar": [],
         "commands": []
       },
-      "status": "planned",
-      "phase": 5
+      "status": "available",
+      "since": "0.4",
+      "repo": "https://github.com/vishwajit-vm/strutvane-social-login"
     },
     {
       "id": "sso",
@@ -2610,52 +1813,31 @@
       "origin": "first-party",
       "tags": ["oidc", "saml", "scim"],
       "docs": "https://github.com/vishwajit-vm/strutvane-sso#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
-      "requires": ["auth"],
+      "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/sso.ts"],
+        "config": [],
         "env": [],
-        "migrations": [
-          "create_sso_connections_table",
-          "create_sso_domains_table",
-          "create_scim_tokens_table"
-        ],
-        "routes": [
-          {
-            "method": "GET",
-            "path": "/sso/:tenant/login"
-          },
-          {
-            "method": "POST",
-            "path": "/sso/:tenant/acs"
-          },
-          {
-            "method": "GET",
-            "path": "/scim/v2/Users"
-          }
-        ],
-        "screens": [
-          {
-            "path": "/settings/sso",
-            "title": "Single sign-on"
-          }
-        ],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 5
+      "phase": 5,
+      "repo": "https://github.com/vishwajit-vm/strutvane-sso"
     },
     {
       "id": "strutvane",
@@ -2670,17 +1852,17 @@
       "kind": "package",
       "origin": "first-party",
       "tags": ["cli"],
-      "docs": "https://github.com/vishwajit-vm/strutvane#readme",
-      "version": "0.2.0",
+      "docs": "https://github.com/vishwajit-vm/strutvane-npx#readme",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.2.0",
+          "version": "0.0.0",
           "framework": "^0.2"
         }
       ],
       "compatibility": {
-        "0.2": "0.2.0"
+        "0.2": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
@@ -2695,7 +1877,8 @@
       },
       "status": "in-development",
       "phase": 1,
-      "since": "0.2"
+      "since": "0.2",
+      "repo": "https://github.com/vishwajit-vm/strutvane-npx"
     },
     {
       "id": "tags",
@@ -2711,35 +1894,31 @@
       "origin": "first-party",
       "tags": ["labels", "tags"],
       "docs": "https://github.com/vishwajit-vm/strutvane-tags#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
         "config": [],
         "env": [],
-        "migrations": ["create_tags_table", "create_taggables_table"],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/tags",
-            "title": "Tags"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 4
+      "phase": 4,
+      "repo": "https://github.com/vishwajit-vm/strutvane-tags"
     },
     {
       "id": "translations",
@@ -2750,148 +1929,26 @@
       "published": false,
       "frameworkRange": "^1.0",
       "package": "@strutvane/translations",
-      "followUps": [
-        {
-          "id": "locales",
-          "label": "Translations: extra languages (comma-separated codes)",
-          "type": "text",
-          "placeholder": "de,fr,hi",
-          "maxLength": 60,
-          "pattern": {
-            "regex": "^[a-z][a-z,-]{1,59}$",
-            "message": "Use language codes separated by commas, like de,fr,hi"
-          }
-        }
-      ],
+      "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["i18n", "languages"],
       "docs": "https://github.com/vishwajit-vm/strutvane-translations#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
         "config": [],
-        "env": [],
-        "migrations": ["create_translations_table"],
-        "routes": [],
-        "screens": [
-          {
-            "path": "/translations",
-            "title": "Translations"
-          }
-        ],
-        "sidebar": [],
-        "commands": [
-          {
-            "name": "translations:import",
-            "description": "Import translation files"
-          },
-          {
-            "name": "translations:export",
-            "description": "Export translation files"
-          },
-          {
-            "name": "translations:missing",
-            "description": "List missing translations"
-          }
-        ]
-      },
-      "status": "planned",
-      "phase": 7
-    },
-    {
-      "id": "ui",
-      "name": "Admin UI",
-      "description": "React kit, app shell and auto CRUD admin screens",
-      "category": "app",
-      "popular": false,
-      "published": false,
-      "frameworkRange": "^0.2",
-      "package": "@strutvane/ui",
-      "followUps": [],
-      "kind": "package",
-      "origin": "first-party",
-      "tags": ["admin", "crud", "react"],
-      "docs": "https://github.com/vishwajit-vm/strutvane-ui#readme",
-      "version": "0.2.0",
-      "verified": false,
-      "versions": [
-        {
-          "version": "0.2.0",
-          "framework": "^0.2"
-        }
-      ],
-      "compatibility": {
-        "0.2": "0.2.0"
-      },
-      "requires": [],
-      "conflicts": [],
-      "installs": {
-        "config": ["config/ui.ts"],
-        "env": [],
-        "migrations": [],
-        "routes": [],
-        "screens": [],
-        "sidebar": [],
-        "commands": [
-          {
-            "name": "ui:sync",
-            "description": "Regenerate admin screens from the schema"
-          },
-          {
-            "name": "ui:add",
-            "description": "Copy a UI component into the app"
-          },
-          {
-            "name": "make:page",
-            "description": "Create a page"
-          }
-        ]
-      },
-      "status": "in-development",
-      "phase": 1,
-      "since": "0.2"
-    },
-    {
-      "id": "vivid",
-      "name": "Vivid",
-      "description": "Colourful, modern dashboards",
-      "category": "design",
-      "popular": false,
-      "published": false,
-      "frameworkRange": "^0.2",
-      "package": "@strutvane/design-vivid",
-      "followUps": [],
-      "kind": "design",
-      "origin": "first-party",
-      "tags": ["colourful", "dashboards"],
-      "docs": "https://github.com/vishwajit-vm/strutvane-design-vivid#readme",
-      "version": "0.2.0",
-      "verified": false,
-      "versions": [
-        {
-          "version": "0.2.0",
-          "framework": "^0.2"
-        }
-      ],
-      "compatibility": {
-        "0.2": "0.2.0"
-      },
-      "requires": ["ui"],
-      "conflicts": [],
-      "installs": {
-        "config": ["resources/ui/theme.css"],
         "env": [],
         "migrations": [],
         "routes": [],
@@ -2899,9 +1956,104 @@
         "sidebar": [],
         "commands": []
       },
-      "status": "in-development",
+      "status": "planned",
+      "phase": 7,
+      "repo": "https://github.com/vishwajit-vm/strutvane-translations"
+    },
+    {
+      "id": "ui",
+      "name": "Admin UI",
+      "description": "React kit, app shell and auto CRUD admin screens",
+      "category": "app",
+      "popular": false,
+      "published": true,
+      "frameworkRange": "^0.4.0",
+      "package": "@strutvane/ui",
+      "followUps": [],
+      "kind": "package",
+      "origin": "first-party",
+      "tags": ["admin", "crud", "react"],
+      "docs": "https://github.com/vishwajit-vm/strutvane-ui#readme",
+      "version": "0.4.0",
+      "verified": false,
+      "versions": [
+        {
+          "version": "0.4.0",
+          "framework": "^0.4.0"
+        },
+        {
+          "version": "0.3.1",
+          "framework": "^0.3.0"
+        },
+        {
+          "version": "0.3.0",
+          "framework": "^0.3.0"
+        }
+      ],
+      "compatibility": {
+        "0.3": "0.3.1",
+        "0.4": "0.4.0"
+      },
+      "requires": [],
+      "conflicts": [],
+      "installs": {
+        "config": [],
+        "env": [],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
+        "sidebar": [],
+        "commands": []
+      },
+      "status": "available",
       "phase": 1,
-      "since": "0.2"
+      "since": "0.4",
+      "repo": "https://github.com/vishwajit-vm/strutvane-ui"
+    },
+    {
+      "id": "vivid",
+      "name": "Vivid",
+      "description": "Colourful, modern dashboards",
+      "category": "design",
+      "popular": false,
+      "published": true,
+      "frameworkRange": "^0.4",
+      "package": "@strutvane/design-vivid",
+      "followUps": [],
+      "kind": "design",
+      "origin": "first-party",
+      "tags": ["colourful", "dashboards"],
+      "docs": "https://github.com/vishwajit-vm/strutvane-design-vivid#readme",
+      "version": "0.4.0",
+      "verified": false,
+      "versions": [
+        {
+          "version": "0.4.0",
+          "framework": "^0.4"
+        },
+        {
+          "version": "0.3.0",
+          "framework": "^0.4"
+        }
+      ],
+      "compatibility": {
+        "0.4": "0.4.0"
+      },
+      "requires": [],
+      "conflicts": [],
+      "installs": {
+        "config": [],
+        "env": [],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
+        "sidebar": [],
+        "commands": []
+      },
+      "status": "available",
+      "phase": 1,
+      "since": "0.4",
+      "repo": "https://github.com/vishwajit-vm/strutvane-design-vivid"
     },
     {
       "id": "webhooks",
@@ -2917,45 +2069,31 @@
       "origin": "first-party",
       "tags": ["events", "webhooks"],
       "docs": "https://github.com/vishwajit-vm/strutvane-webhooks#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": ["config/webhooks.ts"],
-        "env": [
-          {
-            "key": "WEBHOOK_SIGNING_SECRET",
-            "description": "Signs outgoing webhook payloads",
-            "secret": true
-          }
-        ],
-        "migrations": [
-          "create_webhook_endpoints_table",
-          "create_webhook_deliveries_table",
-          "create_webhook_receipts_table"
-        ],
+        "config": [],
+        "env": [],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/settings/webhooks",
-            "title": "Webhooks"
-          }
-        ],
+        "screens": [],
         "sidebar": [],
         "commands": []
       },
       "status": "planned",
-      "phase": 5
+      "phase": 5,
+      "repo": "https://github.com/vishwajit-vm/strutvane-webhooks"
     },
     {
       "id": "workflows",
@@ -2971,54 +2109,31 @@
       "origin": "first-party",
       "tags": ["approvals", "state-machine"],
       "docs": "https://github.com/vishwajit-vm/strutvane-workflows#readme",
-      "version": "0.1.0",
+      "version": "0.0.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.1.0",
+          "version": "0.0.0",
           "framework": "^1.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.1.0"
+        "1.0": "0.0.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
         "config": [],
         "env": [],
-        "migrations": [
-          "create_workflow_runs_table",
-          "create_workflow_steps_table",
-          "create_workflow_approvals_table"
-        ],
+        "migrations": [],
         "routes": [],
-        "screens": [
-          {
-            "path": "/approvals",
-            "title": "Approvals"
-          }
-        ],
-        "sidebar": [
-          {
-            "label": "Approvals",
-            "path": "/approvals",
-            "icon": "check-check"
-          }
-        ],
-        "commands": [
-          {
-            "name": "make:workflow",
-            "description": "Create a workflow"
-          },
-          {
-            "name": "make:state-machine",
-            "description": "Create a state machine"
-          }
-        ]
+        "screens": [],
+        "sidebar": [],
+        "commands": []
       },
       "status": "planned",
-      "phase": 7
+      "phase": 7,
+      "repo": "https://github.com/vishwajit-vm/strutvane-workflows"
     }
   ],
   "history": [

@@ -2,12 +2,20 @@
  * The question engine with a scripted prompter: Recommended vs Custom, the order, `when` rules,
  * the review screen and "Change an answer".
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Answers } from '../src/options.ts'
 import { CANCEL, CancelledError } from '../src/prompter.ts'
 import { QUESTIONS } from '../src/question-registry.ts'
 import { askMissing, pruneAnswers, review, reviewLines } from '../src/questions.ts'
 import { CUSTOM_ANSWERS, RECOMMENDED_ANSWERS, scriptedPrompter } from './helpers/fakes.ts'
+
+// The catalogue engine (follow-ups, --preview-catalogue, refusals with a plan) is driven here by
+// the hub's spike 21 seed: its made-up entries cover every follow-up shape and keep the packages
+// these tests name unreleased. The shipped snapshot lists only real packages and has its own tests
+// in test/catalogue.test.ts ("the shipped catalogue snapshot").
+vi.mock('../src/data/catalogue.json', async () => ({
+  default: (await import('./fixtures/catalogue-preview.json', { with: { type: 'json' } })).default,
+}))
 
 const context = { cwd: '/code', targetProblem: () => undefined }
 

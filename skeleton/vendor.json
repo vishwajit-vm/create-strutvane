@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/vishwajit-vm/strutvane-skeleton",
-  "ref": "562a253e026344d05474d0e40ac7b40e415a962c",
-  "commit": "562a253e026344d05474d0e40ac7b40e415a962c",
+  "ref": "e2bd0ce3b2b85ee67e7be71810c5a3ed134b3d11",
+  "commit": "e2bd0ce3b2b85ee67e7be71810c5a3ed134b3d11",
   "files": [
     {
       "path": "LICENSE",
@@ -11,7 +11,7 @@
     {
       "path": "skeleton.json",
       "stored": "skeleton.json",
-      "blob": "4388f391410729afffb41ce8f303dbf16ca61193"
+      "blob": "01c1b279ab7a3435083448df1b908715ac8d57d0"
     },
     {
       "path": "src/manifest.ts",
@@ -181,7 +181,7 @@
     {
       "path": "template/bootstrap/providers.ts",
       "stored": "template/bootstrap/providers.ts",
-      "blob": "ac75afed7b5ae36deff0b8ae06febd0d142074b7"
+      "blob": "4e4662afef4e5a201e58ee0b96d313ea1d603395"
     },
     {
       "path": "template/config/app.ts",
@@ -196,7 +196,7 @@
     {
       "path": "template/config/cache.ts",
       "stored": "template/config/cache.ts",
-      "blob": "bc76e04fe49558421e2c6827e1863bf778a65913"
+      "blob": "b6a9efa702c40675c09d72d2c72a1a99563f8abf"
     },
     {
       "path": "template/config/database.ts",
@@ -206,7 +206,7 @@
     {
       "path": "template/config/filesystems.ts",
       "stored": "template/config/filesystems.ts",
-      "blob": "c5ddb18c4a7c78828b7aba428ac87d588c677ecd"
+      "blob": "f850e7db05673c07392d946fce2a94d7f0f12d26"
     },
     {
       "path": "template/config/index.ts",
@@ -246,7 +246,7 @@
     {
       "path": "template/database/migrations/0001_01_01_000000_create_users_table.ts",
       "stored": "template/database/migrations/0001_01_01_000000_create_users_table.ts",
-      "blob": "533f04da1d78a38fd62e2a16933a52387a7cdcff"
+      "blob": "d7e69906abdd64fea0e57e3296d100ecccdaa596"
     },
     {
       "path": "template/database/seeders/database.seeder.ts",

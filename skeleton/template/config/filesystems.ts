@@ -9,7 +9,7 @@
 // because a private disk around the public one would make private files reachable through the
 // public link. That is why `local` is storage/app/private, not storage/app (Laravel 11's layout).
 //
-// Cloud disks (S3 and compatible) come from `@strutvane/files` (`node strut install:files`);
+// Cloud disks (S3 and compatible) come from `@strutvane/files` (`node strut add files`);
 // their bucket and keys live only in .env.
 import { defineConfig } from '@strutvane/framework'
 

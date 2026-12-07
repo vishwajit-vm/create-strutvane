@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs'
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ArgsError, parseCommandLine } from '../src/args.ts'
 import {
   type Catalogue,
@@ -30,6 +30,14 @@ import { askMissing } from '../src/questions.ts'
 import { parseVersion, satisfiesRange } from '../src/semver-range.ts'
 import { CORE_TRAIN, FRAMEWORK_VERSION } from '../src/version.ts'
 import { scriptedPrompter } from './helpers/fakes.ts'
+
+// The catalogue engine (follow-ups, --preview-catalogue, refusals with a plan) is driven here by
+// the hub's spike 21 seed: its made-up entries cover every follow-up shape and keep the packages
+// these tests name unreleased. The shipped snapshot lists only real packages and has its own tests
+// in test/catalogue.test.ts ("the shipped catalogue snapshot").
+vi.mock('../src/data/catalogue.json', async () => ({
+  default: (await import('./fixtures/catalogue-preview.json', { with: { type: 'json' } })).default,
+}))
 
 const snapshotText = readFileSync(new URL('../src/data/catalogue.json', import.meta.url), 'utf8')
 
@@ -101,17 +109,60 @@ describe('semver ranges (fail closed)', () => {
   })
 })
 
-describe('the shipped catalogue snapshot (format 2, the hub spike 21 seed)', () => {
-  it('reads every entry except the two whose text follow-ups this installer cannot ask', () => {
+const seedText = readFileSync(new URL('./fixtures/catalogue-preview.json', import.meta.url), 'utf8')
+
+/** The snapshot that ships (the import is mocked with the seed in this file, so read the file). */
+const shipped = (): Catalogue => readCatalogue(snapshotText).catalogue
+
+describe('the shipped catalogue snapshot (format 2, built by the hub catalogue tool)', () => {
+  it('reads every entry: real packages only, no follow-up this installer cannot ask', () => {
     const { catalogue, skipped } = readCatalogue(snapshotText)
     expect(catalogue.entries.length).toBeGreaterThanOrEqual(45)
-    expect(skipped).toHaveLength(2)
-    expect(skipped.join('\n')).toMatch(/invoicing[\s\S]*not supported[\s\S]*translations/)
+    expect(skipped).toEqual([])
     // The reserved unscoped names are packages like any other.
     expect(catalogue.entries.map((e) => e.package)).toContain('create-strutvane')
   })
 
-  it('offers nothing today: no package is published yet (decision #3)', () => {
+  it('offers exactly the add-ons published on npm for this framework (#14)', () => {
+    // On npm 2026-12-07: health 0.2.0, redis 0.2.0 and social-login 0.3.0 declare compat
+    // "^0.3.0 || ^0.4.0". The other add-ons hold only reserved placeholders and are not offered.
+    const offered = offeredEntries(shipped())
+    expect(offered.map((e) => `${e.package}@${catalogueRange(e)}`)).toEqual([
+      '@strutvane/health@^0.2.0',
+      '@strutvane/redis@^0.2.0',
+      '@strutvane/social-login@^0.3.0',
+    ])
+    for (const e of offered) expect(compatibleVersion(e, FRAMEWORK_VERSION)).toBeDefined()
+    expect(findOffered('log-viewer', shipped())).toBeUndefined()
+    expect(packageAvailability('@strutvane/files', {}, shipped()).available).toBe(false)
+  })
+
+  it('knows the 0.4 framework line, and the core train is published for it', () => {
+    const catalogue = shipped()
+    for (const name of CORE_TRAIN) {
+      const listed = catalogue.entries.find((e) => e.package === name)
+      expect(listed?.published, name).toBe(true)
+      expect(listed && compatibleVersion(listed, FRAMEWORK_VERSION), name).toBeDefined()
+    }
+  })
+
+  it('names the log viewer package @strutvane/log-viewer and backups "backup" (decision #5)', () => {
+    const entries = shipped().entries
+    expect(entries.find((e) => e.id === 'log-viewer')?.package).toBe('@strutvane/log-viewer')
+    expect(entries.some((e) => e.id === 'backup')).toBe(true)
+    expect(entries.some((e) => e.package === '@strutvane/logs')).toBe(false)
+  })
+})
+
+describe('the engine on the spike 21 seed (made-up entries with every follow-up shape)', () => {
+  it('reads every entry except the two whose text follow-ups this installer cannot ask', () => {
+    const { catalogue, skipped } = readCatalogue(seedText)
+    expect(catalogue.entries.length).toBeGreaterThanOrEqual(45)
+    expect(skipped).toHaveLength(2)
+    expect(skipped.join('\n')).toMatch(/invoicing[\s\S]*not supported[\s\S]*translations/)
+  })
+
+  it('offers nothing when no package is published (decision #3)', () => {
     expect(offeredEntries(installerCatalogue())).toEqual([])
     expect(findOffered('log-viewer')).toBeUndefined()
   })
@@ -134,13 +185,6 @@ describe('the shipped catalogue snapshot (format 2, the hub spike 21 seed)', () 
       'Back office',
     ])
     expect(groups[0]?.entries.map((e) => e.id)).toContain('log-viewer')
-  })
-
-  it('names the log viewer package @strutvane/log-viewer and backups "backup" (decision #5)', () => {
-    const entries = installerCatalogue().entries
-    expect(entries.find((e) => e.id === 'log-viewer')?.package).toBe('@strutvane/log-viewer')
-    expect(entries.some((e) => e.id === 'backup')).toBe(true)
-    expect(entries.some((e) => e.package === '@strutvane/logs')).toBe(false)
   })
 })
 

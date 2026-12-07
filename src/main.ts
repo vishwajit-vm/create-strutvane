@@ -659,7 +659,13 @@ async function finish(
   }
   reporter.box(
     'Ready',
-    readyLines(options, settings.interactive ? result.showOnce : [], settings.typedUsed ?? true),
+    readyLines(
+      options,
+      settings.interactive ? result.showOnce : [],
+      settings.typedUsed ?? true,
+      // A one-time password was made, but this run never prints secrets (H-07).
+      !settings.interactive && result.showOnce.length > 0,
+    ),
   )
   if (await wantsDevServer(settings)) {
     reporter.outro(`Starting ${options.name} (Ctrl+C to stop)`)

@@ -27,11 +27,8 @@ describe('questions about unreleased packages (0.2)', () => {
   it('hides exactly the questions whose packages are not published (#3)', () => {
     const shown = visibleIds(everythingApplies)
     for (const hidden of [
-      'social',
       'sso',
-      'cache',
       'storage',
-      'features',
       'agents',
       'activityLog',
       'ai',
@@ -42,8 +39,23 @@ describe('questions about unreleased packages (0.2)', () => {
     ]) {
       expect(shown, hidden).not.toContain(hidden)
     }
-    // Core-train questions and the ones that still offer a real choice stay.
-    for (const kept of ['stack', 'design', 'ui', 'auth', 'apiAccess', 'testing', 'pwa', 'deploy']) {
+    // Core-train questions and the ones that still offer a real choice stay. Social login and
+    // question 22 and the cache store are asked since @strutvane/social-login 0.3.0,
+    // @strutvane/health 0.2.0 and @strutvane/redis 0.2.0 are published for framework 0.4 (the
+    // rebuilt catalogue, #14).
+    for (const kept of [
+      'stack',
+      'design',
+      'ui',
+      'auth',
+      'social',
+      'features',
+      'cache',
+      'apiAccess',
+      'testing',
+      'pwa',
+      'deploy',
+    ]) {
       expect(shown, kept).toContain(kept)
     }
   })
@@ -97,8 +109,8 @@ describe('questions about unreleased packages (0.2)', () => {
     expect(
       settleAnswers({ name: 'acme', teams: true, previewCatalogue: true }).activityLog,
     ).toBeUndefined()
-    // A list keeps only what can be installed.
-    expect(settleAnswers({ social: ['google'] }).social).toEqual([])
+    // A list keeps what can be installed: social-login is published (#14).
+    expect(settleAnswers({ social: ['google'] }).social).toEqual(['google'])
   })
 
   it('reports why packages are unavailable, and checks catalogue ids', () => {
@@ -128,14 +140,12 @@ describe('--help and unreleased packages', () => {
       /Not released yet \(refused with their plan; try them with --preview-catalogue\):/,
     )
     const waiting = help.slice(help.indexOf('Not released yet'))
-    for (const flag of [
-      '--testing vitest-playwright',
-      '--cache-store redis',
-      '--sso',
-      '--features <id>',
-    ]) {
+    for (const flag of ['--testing vitest-playwright', '--sso']) {
       expect(waiting).toContain(flag)
     }
+    // Question 22 and Redis are released now (#14), so they are not listed as waiting.
+    expect(waiting).not.toContain('--features <id>')
+    expect(waiting).not.toContain('--cache-store redis')
   })
 })
 

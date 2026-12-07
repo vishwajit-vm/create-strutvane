@@ -10,8 +10,12 @@
  * compatibility table, …), so a richer index never breaks an older installer.
  *
  * **Snapshot.** The installer ships a snapshot of the index (`src/data/catalogue.json`, bundled into
- * the build); the hub-built index replaces it in a later release. A snapshot also means `npm create`
- * works offline and the answers of one installer version never change under it.
+ * the build), built by the hub's catalogue tool (`catalogue/`, `node src/cli/catalogue.ts build`)
+ * from its `source.json` and live npm data, so `published` and each version's framework range are
+ * what npm really holds. Rebuild it for every installer release that moves the framework line, or an
+ * add-on released for the new line stays hidden (issue #14: the 0.4.0 snapshot was still the spike 21
+ * seed, where nothing was published). A snapshot also means `npm create` works offline and the
+ * answers of one installer version never change under it.
  *
  * **Untrusted input.** The index comes from outside the installer, so every entry is checked again
  * here and a bad entry is skipped (never offered), with the reason kept in `skipped`. Display text

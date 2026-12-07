@@ -148,8 +148,9 @@ function logging(): EnvSection {
  * the app runs (acceptance G-07: 0.3.0 recorded `database` and wrote `file`). Framework 0.3 has a
  * `database` cache store (the skeleton's `config/cache.ts` configures it); its tables come from
  * `node strut cache:table`, which the migrate step runs ({@link frameworkTables}). Redis
- * (`@strutvane/redis`, not released yet) switches `CACHE_STORE` itself when `node strut add redis`
- * adds its store, so until then that answer keeps `file`: never a store the app cannot boot with.
+ * (`@strutvane/redis`, offered since its 0.2.0 accepts framework 0.4) switches `CACHE_STORE` itself
+ * when `node strut add redis` adds its store; the installer adds only the dependency, so until then
+ * that answer keeps `file`: never a store the app cannot boot with.
  *
  * @example
  * cacheStore(options) // 'database' for the default answer

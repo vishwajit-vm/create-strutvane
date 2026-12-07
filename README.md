@@ -40,7 +40,7 @@ Every command the installer prints names `@latest`, the only dist-tag npm has fo
 3. **Picks free ports** and moves away from any taken between the check and the start.
 4. **Starts the database**: your own MySQL, MariaDB or PostgreSQL server (XAMPP, WAMP, MAMP, Laragon, Postgres.app, a local install, a remote or cloud database), Docker (like Laravel Sail: the app, the database and Mailpit in containers), or SQLite. Docker is never required.
 5. **Installs** with npm, with no dependency install scripts.
-6. **Migrates and seeds**, creating the first admin with a one-time password shown once. With sign-in, `node strut auth:migration` first copies `@strutvane/auth`'s migrations into `database/migrations` (they become the app's own files). With the default cache answer (`--cache-store database`), `node strut cache:table` and `node strut queue:table` then write the migrations for the database cache store and queue (skipped when they are already there).
+6. **Migrates and seeds**, creating the first admin with a one-time password. It is shown once, at the end, and only in an interactive run: with `--yes`, in CI or without a terminal it is never printed (logs are kept), and the "Ready" summary gives the command that sets one, `node strut auth:user:password <email>`. With `--admin-password type` you type it yourself (`STRUT_ADMIN_PASSWORD` in CI). With sign-in, `node strut auth:migration` first copies `@strutvane/auth`'s migrations into `database/migrations` (they become the app's own files). With the default cache answer (`--cache-store database`), `node strut cache:table` and `node strut queue:table` then write the migrations for the database cache store and queue (skipped when they are already there).
 7. **Makes the first git commit**, after checking that secrets and local data are ignored.
 8. Offers to run `npm run dev`.
 
@@ -70,7 +70,7 @@ Optional packages (question 22, plus the questions that bring a package, such as
 
 `--preview-catalogue` is a developer flag that offers the unreleased packages too, for trying them out.
 
-A snapshot of the catalogue ships with the installer (`src/data/catalogue.json`, from the hub's spike 21 seed). The hub-built `catalogue.json` replaces it in a later release.
+A snapshot of the catalogue ships with the installer (`src/data/catalogue.json`), built by the hub's catalogue tool (`catalogue/` in the hub: `node src/cli/catalogue.ts build`) from the hub's `source.json` and live npm data. It is rebuilt for each release that moves the framework line. On 2026-12-07 (framework 0.4) it offers `@strutvane/health` 0.2.0, `@strutvane/redis` 0.2.0 and `@strutvane/social-login` 0.3.0, the add-ons whose published `latest` accepts framework 0.4.
 
 ## Migrating from v1
 

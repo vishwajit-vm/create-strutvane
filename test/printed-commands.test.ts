@@ -47,16 +47,12 @@ const NEVER: readonly string[] = ['db:prepare', 'docker:prod', 'user:password', 
  * file by file. Each entry is accepted only in that file and only while the vendored skeleton file
  * itself contains it (so the installer can never add one), and the test fails once an entry is no
  * longer found (then delete it). The installer's own text has no such list.
- * - `install:redis`, `install:files`: the framework installs packages with `node strut add
- *   <package>` (which runs the package's `strutvane.installer`); there is no `install:*` command,
- *   and `@strutvane/redis` 0.2.0-next.1 declares an installer, not a command;
- * - `install:<name>`: the same convention, written as a placeholder.
+ *
+ * Empty since skeleton e2bd0ce (strutvane-skeleton#10/#11): its comments name `node strut add
+ * <name>` instead of the nonexistent `install:redis`, `install:files` and `install:<name>`. The
+ * list and its check stay, so a future skeleton gap is pinned the same way.
  */
-const SKELETON_GAPS: readonly { readonly path: string; readonly command: string }[] = [
-  { path: 'config/cache.ts', command: 'install:redis' },
-  { path: 'config/filesystems.ts', command: 'install:files' },
-  { path: 'bootstrap/providers.ts', command: 'install:*' },
-]
+const SKELETON_GAPS: readonly { readonly path: string; readonly command: string }[] = []
 
 /** How strut.js names its exact pin (`create-strutvane@` + `${version}`), without a placeholder. */
 const STRUT_JS_PIN = ['$', '{version}'].join('')
@@ -242,6 +238,7 @@ function renderAll(): Rendered[] {
     const printed = [
       ...readyLines(options, []),
       ...readyLines(options, [], false),
+      ...readyLines(options, [], true, true), // H-07: password made but withheld (non-interactive)
       ...readyLines(options, [{ label: 'Password', value: 'example-shown-once' }]), // trufflehog:ignore
       ...unfinishedLines(options, ['database', 'migrate']),
       equivalentCommand(options),

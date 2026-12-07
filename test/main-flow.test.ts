@@ -107,9 +107,11 @@ describe('CI mode (--yes and flags)', () => {
     expect(migrate?.env).toEqual({ STRUT_SEED_ADMIN_PASSWORD: 'Abcd-Efgh-Jkmn-Pqrs' })
     expect(migrate?.redact).toEqual(['Abcd-Efgh-Jkmn-Pqrs'])
     expect(output()).not.toContain('Abcd-Efgh-Jkmn-Pqrs')
+    // H-07: a non-interactive run says the password was not printed, and how to set one.
     expect(output()).toContain(
-      'not shown here. Set one with: node strut auth:user:password admin@acme.test',
+      'not printed (runs with --yes, in CI or without a terminal never print it). Set one with: node strut auth:user:password admin@acme.test',
     )
+    expect(output()).not.toContain('shown once')
     // The same project without questions: every question's flag, from the registry.
     expect(output()).toMatch(
       /npm create strutvane@(?:next|latest) acme -- --stack full --design crisp --ui admin --sign-in email --security 2fa,verification .* --no-teams --db mysql --docker .*--testing vitest --git --ci-workflow .*--deploy later --editor --no-dev-container --yes/,
