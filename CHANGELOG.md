@@ -1,5 +1,16 @@
 # create-strutvane
 
+## 0.4.1
+
+### Patch Changes
+
+- 993e59e: The "Database name" question no longer says the database is created when it's missing. On your own database server the installer never creates it: setup checks the connection and, when the database doesn't exist yet, stops and prints the exact SQL for an administrator to run once. The prompt and its `--help` line now say so.
+  
+  The vendored skeleton is updated to strutvane-skeleton eae5e15: comments now name `node strut add <name>` (the command that exists), and `theme.css` describes `--density` as a number (1 = the design's normal size), as the designs read it.
+- 053bb91: `--admin-password generate` now says what really happens (acceptance H-07, #13): the generated password is shown once, at the end, only in an interactive run; with `--yes`, in CI or without a terminal it is never printed (logs are kept), and the Ready box says so and gives `node strut auth:user:password <email>`. The help line, the question and the README say the same.
+  
+  The bundled package catalogue is rebuilt from the hub's catalogue tool and live npm data for framework 0.4 (#14). It now offers the add-ons whose published `latest` accepts framework 0.4: `@strutvane/health` 0.2.0, `@strutvane/redis` 0.2.0 and `@strutvane/social-login` 0.3.0 (so the social login, cache store and package questions are asked again; picking one adds the dependency, and the "Ready" box gives a `Finish: node strut add <package>` line for each, the step that runs its installer). The old snapshot was the spike 21 seed, where no package was published.
+
 ## 0.4.0
 
 ### Minor Changes
