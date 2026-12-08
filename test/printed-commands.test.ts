@@ -48,8 +48,9 @@ const NEVER: readonly string[] = ['db:prepare', 'docker:prod', 'user:password', 
  * itself contains it (so the installer can never add one), and the test fails once an entry is no
  * longer found (then delete it). The installer's own text has no such list.
  *
- * Empty since the skeleton at eae5e15 names `node strut add <name>` instead of the old
- * `install:*` commands (strutvane-skeleton#10).
+ * Empty since skeleton e2bd0ce (strutvane-skeleton#10/#11): its comments name `node strut add
+ * <name>` instead of the nonexistent `install:redis`, `install:files` and `install:<name>`. The
+ * list and its check stay, so a future skeleton gap is pinned the same way.
  */
 const SKELETON_GAPS: readonly { readonly path: string; readonly command: string }[] = []
 
@@ -237,6 +238,7 @@ function renderAll(): Rendered[] {
     const printed = [
       ...readyLines(options, []),
       ...readyLines(options, [], false),
+      ...readyLines(options, [], true, true), // H-07: password made but withheld (non-interactive)
       ...readyLines(options, [{ label: 'Password', value: 'example-shown-once' }]), // trufflehog:ignore
       ...unfinishedLines(options, ['database', 'migrate']),
       equivalentCommand(options),

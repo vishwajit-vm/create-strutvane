@@ -15,11 +15,11 @@ import {
   otherDesign,
   type ProjectOptions,
 } from './options.ts'
-import { QUESTIONS, type Question } from './question-registry.ts'
+import { projectPackages, QUESTIONS, type Question } from './question-registry.ts'
 import { STATE_FILE, type StepId } from './setup-state.ts'
 import { readEnvFile } from './steps/env-io.ts'
 import type { ShowOnce } from './steps/types.ts'
-import { DIST_TAG } from './version.ts'
+import { CORE_TRAIN, DIST_TAG } from './version.ts'
 
 /**
  * The same project as one non-interactive command, so it can be repeated (or pasted into CI).
@@ -75,14 +75,20 @@ function databaseLine(options: ProjectOptions, env: Map<string, string>): string
  *
  * @param showOnce - values to show exactly once (the new admin's one-time password). Only passed
  *   in an interactive terminal: CI logs are kept and shared, so a password must never land there.
+ * @param typedUsed - the admin was created with the password the user typed.
+ * @param withheld - setup made a one-time password but this run is not interactive (`--yes`, CI,
+ *   no terminal), so it was not printed. The box says so plainly and gives the command that sets
+ *   one, instead of the old "shown once" promise the run could not keep (acceptance H-07).
  *
  * @example
  * readyLines(options, [{ label: 'Password', value: 'q7Vd-3kPz-Xm2c-8RtL' }])
+ * readyLines(options, [], true, true) // "not printed: … node strut auth:user:password …"
  */
 export function readyLines(
   options: ProjectOptions,
   showOnce: readonly ShowOnce[],
   typedUsed = true,
+  withheld = false,
 ): string[] {
   const env = parseEnv(readEnvFile(options.directory))
   const lines = [
@@ -105,13 +111,7 @@ export function readyLines(
         `${value.label.padEnd(13)}${value.value}   (shown once; change it at first sign-in)`,
       )
     }
-    if (showOnce.length === 0) {
-      lines.push(
-        options.adminPasswordMode === 'type' && typedUsed
-          ? `${'Password'.padEnd(13)}the one you typed (never saved in a file)`
-          : `${'Password'.padEnd(13)}not shown here. Set one with: node strut auth:user:password ${email}`,
-      )
-    }
+    if (showOnce.length === 0) lines.push(passwordLine(options, email, typedUsed, withheld))
   }
   if (options.auth === 'magic-link')
     lines.push(`${'Admin'.padEnd(13)}${email} (signs in with an emailed link; no password)`)
@@ -121,6 +121,7 @@ export function readyLines(
       `${'API'.padEnd(13)}every request needs an API token (no command creates one yet; public routes are listed in config/api.ts)`,
     )
   }
+  lines.push(...addOnLines(options))
   lines.push(
     '',
     `${'Every day:'.padEnd(13)}cd ${options.name}; npm run dev`,
@@ -132,6 +133,42 @@ export function readyLines(
     equivalentCommand(options),
   )
   return lines
+}
+
+/**
+ * One "Finish" line per picked catalogue add-on (health, redis, social login, ...).
+ *
+ * Why: setup adds the add-on as a dependency only. Its own installer (config, `.env` keys,
+ * migrations, provider) runs with `node strut add <package>`, one package per call, and is
+ * idempotent: running it on an installed package only runs the installer. Without this line a
+ * picked add-on (for example the Redis cache store) is installed but unused, and nothing says so.
+ * The core train is never listed: setup itself wires framework, auth, ui and the designs.
+ *
+ * @example
+ * addOnLines(options) // ['Finish:      node strut add @strutvane/redis   (its config, .env and migrations)']
+ */
+function addOnLines(options: ProjectOptions): string[] {
+  return projectPackages(answersOf(options))
+    .filter((name) => !CORE_TRAIN.includes(name))
+    .map(
+      (name) => `${'Finish:'.padEnd(13)}node strut add ${name}   (its config, .env and migrations)`,
+    )
+}
+
+/** The admin password line of the "Ready" box when no password is shown. */
+function passwordLine(
+  options: ProjectOptions,
+  email: string,
+  typedUsed: boolean,
+  withheld: boolean,
+): string {
+  const label = 'Password'.padEnd(13)
+  if (options.adminPasswordMode === 'type' && typedUsed)
+    return `${label}the one you typed (never saved in a file)`
+  if (withheld)
+    return `${label}not printed (runs with --yes, in CI or without a terminal never print it). Set one with: node strut auth:user:password ${email}`
+  // The admin existed already, or setup was resumed after the seed: nothing new to show.
+  return `${label}not shown here. Set one with: node strut auth:user:password ${email}`
 }
 
 /**

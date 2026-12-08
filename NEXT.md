@@ -1,3 +1,58 @@
+# STOP 2026-12-07 ~20:20 IST (weekly usage cap) — WIP, gate NOT finished
+- H-07 wording (issue #13, test/admin-password-wording.test.ts), catalogue rebuild (issue #14, src/catalogue.ts, src/data/catalogue.json, test fixture), skeleton re-vendored at e2bd0ce (skeleton#11), changeset installer-0-4-1.md. Gate run 1 was in progress (_test-logs/inst-041-gate1.log). Next: review, gate 3x, PR with Closes #13 / #14.
+
+# NEXT.md: create-strutvane `fix/0.4.1-installer` → 0.4.1 (2026-12-07)
+
+From the 0.4 acceptance run (hub `packages/_work/_acceptance/ACCEPTANCE-2026-12-06-0.4.md`).
+Branch off `main` c6f4816 (the released 0.4.0). One commit per fix; patch changeset
+`installer-0-4-1.md`. `changeset version` NOT run.
+
+- **H-07 (#13), wording.** The behaviour stays (it is the secure one): a generated admin password
+  is printed once, at the end, only in an interactive run (`interactive` = TTY and not `--yes` and
+  not CI). With `--yes`, in CI or without a terminal it is never printed, because that output
+  usually lands in a kept log. Fixed text: `--help` "generate (shown once, interactive runs only;
+  never printed with --yes or in CI)", the question "Generate one and show it once at the end",
+  the README step 6, and the Ready box: `readyLines(..., withheld)` says "not printed (runs with
+  --yes, in CI or without a terminal never print it). Set one with: node strut auth:user:password
+  <email>" when a password was made but withheld (the neutral "not shown here" stays for an admin
+  that already existed). Tests: `test/admin-password-wording.test.ts` (help, question, Ready box
+  three ways, README), `main-flow`, `recovery-and-resume`, `printed-commands` scans the new line.
+- **Empty catalogue (#14).** Why: `src/data/catalogue.json` was still the hub's spike 21 seed
+  (2026-11-16): every entry `published: false`, framework lines 0.2/0.3/1.0 only. Not the
+  installer's filter. Framework 0.4.0 has NO `build-catalogue` command (checked in the published
+  tarball); the builder is the hub's catalogue tool, which lives only on the unmerged hub branch
+  `feat/catalogue` (d15a218, `catalogue/`). Its `source.json` is stale too: run unchanged against
+  live npm it refuses to build (9 problems). Rebuilt with that tool from a scratch copy, live npm
+  data of 2026-12-07, and these source/tool changes (to be made in the hub, NOT made there):
+  1. `framework.lines` add `"0.4"`;
+  2. `framework`, `auth`, `ui`, `crisp`, `vivid`, `create-strutvane` status `released` (since
+     `0.4`, framework `^0.4`); `strutvane` (npx) stays `in-development` (npm has only pre-releases);
+  3. `health`, `redis` and `social-login` status `released` (drop `phase`), framework
+     `^0.3 || ^0.4`;
+  4. tool: `src/manifest/schema.ts` `installsSchema` must accept `providers` (string array):
+     `@strutvane/health` 0.2.0 publishes `strutvane.installs.providers`, which framework 0.4's
+     `node strut add` uses; the tool rejects it as an unknown field.
+  Result: 49 entries, 9 published; offered add-ons (published `latest` accepts 0.4, checked with
+  `npm view`): `@strutvane/health` 0.2.0 (compat/peer `^0.3.0 || ^0.4.0`, manifestVersion 1),
+  `@strutvane/redis` 0.2.0 (compat/peer `^0.3.0 || ^0.4.0`, released 2026-12-07, so the snapshot
+  was rebuilt) and `@strutvane/social-login` 0.3.0 (compat/peer `^0.3.0 || ^0.4.0`). Not offered:
+  every other add-on (only `0.0.0-reserved.0` placeholders). So the social login question, the
+  cache store question (Redis) and question 22 are asked again; monitoring stays hidden
+  (observability unpublished). Tests: the engine tests (follow-ups, preview, refusals) now mock
+  the bundled snapshot with the seed kept as `test/fixtures/catalogue-preview.json`
+  (`catalogue`, `registry`, `questions`, `generated-files`); new shipped-snapshot tests in
+  `test/catalogue.test.ts`; `availability.test.ts` updated to the real state.
+- **Skeleton re-vendored** from strutvane-skeleton `main` e2bd0ce (skeleton#10 merged, refs
+  strutvane-skeleton#11): comments say `node strut add <name>`. `SKELETON_GAPS` in
+  `test/printed-commands.test.ts` is now empty (all three `install:*` gaps gone).
+- **Follow-ups (not done here):**
+  - the hub: merge `feat/catalogue` with the four changes above, then copy its built
+    `catalogue.json` here for every release that moves the framework line;
+  - DONE 2026-12-08 (review): the Ready box prints `Finish: node strut add <package>` per picked
+    add-on (`addOnLines` in `src/finish.ts`, `test/ready-addons.test.ts`). Whether setup should run
+    it itself is still open;
+  - social-login is offered twice (the social question and question 22's identity group).
+
 # feat/framework-0.4: create-strutvane on the 0.4 core train (2026-12-06)
 
 - **2026-12-06 later:** skeleton re-vendored from merged skeleton main 562a253 (core train `^0.4.0` in `skeleton/`). The catalogue rebuild stays a follow-up: the bundled snapshot already offered no add-on under 0.3 (G-10), so 0.4 changes nothing there.

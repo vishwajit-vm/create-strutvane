@@ -25,7 +25,7 @@ The v2 installer: `npm create strutvane@latest my-app` (hub blueprint `docs/18-v
 |---|---|
 | `question-registry.ts` | ONE array of every question (id, group, flag, default, `when`, packages, ★). Engine, flags, help, review, resume, package list and availability all loop over it |
 | `options.ts` | Defaults and the rules about which answers go together → frozen `ProjectOptions` |
-| `catalogue.ts` (+ `catalogue/`) | Internal adapter for the hub's format-2 `catalogue.json` (untrusted input), "published and compatible", `--preview-catalogue`, follow-up questions |
+| `catalogue.ts` (+ `catalogue/`) | Internal adapter for the hub's format-2 `catalogue.json` (untrusted input), "published and compatible", `--preview-catalogue`, follow-up questions. The snapshot `src/data/catalogue.json` is built by the hub catalogue tool from live npm data: rebuild it whenever the framework line moves (#14). Engine tests use the spike 21 seed (`test/fixtures/catalogue-preview.json`, mocked in) |
 | `version.ts` | Every version written into apps: framework range, core train, absorbed packages (never generated), drivers, Vitest |
 | `questions.ts` | Asks what is missing (visible questions only), review screen, "Change an answer" |
 | `args.ts`, `swallowed-flags.ts` | Flags (from the registry), and npm's swallowed-flag detection |

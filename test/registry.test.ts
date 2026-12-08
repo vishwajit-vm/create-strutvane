@@ -2,7 +2,7 @@
  * The question registry (blueprint §2.1): every question's default, flag and `when` rule, plus
  * the properties that make it one data-driven list (help, review, equivalent command, resume).
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { helpText, parseCommandLine } from '../src/args.ts'
 import { equivalentCommand } from '../src/finish.ts'
 import {
@@ -14,6 +14,14 @@ import {
   resolveOptions,
 } from '../src/options.ts'
 import { projectPackages, QUESTIONS } from '../src/question-registry.ts'
+
+// The catalogue engine (follow-ups, --preview-catalogue, refusals with a plan) is driven here by
+// the hub's spike 21 seed: its made-up entries cover every follow-up shape and keep the packages
+// these tests name unreleased. The shipped snapshot lists only real packages and has its own tests
+// in test/catalogue.test.ts ("the shipped catalogue snapshot").
+vi.mock('../src/data/catalogue.json', async () => ({
+  default: (await import('./fixtures/catalogue-preview.json', { with: { type: 'json' } })).default,
+}))
 
 const resolve = (answers: Answers = {}): ProjectOptions =>
   resolveOptions({ name: 'acme', ...answers }, '/code')

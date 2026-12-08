@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join, relative } from 'node:path'
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parseEnv } from '../src/env-file.ts'
 import { main } from '../src/main.ts'
 import { type Answers, type ProjectOptions, resolveOptions } from '../src/options.ts'
@@ -19,6 +19,14 @@ import { DOCKERIGNORE } from '../src/templates/workflow-files.ts'
 import { ABSORBED_PACKAGES, FRAMEWORK_RANGE, VERSION } from '../src/version.ts'
 import { CUSTOM_ANSWERS, fakeEnvironment, scriptedPrompter, tempFolder } from './helpers/fakes.ts'
 import { fakePrograms } from './helpers/programs.ts'
+
+// The catalogue engine (follow-ups, --preview-catalogue, refusals with a plan) is driven here by
+// the hub's spike 21 seed: its made-up entries cover every follow-up shape and keep the packages
+// these tests name unreleased. The shipped snapshot lists only real packages and has its own tests
+// in test/catalogue.test.ts ("the shipped catalogue snapshot").
+vi.mock('../src/data/catalogue.json', async () => ({
+  default: (await import('./fixtures/catalogue-preview.json', { with: { type: 'json' } })).default,
+}))
 
 const options = (answers: Answers = {}): ProjectOptions =>
   resolveOptions({ name: 'acme-portal', ...answers }, '/code')
