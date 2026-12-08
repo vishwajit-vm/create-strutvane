@@ -15,11 +15,11 @@ import {
   otherDesign,
   type ProjectOptions,
 } from './options.ts'
-import { QUESTIONS, type Question } from './question-registry.ts'
+import { projectPackages, QUESTIONS, type Question } from './question-registry.ts'
 import { STATE_FILE, type StepId } from './setup-state.ts'
 import { readEnvFile } from './steps/env-io.ts'
 import type { ShowOnce } from './steps/types.ts'
-import { DIST_TAG } from './version.ts'
+import { CORE_TRAIN, DIST_TAG } from './version.ts'
 
 /**
  * The same project as one non-interactive command, so it can be repeated (or pasted into CI).
@@ -121,6 +121,7 @@ export function readyLines(
       `${'API'.padEnd(13)}every request needs an API token (no command creates one yet; public routes are listed in config/api.ts)`,
     )
   }
+  lines.push(...addOnLines(options))
   lines.push(
     '',
     `${'Every day:'.padEnd(13)}cd ${options.name}; npm run dev`,
@@ -132,6 +133,26 @@ export function readyLines(
     equivalentCommand(options),
   )
   return lines
+}
+
+/**
+ * One "Finish" line per picked catalogue add-on (health, redis, social login, ...).
+ *
+ * Why: setup adds the add-on as a dependency only. Its own installer (config, `.env` keys,
+ * migrations, provider) runs with `node strut add <package>`, one package per call, and is
+ * idempotent: running it on an installed package only runs the installer. Without this line a
+ * picked add-on (for example the Redis cache store) is installed but unused, and nothing says so.
+ * The core train is never listed: setup itself wires framework, auth, ui and the designs.
+ *
+ * @example
+ * addOnLines(options) // ['Finish:      node strut add @strutvane/redis   (its config, .env and migrations)']
+ */
+function addOnLines(options: ProjectOptions): string[] {
+  return projectPackages(answersOf(options))
+    .filter((name) => !CORE_TRAIN.includes(name))
+    .map(
+      (name) => `${'Finish:'.padEnd(13)}node strut add ${name}   (its config, .env and migrations)`,
+    )
 }
 
 /** The admin password line of the "Ready" box when no password is shown. */

@@ -48,9 +48,9 @@ Branch off `main` c6f4816 (the released 0.4.0). One commit per fix; patch change
 - **Follow-ups (not done here):**
   - the hub: merge `feat/catalogue` with the four changes above, then copy its built
     `catalogue.json` here for every release that moves the framework line;
-  - picking health, redis or social-login adds the dependency (and `social` in `config/auth.ts`), but
-    the installer does not run the package's own installer (`node strut add <name>`: config, env,
-    migrations, provider). Decide whether setup runs it, or the Ready box prints it;
+  - DONE 2026-12-08 (review): the Ready box prints `Finish: node strut add <package>` per picked
+    add-on (`addOnLines` in `src/finish.ts`, `test/ready-addons.test.ts`). Whether setup should run
+    it itself is still open;
   - social-login is offered twice (the social question and question 22's identity group).
 
 # feat/framework-0.4: create-strutvane on the 0.4 core train (2026-12-06)
