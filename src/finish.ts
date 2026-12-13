@@ -5,6 +5,7 @@
  * @module
  */
 import { join } from 'node:path'
+import { addOnInstalls } from './add-ons.ts'
 import { parseEnv } from './env-file.ts'
 import {
   type Answers,
@@ -15,11 +16,11 @@ import {
   otherDesign,
   type ProjectOptions,
 } from './options.ts'
-import { projectPackages, QUESTIONS, type Question } from './question-registry.ts'
+import { QUESTIONS, type Question } from './question-registry.ts'
 import { STATE_FILE, type StepId } from './setup-state.ts'
 import { readEnvFile } from './steps/env-io.ts'
 import type { ShowOnce } from './steps/types.ts'
-import { CORE_TRAIN, DIST_TAG } from './version.ts'
+import { DIST_TAG } from './version.ts'
 
 /**
  * The same project as one non-interactive command, so it can be repeated (or pasted into CI).
@@ -136,23 +137,34 @@ export function readyLines(
 }
 
 /**
- * One "Finish" line per picked catalogue add-on (health, redis, social login, ...).
+ * The picked catalogue add-ons (health, redis, social login, ...), as one "Add-ons" line.
  *
- * Why: setup adds the add-on as a dependency only. Its own installer (config, `.env` keys,
- * migrations, provider) runs with `node strut add <package>`, one package per call, and is
- * idempotent: running it on an installed package only runs the installer. Without this line a
- * picked add-on (for example the Redis cache store) is installed but unused, and nothing says so.
- * The core train is never listed: setup itself wires framework, auth, ui and the designs.
+ * Why no "Finish" lines any more (acceptance N-06): the migrate step runs each add-on's installer
+ * itself (`node strut add <package> --yes`, add-ons.ts), so the box reports what was done, not
+ * a to-do list that repeated on every `npm run setup`. A Redis answer adds the one thing setup
+ * cannot decide for you (acceptance D-11): when to switch the cache store to Redis.
  *
  * @example
- * addOnLines(options) // ['Finish:      node strut add @strutvane/redis   (its config, .env and migrations)']
+ * addOnLines(options) // ['Add-ons      @strutvane/health, @strutvane/redis (installed by setup)']
  */
 function addOnLines(options: ProjectOptions): string[] {
-  return projectPackages(answersOf(options))
-    .filter((name) => !CORE_TRAIN.includes(name))
-    .map(
-      (name) => `${'Finish:'.padEnd(13)}node strut add ${name}   (its config, .env and migrations)`,
-    )
+  const names = addOnInstalls(options).map((addOn) => addOn.name)
+  if (names.length === 0) return []
+  const lines = [`${'Add-ons'.padEnd(13)}${names.join(', ')} (installed by setup)`]
+  if (options.cache === 'redis') lines.push(`${'Cache'.padEnd(13)}${redisCacheNote(options)}`)
+  return lines
+}
+
+/**
+ * Why the cache store is still `file` after the Redis answer, and how to switch. The Redis
+ * add-on's installer deliberately leaves CACHE_STORE alone (the app must boot before a Redis
+ * server exists), so the answer is said out loud instead of being changed silently (D-11).
+ */
+function redisCacheNote(options: ProjectOptions): string {
+  const where = options.docker
+    ? 'Redis runs in the redis container (REDIS_HOST=redis)'
+    : 'start a Redis server at REDIS_HOST first'
+  return `file for now: ${where}, then set CACHE_STORE=redis in .env`
 }
 
 /** The admin password line of the "Ready" box when no password is shown. */
@@ -174,6 +186,11 @@ function passwordLine(
 /**
  * The lines of the "Setup is not finished" box.
  *
+ * The run then exits with code 2 ("created, setup unfinished"), and `npm create` answers any
+ * non-zero code with its own "npm error code 2 / command failed" block, which reads like a crash
+ * (acceptance D-21). The exit code stays (CI relies on it); the last line says in advance what
+ * that block means, so the installer's message is the one that explains.
+ *
  * @example
  * unfinishedLines(options, ['database', 'migrate'])
  */
@@ -185,5 +202,6 @@ export function unfinishedLines(options: ProjectOptions, unfinished: readonly St
     `  cd ${options.name}; npm run setup`,
     '',
     'Setup continues from the first unfinished step.',
+    'If npm prints "npm error code 2" below, that only repeats this: the project exists, setup is not finished.',
   ]
 }

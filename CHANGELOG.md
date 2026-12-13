@@ -1,5 +1,18 @@
 # create-strutvane
 
+## 0.5.1
+
+### Patch Changes
+
+- Fixes from the 2026-12-13 acceptance runs (no-Docker and Docker mode):
+  
+  - **Picked add-ons are installed completely (N-06).** Setup now runs each add-on's installer itself (`node strut add <package> --yes`, the command you would type) before migrating, so its config, `.env` keys, migrations and provider are in place. The "Ready" box no longer prints a "Finish: node strut add …" line per add-on (nor repeats them on every `npm run setup`); it names the installed add-ons. Social login gets the providers you picked (`--providers`, D-12).
+  - **inspector, observability and queue-dashboard are offered (N-07).** They are on npm for framework 0.5 but were marked unreleased. A catalogue description longer than one picker line is now shortened for display instead of hiding the package; safety checks still run on the full text.
+  - **The admin one-time password is printed only to a terminal (N-09).** `node strut migrate:fresh --seed` (and `db:seed`) in a generated app no longer write it into logs or CI output; they print the `node strut auth:user:password` command instead.
+  - **Retry explains itself.** The Retry choice says it runs the step unchanged; when a retried step fails exactly as before, setup says so plainly, points at the full log and `node strut doctor`, and no longer pre-selects Retry.
+  - **Docker mode:** setup always brings the containers up before saying "Ready" (D-08); `node strut db:shell` works on PostgreSQL (D-09); picking Redis or Search adds private `redis` / `meilisearch` containers and points `.env` at them, and the Ready box says how to switch the cache to Redis (D-11).
+  - An unknown `--features` id lists what can be picked (D-16); the "Setup is not finished" box explains npm's following "npm error code 2" block (D-21).
+
 ## 0.5.0
 
 ### Minor Changes

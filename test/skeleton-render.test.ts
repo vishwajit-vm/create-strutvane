@@ -279,7 +279,8 @@ export async function createFirstAdmin(db, input) {
 `
 
   /** A throw-away app folder with stub packages; returns what the seeder printed. */
-  function runSeeder(appEnv: string, extra: Record<string, string> = {}) {
+  /** `terminal`: the seeder's stdout claims to be a TTY (a person at a terminal, N-09). */
+  function runSeeder(appEnv: string, extra: Record<string, string> = {}, terminal = false) {
     const folder = tempFolder('cs-admin-seeder-')
     mkdirSync(join(folder, 'database', 'seeders'), { recursive: true })
     writeFileSync(join(folder, 'database', 'seeders', 'admin.seeder.ts'), seeder)
@@ -302,6 +303,7 @@ export async function createFirstAdmin(db, input) {
     writeFileSync(
       join(folder, 'run.mjs'),
       [
+        "if (process.argv[3] === 'tty') Object.defineProperty(process.stdout, 'isTTY', { value: true })",
         "const { default: seeder } = await import('./database/seeders/admin.seeder.ts')",
         "await seeder.run({ db: 'the-db', env: process.argv[2] })",
         '',
@@ -309,9 +311,10 @@ export async function createFirstAdmin(db, input) {
     )
     const environment: NodeJS.ProcessEnv = { ...process.env, ...extra }
     delete environment['SEED_ADMIN_EMAIL']
+    if (extra['CI'] === undefined) delete environment['CI']
     if (extra['STRUT_SEED_ADMIN_PASSWORD'] === undefined)
       delete environment['STRUT_SEED_ADMIN_PASSWORD']
-    const result = spawnSync(process.execPath, ['run.mjs', appEnv], {
+    const result = spawnSync(process.execPath, ['run.mjs', appEnv, terminal ? 'tty' : 'pipe'], {
       cwd: folder,
       env: environment,
       encoding: 'utf8',
@@ -334,7 +337,7 @@ export async function createFirstAdmin(db, input) {
   })
 
   it('run by hand: createFirstAdmin(db, { name, email }) from .env, and the one-time password printed once', () => {
-    const result = runSeeder('local')
+    const result = runSeeder('local', {}, true)
     expect(result.code, result.stderr).toBe(0)
     expect(callOf(result.stdout)).toEqual({
       db: 'the-db',
@@ -342,6 +345,21 @@ export async function createFirstAdmin(db, input) {
     })
     expect(result.stdout).toContain('Admin created: boss@acme.test')
     expect(result.stdout.split('Shown-Once-Only-7')).toHaveLength(2) // exactly once
+  })
+
+  it('run by hand without a terminal (a log, a pipe) or in CI: the password is never printed (N-09)', () => {
+    for (const [extra, terminal] of [
+      [{}, false],
+      [{ CI: 'true' }, true],
+    ] as const) {
+      const result = runSeeder('local', extra, terminal)
+      expect(result.code, result.stderr).toBe(0)
+      expect(result.stdout).toContain('Admin created: boss@acme.test')
+      expect(result.stdout).not.toContain('Shown-Once-Only-7')
+      expect(result.stdout).toContain(
+        'One-time password not printed (no terminal). Set one with: node strut auth:user:password boss@acme.test',
+      )
+    }
   })
 
   it('run by setup: the password from STRUT_SEED_ADMIN_PASSWORD goes to auth and is never printed', () => {

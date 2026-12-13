@@ -24,6 +24,7 @@
 import { formatEnvValue, setEnvValue } from '../env-file.ts'
 import { composeProjectName, postgresRoles, sqlIdentifier, testDatabaseName } from '../names.ts'
 import { aiProviderInfo, DEFAULT_DATABASE_PORTS, type ProjectOptions } from '../options.ts'
+import { serviceContainers } from './compose.ts'
 
 /** One variable. */
 export interface EnvVar {
@@ -106,7 +107,8 @@ export function buildEnvSections(options: ProjectOptions, typed: TypedSecrets = 
     database(options, typed),
     logging(),
     storage(options),
-    redis(),
+    redis(options),
+    search(options),
     mail(options),
     docker(options),
     auth(options),
@@ -356,15 +358,17 @@ function databaseTuning(): EnvVar[] {
 /**
  * Redis (decision #132: always listed; decision #135: `REDIS_PREFIX` is `<app>:<environment>:`,
  * empty builds it from APP_NAME and APP_ENV). Read only by `@strutvane/redis`; the values work
- * for a Redis on this machine, and the secrets stay empty.
+ * for a Redis on this machine, and the secrets stay empty. In Docker mode with Redis picked the
+ * host is the `redis` service (acceptance D-11); the add-on's installer keeps an existing key.
  */
-function redis(): EnvSection {
+function redis(options: ProjectOptions): EnvSection {
+  const host = serviceContainers(options).redis ? 'redis' : '127.0.0.1'
   return {
     title: 'Redis',
     appendTitle: 'Redis (used only once @strutvane/redis is installed: node strut add redis)',
     vars: [
       { key: 'REDIS_URL', value: '' },
-      { key: 'REDIS_HOST', value: '127.0.0.1' },
+      { key: 'REDIS_HOST', value: host },
       { key: 'REDIS_PORT', value: '6379' },
       { key: 'REDIS_USERNAME', value: '' },
       { key: 'REDIS_PASSWORD', value: '' },
@@ -381,6 +385,20 @@ function redis(): EnvSection {
       { key: 'REDIS_CONNECT_TIMEOUT', value: '5000' },
       { key: 'REDIS_COMMAND_TIMEOUT', value: '5000' },
     ],
+  }
+}
+
+/**
+ * Docker mode with `@strutvane/search` picked: its default engine, Meilisearch, is the
+ * `meilisearch` service (acceptance D-11). Written before the add-on's installer runs, which keeps
+ * an existing key, so the app reaches the container instead of 127.0.0.1 (the app itself).
+ * Without Docker the add-on writes its own keys.
+ */
+function search(options: ProjectOptions): EnvSection | undefined {
+  if (!serviceContainers(options).meilisearch) return undefined
+  return {
+    title: 'Search',
+    vars: [{ key: 'MEILISEARCH_HOST', value: 'http://meilisearch:7700' }],
   }
 }
 

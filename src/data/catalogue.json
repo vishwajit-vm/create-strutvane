@@ -1110,24 +1110,37 @@
       "description": "See requests, queries and mail while you develop",
       "category": "operations",
       "popular": true,
-      "published": false,
-      "frameworkRange": "^0.5",
+      "published": true,
+      "frameworkRange": "^0.5.0",
       "package": "@strutvane/inspector",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["debug", "dev"],
       "docs": "https://github.com/vishwajit-vm/strutvane-inspector#readme",
-      "version": "0.0.0",
+      "version": "0.2.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^0.5"
+          "version": "0.2.0",
+          "framework": "^0.5.0"
+        },
+        {
+          "version": "0.1.2",
+          "framework": "^0.4.0"
+        },
+        {
+          "version": "0.1.1",
+          "framework": "^0.4.0"
+        },
+        {
+          "version": "0.1.0",
+          "framework": "^0.4.0"
         }
       ],
       "compatibility": {
-        "0.5": "0.0.0"
+        "0.4": "0.1.2",
+        "0.5": "0.2.0"
       },
       "requires": [],
       "conflicts": [],
@@ -1141,7 +1154,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "in-development",
+      "status": "available",
+      "since": "0.4",
       "repo": "https://github.com/vishwajit-vm/strutvane-inspector"
     },
     {
@@ -1438,25 +1452,33 @@
       "description": "OpenTelemetry export and a metrics dashboard",
       "category": "operations",
       "popular": false,
-      "published": false,
-      "frameworkRange": "^0.4 || ^0.5",
+      "published": true,
+      "frameworkRange": "^0.4.0 || ^0.5.0",
       "package": "@strutvane/observability",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["metrics", "opentelemetry"],
       "docs": "https://github.com/vishwajit-vm/strutvane-observability#readme",
-      "version": "0.0.0",
+      "version": "0.1.2",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^0.4 || ^0.5"
+          "version": "0.1.2",
+          "framework": "^0.4.0 || ^0.5.0"
+        },
+        {
+          "version": "0.1.1",
+          "framework": "^0.4.0"
+        },
+        {
+          "version": "0.1.0",
+          "framework": "^0.4.0"
         }
       ],
       "compatibility": {
-        "0.4": "0.0.0",
-        "0.5": "0.0.0"
+        "0.4": "0.1.2",
+        "0.5": "0.1.2"
       },
       "requires": [],
       "conflicts": [],
@@ -1470,7 +1492,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "in-development",
+      "status": "available",
+      "since": "0.4",
       "repo": "https://github.com/vishwajit-vm/strutvane-observability"
     },
     {
@@ -1602,25 +1625,25 @@
       "description": "Watch jobs, retries, failures and schedules",
       "category": "operations",
       "popular": true,
-      "published": false,
-      "frameworkRange": "^0.4 || ^0.5",
+      "published": true,
+      "frameworkRange": "^0.4.0 || ^0.5.0",
       "package": "@strutvane/queue-dashboard",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["jobs", "queue", "scheduler"],
       "docs": "https://github.com/vishwajit-vm/strutvane-queue-dashboard#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^0.4 || ^0.5"
+          "version": "0.1.0",
+          "framework": "^0.4.0 || ^0.5.0"
         }
       ],
       "compatibility": {
-        "0.4": "0.0.0",
-        "0.5": "0.0.0"
+        "0.4": "0.1.0",
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -1634,7 +1657,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "in-development",
+      "status": "available",
+      "since": "0.4",
       "repo": "https://github.com/vishwajit-vm/strutvane-queue-dashboard"
     },
     {

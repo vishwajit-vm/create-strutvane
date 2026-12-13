@@ -19,13 +19,28 @@ export type RecoveryChoice =
   | 'start-docker'
   | 'edit-connection'
 
-/** Decides what to do after a failure. Absent in CI mode: then a failure stops the run. */
-export type Recoverer = (failure: StepFailure, step: Step) => Promise<RecoveryChoice>
+/**
+ * Decides what to do after a failure. Absent in CI mode: then a failure stops the run.
+ * `repeats` counts identical failures in a row (1 = first time), so a second identical failure can
+ * be answered differently from the first.
+ */
+export type Recoverer = (
+  failure: StepFailure,
+  step: Step,
+  repeats: number,
+) => Promise<RecoveryChoice>
 
+// Retry runs the same step with the same settings: say what must change first (the hint above).
 const RETRY: Choice<RecoveryChoice> = {
   value: 'retry',
   label: 'Retry',
-  hint: 'after fixing the cause',
+  hint: 'runs the step again unchanged: first do what the hint above says',
+}
+// After an identical failure: say plainly that nothing changed (lead report 2026-12-13).
+const RETRY_AGAIN: Choice<RecoveryChoice> = {
+  value: 'retry',
+  label: 'Retry anyway',
+  hint: 'same error as last time: nothing changed yet, see the log and node strut doctor',
 }
 const SQLITE: Choice<RecoveryChoice> = {
   value: 'sqlite',
@@ -62,14 +77,18 @@ const STOP: Choice<RecoveryChoice> = {
  * The choices for one kind of failure, best first.
  *
  * @example
- * recoveryChoices('docker-missing').map((c) => c.value) // ['sqlite', 'skip', 'stop']
+ * recoveryChoices('docker-missing').map((c) => c.value)
+ * // ['own-server', 'start-docker', 'sqlite', 'retry', 'skip', 'stop']
+ * recoveryChoices('command-failed', 2).map((c) => c.value) // ['skip', 'retry', 'stop']
  */
-export function recoveryChoices(kind: FailureKind): Choice<RecoveryChoice>[] {
+export function recoveryChoices(kind: FailureKind, repeats = 1): Choice<RecoveryChoice>[] {
+  const retry = repeats > 1 ? RETRY_AGAIN : RETRY
   // Docker is never required: your own server first, then Docker, then SQLite (blueprint §2.1).
   if (kind === 'docker-missing' || kind === 'docker-stopped')
-    return [OWN_SERVER, START_DOCKER, SQLITE, RETRY, SKIP, STOP]
-  if (kind === 'database-connection') return [EDIT_CONNECTION, RETRY, SKIP, STOP]
-  return [RETRY, SKIP, STOP]
+    return [OWN_SERVER, START_DOCKER, SQLITE, retry, SKIP, STOP]
+  if (kind === 'database-connection') return [EDIT_CONNECTION, retry, SKIP, STOP]
+  // A repeated failure no longer pre-selects Retry: Enter would only repeat it.
+  return repeats > 1 ? [SKIP, retry, STOP] : [retry, SKIP, STOP]
 }
 
 /**
@@ -79,8 +98,8 @@ export function recoveryChoices(kind: FailureKind): Choice<RecoveryChoice>[] {
  * const recover = promptRecoverer(clackPrompter)
  */
 export function promptRecoverer(prompter: Prompter): Recoverer {
-  return async (failure, step) => {
-    const choices = recoveryChoices(failure.kind)
+  return async (failure, step, repeats) => {
+    const choices = recoveryChoices(failure.kind, repeats)
     const first = choices[0] ?? STOP
     const answer = await prompter.select({
       id: `recover:${step.id}`,

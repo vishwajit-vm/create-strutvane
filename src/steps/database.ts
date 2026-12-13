@@ -43,6 +43,9 @@ export const databaseStep: Step = {
   needs: (options) =>
     options.connection === undefined ? ['secrets', 'ports'] : ['secrets', 'ports', 'install'],
   applies: () => true,
+  // Docker mode: `compose up -d --wait` on every setup (idempotent), so "Ready" is only printed
+  // while the containers really run (acceptance D-08: after services:down, setup said Ready).
+  everyRun: (options) => options.docker,
   run: async (context) => {
     const { database, docker } = context.options
     if (docker) return startContainers(context)

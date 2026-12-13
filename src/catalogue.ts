@@ -34,7 +34,7 @@
  */
 
 import { findSecretWord } from './catalogue/secret-words.ts'
-import { displayTextProblem } from './catalogue/text.ts'
+import { displayTextProblem, shortenForDisplay } from './catalogue/text.ts'
 import snapshot from './data/catalogue.json' with { type: 'json' }
 import { satisfiesRange } from './semver-range.ts'
 import { CORE_TRAIN, FRAMEWORK_VERSION } from './version.ts'
@@ -168,7 +168,13 @@ const STATUSES: readonly LifecycleStatus[] = [
 
 /** Display-text limits: a picker line fits 74 columns in an 80-column terminal. */
 const MAX_NAME = 30
+/** One line of the picker. Longer descriptions are shortened for display, not refused (N-07). */
 const MAX_DESCRIPTION = 60
+/**
+ * The longest description read at all: manifests may say more than a line, but an index entry
+ * the size of a document is still refused (untrusted input, fail closed).
+ */
+const MAX_SOURCE_DESCRIPTION = 300
 const MAX_LABEL = 74
 /** At most this many follow-up questions per package (the hub's manifest rule). */
 const MAX_FOLLOW_UPS = 6
@@ -269,8 +275,10 @@ function parseEntry(raw: unknown, categories: ReadonlySet<string>): CatalogueEnt
   if (typeof id !== 'string' || !ID.test(id)) return 'bad id'
   const name = text(raw['name'], MAX_NAME, 'name')
   if (typeof name !== 'string') return `${id}: ${name.problem}`
-  const description = text(raw['description'], MAX_DESCRIPTION, 'description')
-  if (typeof description !== 'string') return `${id}: ${description.problem}`
+  // Every check runs on the full text; only a checked text is shortened (N-07).
+  const fullDescription = text(raw['description'], MAX_SOURCE_DESCRIPTION, 'description')
+  if (typeof fullDescription !== 'string') return `${id}: ${fullDescription.problem}`
+  const description = shortenForDisplay(fullDescription, MAX_DESCRIPTION)
   const category = raw['category']
   if (typeof category !== 'string' || !categories.has(category)) return `${id}: unknown category`
   const kind = raw['kind']

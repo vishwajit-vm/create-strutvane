@@ -149,7 +149,10 @@ describe('generated files', () => {
     const init = file(project, 'docker/initdb/create-roles.sh')
     expect(init).toMatch(/CREATE ROLE :"app" LOGIN NOSUPERUSER NOBYPASSRLS/)
     expect(init).toMatch(/CREATE DATABASE :"test_db" OWNER :"owner"/)
-    expect(file(project, 'docker/compose.yaml')).not.toMatch(/POSTGRES_USER:/)
+    // The image's superuser stays "postgres" (named only so db:shell finds it, D-09): neither the
+    // app role nor the owner role is ever the superuser.
+    const users = [...file(project, 'docker/compose.yaml').matchAll(/POSTGRES_USER: (.*)/g)]
+    expect(users.map((match) => match[1])).toEqual(['postgres'])
   })
 
   it('creates a test database next to the dev one', () => {
