@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/vishwajit-vm/strutvane-skeleton",
-  "ref": "eae5e15fe2303cb443c1383504b24c9525e664f6",
-  "commit": "eae5e15fe2303cb443c1383504b24c9525e664f6",
+  "ref": "c48511e279e5106d326516a354a60a744b7d6fec",
+  "commit": "c48511e279e5106d326516a354a60a744b7d6fec",
   "files": [
     {
       "path": "LICENSE",
@@ -11,7 +11,7 @@
     {
       "path": "skeleton.json",
       "stored": "skeleton.json",
-      "blob": "01c1b279ab7a3435083448df1b908715ac8d57d0"
+      "blob": "59855bcbe21ead1669645cbb5413a240c66c9741"
     },
     {
       "path": "src/manifest.ts",
@@ -31,7 +31,7 @@
     {
       "path": "template/.env.example",
       "stored": "template/.env.example",
-      "blob": "ff028bb7b7d3049d27b8fcf6f914671529f0b710"
+      "blob": "e12113391c3f5aff3d3f602d31b431b3042a0d9c"
     },
     {
       "path": "template/.gitattributes",
@@ -91,12 +91,12 @@
     {
       "path": "template/.strutvane/types/models.d.ts",
       "stored": "template/.strutvane/types/models.d.ts",
-      "blob": "52cfebe13a8ae6e3a08c9e18fb718bd9a99a117a"
+      "blob": "4ac666f7fb2c208880b8b41beb21656ea80da1dc"
     },
     {
       "path": "template/README.md",
       "stored": "template/README.md",
-      "blob": "60e101399ed2efcfa5575d2831bc8062b710e082"
+      "blob": "caf9ff30438810d4a7cb0b5974343af901b930c5"
     },
     {
       "path": "template/.gitignore",
@@ -171,7 +171,7 @@
     {
       "path": "template/bootstrap/app.ts",
       "stored": "template/bootstrap/app.ts",
-      "blob": "994d76cdffce9845d6c8b3cbaed12afc60ba74e0"
+      "blob": "a7b63846f7a1e420a6b797e92be33c00e3009ef6"
     },
     {
       "path": "template/bootstrap/cache/.gitignore",
@@ -181,7 +181,7 @@
     {
       "path": "template/bootstrap/providers.ts",
       "stored": "template/bootstrap/providers.ts",
-      "blob": "4e4662afef4e5a201e58ee0b96d313ea1d603395"
+      "blob": "149fb5b80dbdba503c1d9149960974ddb61da380"
     },
     {
       "path": "template/config/app.ts",
@@ -261,7 +261,7 @@
     {
       "path": "template/package.json",
       "stored": "template/package.json",
-      "blob": "4368a7aae1614c3f826595cbbaf763fccdf72719"
+      "blob": "418f06e3029cfd3be54fc6fa96c9921c5f81e827"
     },
     {
       "path": "template/public/robots.txt",

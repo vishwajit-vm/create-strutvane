@@ -515,8 +515,12 @@ export const DEFAULTS: Defaults = Object.freeze({
   mailer: 'later',
   locale: 'en',
   currency: 'USD',
-  // The log viewer is pre-selected (RFC-0004: @strutvane/logs is installed by default).
-  features: Object.freeze(['log-viewer'] as const),
+  // No extra package is pre-selected. RFC-0004 pre-selected the log viewer when it was
+  // @strutvane/logs; ADR-0022 moved logging into the framework and left the viewer an add-on, and
+  // since @strutvane/log-viewer 0.1.0 is published for framework 0.5 (catalogue of 2026-12-13) a
+  // pre-selection would add it, and its peers (hono, express, react), to every new app. Whether it
+  // should be the default again is the project lead's call; until then a new app gets what 0.4 gave.
+  features: Object.freeze([] as const),
   testing: 'vitest',
   agents: true,
   git: true,

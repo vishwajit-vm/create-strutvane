@@ -4,7 +4,8 @@
 
 **Start a new Strutvane app in one command. It asks how you want it set up, then writes the project, generates secrets, picks free ports, starts the database (your own server or Docker), installs, migrates, seeds and makes the first commit.**
 
-[![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange)](https://github.com/vishwajit-vm/strutvane/blob/main/docs/19-production-readiness.md)
+[![npm](https://img.shields.io/npm/v/create-strutvane?label=npm)](https://www.npmjs.com/package/create-strutvane)
+[![Status: pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange)](https://github.com/vishwajit-vm/strutvane/blob/main/docs/19-production-readiness.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Part of Strutvane](https://img.shields.io/badge/ecosystem-Strutvane-1f3a5f)](https://github.com/vishwajit-vm/strutvane)
@@ -12,7 +13,7 @@
 </div>
 
 > [!NOTE]
-> **v2 pre-release (`0.2.0-next.N`).** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). It releases in lockstep with the core train (framework, auth, ui and the designs, decision #128), and the apps it creates depend on `@strutvane/framework` `^0.2.0-next.0`. Pre-releases are published under the `latest` dist-tag (decision #131), so `@latest` installs the newest one; there is no `next` tag. If a core-train package is not on npm yet, the install step stops with "a package version this app needs is not published yet" and `npm run setup` finishes later.
+> **0.5, on the 0.5 core train.** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). It releases in lockstep with the core train (framework, auth, ui and the designs, decision #128), and the apps it creates depend on `@strutvane/framework` `^0.5.0`, with `@strutvane/auth`, `@strutvane/ui` and the chosen design on the same line. Releases before 1.0 are plain 0.x versions published under the `latest` dist-tag (decisions #131, #137), so `@latest` installs the newest one. If a package the app needs cannot be installed, the install step stops with the reason and `npm run setup` finishes later.
 
 ## Quick start
 
@@ -57,7 +58,7 @@ Progress is saved after every step. If one fails, it explains why in plain words
 | `.strutvane/local/` | Machine-local state, git-ignored: setup progress, logs, a per-computer Docker override (`env.json`). The rest of `.strutvane/` is generated and committed |
 | `config/auth.ts` | The sign-in features you picked (`password`, `emailLink`, `registration`, `emailVerification`, `passwordReset`, `passwordConfirmation`, `twoFactor`, `passkeys`, `apiTokens`, `teams`, `impersonation`), and `passwords.rejectCommon: true` (common passwords are refused, decision #142; `false` turns it off). Not env keys |
 | `.env`, `.env.example` | The skeleton's `.env.example` lists every key the config files read, production-safe and without secrets; `.env` gets this machine's values (`APP_ENV=local`, `APP_DEBUG=true`, `LOG_LEVEL=debug`, ports, secrets). Logging channels come from `LOG_CHANNEL`, `LOG_STACK`, `LOG_LEVEL` (ADR-0022). `CACHE_STORE` and `QUEUE_CONNECTION` follow the cache answer that `strutvane.json` records (`database`: the database store and queue) |
-| `database/seeders/admin.seeder.ts` | With sign-in: the first admin through `@strutvane/auth`'s `createFirstAdmin()` (auth 0.2.0-next.1 or later). Seeding again keeps an existing admin (`first_admin_exists`); a password auth generates on a manual run is printed once |
+| `database/seeders/admin.seeder.ts` | With sign-in: the first admin through `@strutvane/auth`'s `createFirstAdmin()`. Seeding again keeps an existing admin (`first_admin_exists`); a password auth generates on a manual run is printed once |
 | `Dockerfile`, `.dockerignore` | Only with `--deploy docker` (ADR-0021): multi-stage, non-root, no secrets, runs `node strut start` from the sources, `HEALTHCHECK` on `/up`, logs as JSON to stderr |
 | `.devcontainer/` | Only with `--dev-container` (ADR-0021) |
 | `docker/compose.yaml` | Docker mode only, git-ignored (ADR-0006): every port on 127.0.0.1 |
@@ -70,15 +71,17 @@ Optional packages (question 22, plus the questions that bring a package, such as
 
 `--preview-catalogue` is a developer flag that offers the unreleased packages too, for trying them out.
 
-A snapshot of the catalogue ships with the installer (`src/data/catalogue.json`), built by the hub's catalogue tool (`catalogue/` in the hub: `node src/cli/catalogue.ts build`) from the hub's `source.json` and live npm data. It is rebuilt for each release that moves the framework line. On 2026-12-07 (framework 0.4) it offers `@strutvane/health` 0.2.0, `@strutvane/redis` 0.2.0 and `@strutvane/social-login` 0.3.0, the add-ons whose published `latest` accepts framework 0.4.
+A snapshot of the catalogue ships with the installer (`src/data/catalogue.json`), built by the hub's catalogue tool (`catalogue/` in the hub: `node src/cli/catalogue.ts build`) from the hub's `source.json` and live npm data. It is rebuilt for each release that moves the framework line. On 2026-12-13 (framework 0.5) it offers `@strutvane/charts`, `dashboards`, `health`, `import-export`, `log-viewer`, `redis`, `search` and `social-login`, the add-ons whose published `latest` accepts framework 0.5. Nothing is pre-selected in question 22. A package whose published manifest breaks the catalogue's rules is not offered until a fixed release is out.
+
+After the app exists, add a package with `node strut add <name>` (installs it and runs its installer), or `node strut install:<name>` for a package already in `package.json`.
 
 ## Migrating from v1
 
-v1 (`0.1.0-next.0`, pnpm, presets) and v2 have nothing in common but the name: v2 is a new installer for the v2 app layout. Existing v1 projects keep working with the v1 packages; there is no automatic upgrade.
+v1 (the `0.1.0` pre-release with presets) and v2 have nothing in common but the name: v2 is a new installer for the v2 app layout. Existing v1 projects keep working with the v1 packages; there is no automatic upgrade.
 
 | v1 | v2 |
 |---|---|
-| `npm create strutvane@next`, pnpm by default | `npm create strutvane@latest`, npm only |
+| A pre-release dist-tag, another package manager by default | `npm create strutvane@latest`, npm only |
 | `--preset full\|api\|ui` | `--stack full\|api` (a UI-only preset is gone: the UI ships with the full app) |
 | `--auth email,google` | `--sign-in email\|magic-link\|none`, `--security`, `--social` |
 | `--tenancy` | `--teams` (`--tenant switcher\|subdomain`) |
@@ -88,7 +91,7 @@ v1 (`0.1.0-next.0`, pnpm, presets) and v2 have nothing in common but the name: v
 | Dependencies on `@strutvane/core`, `contracts`, `cli`, `devkit`, `logs` | Only `@strutvane/framework` and the chosen packages |
 | `env.schema.ts` (Zod) | `config/*.ts` (`defineConfig`), validated by the framework at boot |
 | `.strutvane/` git-ignored except `lock.json`, `base/`, `templates/` | `.strutvane/` committed except `.strutvane/local/` |
-| `pnpm-workspace.yaml` guards | `.npmrc` guards (npm `>=11.19`) |
+| Workspace-file guards | `.npmrc` guards (npm `>=11.19`) |
 
 To move a v1 project, create a v2 app with the same answers and move your models, policies and routes across by hand.
 

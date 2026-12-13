@@ -25,6 +25,17 @@ node strut migrate
 Columns live only in migrations. `migrate` applies them, then regenerates the types in `.strutvane/`
 (committed, so a fresh clone type-checks), so `Post.query().where('title', ...)` is checked by the compiler.
 
+## Adding a package
+
+```text
+node strut add redis         install @strutvane/redis and run its installer
+node strut install:redis     run the installer of a package already in package.json
+```
+
+`node strut install:<name>` is for a package you installed yourself (`npm install
+@strutvane/redis`, then `node strut install:redis`), like Laravel's `php artisan install:*`.
+`node strut list` shows the `install:` commands of the packages in `package.json`.
+
 ## Where things are
 
 | Path | What |

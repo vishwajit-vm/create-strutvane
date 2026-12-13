@@ -20,11 +20,13 @@
  * and schedule commands below. Sources: framework `src/console/commands/**` (built-ins and app commands),
  * `src/console/commands/framework.ts` (database placeholders) and `src/commands.ts`
  * (`strutvane.commands`). `list` and `help` are answered by the runner itself
- * (`src/console/framework/run.ts`), so they are not in the help output.
+ * (`src/console/framework/run.ts`), so they are not in the help output. Re-checked 2026-12-13
+ * against the PUBLISHED framework 0.5.1 (`node strut help --json` in the skeleton's integration
+ * app): 0.5 adds `make:controller`; the `install:<name>` commands are below
+ * ({@link PACKAGE_INSTALL_COMMANDS}).
  *
- * Not in the framework: `db:prepare`, `docker:prod`, `install:<name>` (packages install
- * through `add <package>`, which runs their `strutvane.installer`), `user:password`,
- * `token:create`, `install:teams`.
+ * Not in the framework: `db:prepare`, `docker:prod`, `user:password`, `token:create`,
+ * `install:teams`.
  */
 export const FRAMEWORK_COMMANDS: readonly string[] = [
   'about',
@@ -62,6 +64,7 @@ export const FRAMEWORK_COMMANDS: readonly string[] = [
   'log:tail',
   'mail:test',
   'make:command',
+  'make:controller',
   'make:factory',
   'make:migration',
   'make:model',
@@ -134,4 +137,25 @@ export const AUTH_COMMANDS: readonly string[] = [
   'install:auth',
   'tenant:create',
   'tenant:member:add',
+]
+
+/**
+ * Framework 0.5.0+: `node strut install:<name>` runs the installer of a package that is already in
+ * the app's package.json and declares one (`strutvane.installer`), like `node strut add <name>`
+ * without calling the package manager (framework CHANGELOG 0.5.0, e519ec9). The commands exist only
+ * once the package is installed, so text that prints one must say so (the template README does).
+ * `install:*` is the generic `install:<name>` placeholder; the named ones are the published
+ * add-ons whose `latest` declares an installer and accepts framework 0.5 (`npm view
+ * @strutvane/<name> strutvane.installer`, 2026-12-13): charts, dashboards, health, log-viewer,
+ * redis, search, social-login. `install:auth` is auth's own command (above).
+ */
+export const PACKAGE_INSTALL_COMMANDS: readonly string[] = [
+  'install:*',
+  'install:charts',
+  'install:dashboards',
+  'install:health',
+  'install:log-viewer',
+  'install:redis',
+  'install:search',
+  'install:social-login',
 ]

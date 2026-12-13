@@ -1,3 +1,53 @@
+# feat/core-0.5: create-strutvane on the 0.5 core train → 0.5.0 (2026-12-13)
+
+Branch off `origin/main` ba99186 (0.4.1). Changeset `core-train-0-5.md` (minor), `changeset
+version` run (0.5.0), `package-lock.json` root version lines 3 and 9 bumped. PR to `main`, not
+merged.
+
+- **Ranges:** `src/version.ts` `FRAMEWORK_RANGE` / `AUTH_RANGE` `^0.5.0`, `FRAMEWORK_VERSION`
+  `0.5.0` (framework, auth, ui, both designs 0.5.0 on npm, checked 2026-12-13);
+  `test/generated-files.test.ts` expects `^0.5.0`.
+- **Skeleton re-vendored** from strutvane-skeleton `feat/core-0.5` c48511e (skeleton#14, not merged
+  yet): `npm run vendor:skeleton -- --repo <skeleton clone> --ref <full sha>` (a short sha fails
+  `test/vendored-skeleton.test.ts`, which wants a full commit or a tag). **If skeleton#14 merges
+  with a different head, re-vendor from skeleton `main` before merging this.**
+- **Catalogue snapshot rebuilt** (`src/data/catalogue.json`, then `biome format`) with the hub
+  catalogue tool from hub branch `feat/catalogue` d15a218 (still unmerged), in a scratch copy, from
+  live npm data of 2026-12-13. Changes needed in the hub (made in the scratch copy only):
+  1. `source.json` `framework.lines` add `"0.4"`, `"0.5"`;
+  2. `framework`, `auth`, `ui`, `crisp`, `vivid`, `create-strutvane` and `strutvane` (npx 0.2.0 is
+     now a full release): status `released`, `since` `"0.4"`, framework `^0.5`;
+  3. `health`, `redis`, `social-login` (`^0.3 || ^0.4 || ^0.5`), `charts`, `import-export`,
+     `log-viewer`, `search` (`^0.4 || ^0.5`) and `dashboards` (`^0.5`): status `released`, no
+     `phase`;
+  4. tool: `src/manifest/schema.ts` `installsSchema` accepts `providers` (module names of the
+     package itself; health, inspector, observability and queue-dashboard publish it);
+  5. **inspector 0.2.0, observability 0.1.2 and queue-dashboard 0.1.0 fail the manifest rules**
+     (description over 60 characters; inspector's `INSPECTOR_ENABLED` env description over 120)
+     so the build refuses them. They were built as unpublished (their versions removed from a
+     copy of the npm snapshot, source status `in-development`), so they are not offered until a
+     release fixes the manifest (or the hub raises the limits; the installer's own limit is 60
+     too, `src/catalogue.ts` `MAX_DESCRIPTION`).
+  Result: 49 entries, 15 published; offered for 0.5: charts, dashboards, health, import-export,
+  log-viewer, redis, search, social-login (`test/catalogue.test.ts`). `catalogue.ts check` also
+  reports older ecosystem problems (catalogue fields without `manifestVersion` in design-crisp,
+  log-viewer, search, social-login; `strutvane.name` in log-viewer/search/social-login); not
+  build errors, not fixed here.
+- **`DEFAULTS.features` is now `[]`** (was `['log-viewer']`, from RFC-0004). With log-viewer 0.1.0
+  offered, every new app would have got it (and its peers hono, express, react) by default; the
+  0.4 installer added nothing. The lead decides whether to pre-select it again. Tests:
+  `registry`, `questions` (review shows `none`), `availability` (G-10), `options-and-flags`.
+- **`install:<name>`:** framework 0.5 has it for an installed package that declares an installer;
+  `test/fixtures/framework-commands.ts` `PACKAGE_INSTALL_COMMANDS` (`install:*` and the published
+  add-ons with an installer), used by `test/printed-commands.test.ts`. `make:controller` added
+  (0.5.1 `help --json` in the skeleton's integration app).
+- **README:** 0.5 banner (no `-next`), npm badge, catalogue paragraph (2026-12-13 list),
+  `node strut add` / `install:<name>`, v1 migration rows without the old tag/package manager names.
+- **Verify:** `npm ci`, then `npm run ci` 3× with `STRUT_FRAMEWORK_TARBALL` /
+  `STRUT_AUTH_TARBALL` = `npm pack` of the PUBLISHED framework 0.5.0 / auth 0.5.0 (so
+  `test/auth-features.e2e.test.ts` runs on the real packages); Docker e2e runs when Docker works
+  (own, uniquely named projects).
+
 # STOP 2026-12-07 ~20:20 IST (weekly usage cap) — WIP, gate NOT finished
 - H-07 wording (issue #13, test/admin-password-wording.test.ts), catalogue rebuild (issue #14, src/catalogue.ts, src/data/catalogue.json, test fixture), skeleton re-vendored at e2bd0ce (skeleton#11), changeset installer-0-4-1.md. Gate run 1 was in progress (_test-logs/inst-041-gate1.log). Next: review, gate 3x, PR with Closes #13 / #14.
 

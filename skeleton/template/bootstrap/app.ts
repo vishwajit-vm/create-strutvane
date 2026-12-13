@@ -18,8 +18,16 @@ export default Application.configure({ basePath: dirname(import.meta.dirname) })
   // together (for example /api/v2).
   .withRouting({ web, api, apiPrefix: '/api', health: '/up' })
   .withMiddleware((_middleware) => {
-    // App-wide middleware settings, for example:
-    // _middleware.validateCsrfTokens({ except: ['webhooks/*'] })
+    // App-wide middleware settings. CSRF exceptions match the full path, /api included, for
+    // callbacks a third party posts to:
+    // _middleware.validateCsrfTokens({ except: ['api/webhooks/*'] })
+    //
+    // A signed-in write (POST, PUT, PATCH, DELETE with the session cookie) that carries an Origin
+    // header must come from this app's own origin (APP_URL), or it gets 419 csrf_token_mismatch.
+    // The UI is served on that origin, so nothing is needed for it. A front end on another origin
+    // goes in `origins` (exactly scheme://host[:port]; it still sends the X-XSRF-TOKEN header),
+    // and in `trustedOrigins` in config/auth.ts so it can sign in:
+    // _middleware.validateCsrfTokens({ origins: ['https://spa.example.com'] })
   })
   .withExceptions((_exceptions) => {
     // How errors are reported and rendered, for example:
