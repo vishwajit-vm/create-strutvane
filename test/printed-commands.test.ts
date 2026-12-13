@@ -29,7 +29,11 @@ import { type Answers, type ProjectOptions, resolveOptions } from '../src/option
 import { swallowedFlagsMessage } from '../src/swallowed-flags.ts'
 import { renderProject } from '../src/templates/project.ts'
 import { DIST_TAG } from '../src/version.ts'
-import { AUTH_COMMANDS, FRAMEWORK_COMMANDS } from './fixtures/framework-commands.ts'
+import {
+  AUTH_COMMANDS,
+  FRAMEWORK_COMMANDS,
+  PACKAGE_INSTALL_COMMANDS,
+} from './fixtures/framework-commands.ts'
 import { NPM_DIST_TAGS } from './fixtures/npm-dist-tags.ts'
 import { tempFolder } from './helpers/fakes.ts'
 
@@ -49,8 +53,10 @@ const NEVER: readonly string[] = ['db:prepare', 'docker:prod', 'user:password', 
  * longer found (then delete it). The installer's own text has no such list.
  *
  * Empty since skeleton e2bd0ce (strutvane-skeleton#10/#11): its comments name `node strut add
- * <name>` instead of the nonexistent `install:redis`, `install:files` and `install:<name>`. The
- * list and its check stay, so a future skeleton gap is pinned the same way.
+ * <name>` instead of `install:redis`, `install:files` and `install:<name>`, which framework 0.4
+ * did not have. Framework 0.5 has `install:<name>` for an installed package that declares an
+ * installer (`PACKAGE_INSTALL_COMMANDS`), and the 0.5 skeleton documents it. The list and its
+ * check stay, so a future skeleton gap is pinned the same way.
  */
 const SKELETON_GAPS: readonly { readonly path: string; readonly command: string }[] = []
 
@@ -192,7 +198,12 @@ function scanSource(file: string): { uses: Use[]; tags: Tag[] } {
 const SCANNED = sources(SRC).map(scanSource)
 const USES = SCANNED.flatMap((scan) => scan.uses)
 const SOURCE_TAGS = SCANNED.flatMap((scan) => scan.tags)
-const KNOWN = new Set([...FRAMEWORK_COMMANDS, ...AUTH_COMMANDS, ...strutJsCommands()])
+const KNOWN = new Set([
+  ...FRAMEWORK_COMMANDS,
+  ...AUTH_COMMANDS,
+  ...PACKAGE_INSTALL_COMMANDS,
+  ...strutJsCommands(),
+])
 
 /**
  * Answer sets that between them reach every branch of the generated text: each sign-in mode,

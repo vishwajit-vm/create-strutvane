@@ -1,5 +1,15 @@
 # create-strutvane
 
+## 0.5.0
+
+### Minor Changes
+
+- New apps are on the 0.5 core train: `@strutvane/framework` `^0.5.0`, with `@strutvane/auth`, `@strutvane/ui` and the chosen design `^0.5.0` too.
+  
+  - The app template is re-vendored from strutvane-skeleton's 0.5 branch: `.env.example` lists framework 0.5's query-cancel keys (`DB_STATEMENT_TIMEOUT_MS`, `DB_QUERY_CANCEL`, `DB_MAX_CANCELS`) and, marked "framework 0.5.1+", `DB_CLIENT_CHECK_INTERVAL_MS` and `DB_RELEASE_CEILING_MS`; `bootstrap/app.ts` shows how to trust a front end on another origin (`validateCsrfTokens({ origins })`) now that framework 0.5 checks the `Origin` of signed-in writes; the README documents `node strut install:<name>`; the generated types carry each column's kind (aggregates).
+  - The package catalogue snapshot is rebuilt from npm (2026-12-13): question 22 and the questions that bring a package now offer the add-ons published for framework 0.5 (charts, dashboards, health, import-export, log-viewer, redis, search, social-login).
+  - Question 22 pre-selects nothing. It used to pre-select the log viewer, which no catalogue offered until now; a new app gets the same packages as with 0.4 unless you pick more.
+
 ## 0.4.1
 
 ### Patch Changes

@@ -290,7 +290,8 @@ const ROWS: readonly Row[] = [
     argv: ['--features', 'billing,search'],
     answer: { features: ['billing', 'search'] },
     read: (o) => o.features,
-    fallback: ['log-viewer'],
+    // Nothing pre-selected, even with the preview (src/options.ts DEFAULTS.features says why).
+    fallback: [],
   },
   {
     id: 'featureOptions',
@@ -645,7 +646,6 @@ describe('the registry as one list', () => {
       '@strutvane/agent-tools',
       '@strutvane/auth',
       '@strutvane/design-crisp',
-      '@strutvane/log-viewer',
       '@strutvane/ui',
     ])
     // No sign-in: no auth package at all (decision #107).

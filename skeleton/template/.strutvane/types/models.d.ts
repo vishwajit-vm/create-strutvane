@@ -38,9 +38,12 @@ export interface UserJson {
   updated_at: string | null
 }
 
-/** Every table, with its four shapes. */
+/** Every table, with its four shapes and the kind of each column (aggregates read it). */
 export interface Tables {
-  users: { row: User; insert: NewUser; update: UserPatch; json: UserJson }
+  users: {
+    row: User; insert: NewUser; update: UserPatch; json: UserJson
+    kinds: { id: 'id'; name: 'string'; email: 'string'; email_verified_at: 'timestamp'; password: 'string'; remember_token: 'string'; created_at: 'timestamp'; updated_at: 'timestamp' }
+  }
 }
 
 declare module "@strutvane/framework/database" {
