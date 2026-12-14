@@ -68,6 +68,26 @@ export const CORE_TRAIN: readonly string[] = Object.freeze([
 ])
 
 /**
+ * The oldest release of each core-train package this installer release was built and tested
+ * with. Setup checks the installed versions against these after npm ran (acceptance I-04): a
+ * `node_modules` left from an earlier project (Docker's named volume, reused under the same
+ * Compose name) satisfied `^0.5.0` with framework 0.5.1, so `npm install` said "up to date" while
+ * the app got an old CLI without `auth:migration`. Each floor must satisfy the range written into
+ * apps (`test/install-versions.test.ts`), or setup could never reach it. Raise them with every
+ * installer release; the versions below were the npm `latest` on 2026-12-14.
+ *
+ * @example
+ * MINIMUM_VERSIONS['@strutvane/framework'] // '0.5.4'
+ */
+export const MINIMUM_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
+  '@strutvane/framework': '0.5.4',
+  '@strutvane/auth': '0.5.2',
+  '@strutvane/ui': '0.5.0',
+  '@strutvane/design-crisp': '0.5.0',
+  '@strutvane/design-vivid': '0.5.0',
+})
+
+/**
  * Packages merged into `@strutvane/framework` (or split out of it) that must never appear in a
  * generated app: depending on one installs a second kernel, whose container tokens and error
  * classes do not match the framework's (integration finding C1).

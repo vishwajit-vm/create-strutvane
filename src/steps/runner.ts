@@ -144,9 +144,18 @@ export async function runSteps(initial: SetupState, settings: RunnerSettings): P
   for (let pass = 0; pass < 2 && !stopped; pass += 1) {
     if (pass === 1 && !requeued) break
     for (const step of steps) {
-      const status = state.steps[step.id].status
+      let status = state.steps[step.id].status
       const again =
         pass === 0 && step.everyRun?.(projectOptions(state, settings.directory)) === true
+      if (status === 'done' && !again && pass === 0) {
+        // A recorded "done" is checked, not trusted, when its result can vanish (I-05).
+        const undone = await undoneSince(step, state, settings)
+        if (undone !== undefined) {
+          settings.reporter.warn(undone)
+          record(step.id, 'pending', undone)
+          status = 'pending'
+        }
+      }
       if ((status === 'done' && !again) || (pass === 1 && status !== 'pending')) continue
       const waiting = step
         .needs(projectOptions(state, settings.directory))
@@ -274,6 +283,26 @@ async function runOne(
     }
     record(step.id, 'failed', outcome.failure.message)
     return 'stop'
+  }
+}
+
+/**
+ * Why a step recorded `done` is not done any more ({@link Step.stillDone}), or `undefined`. Only
+ * asked when the step's needs are done (in Docker mode the containers then run); a check that
+ * throws counts as "not done", so the step simply runs again.
+ */
+async function undoneSince(
+  step: Step,
+  state: SetupState,
+  settings: RunnerSettings,
+): Promise<string | undefined> {
+  if (step.stillDone === undefined) return undefined
+  const options = projectOptions(state, settings.directory)
+  if (step.needs(options).some((id) => state.steps[id].status !== 'done')) return undefined
+  try {
+    return await step.stillDone(settings.context(options))
+  } catch (error) {
+    return `${step.title}: its earlier result could not be checked (${error instanceof Error ? error.message : String(error)}), so it runs again.`
   }
 }
 

@@ -461,6 +461,9 @@ describe('migrate and git failures', () => {
     })
     expect(resumed.code).toBe(0)
     expect(resumed.world.calls.map(describeCall)).toEqual([
+      // The recorded install and migrate are checked, not trusted (I-05): node_modules is read
+      // from disk (no command), the database is asked; both still done, so only git runs.
+      'strut migrate:status',
       'git --version',
       'git rev-parse',
       'git rev-parse',

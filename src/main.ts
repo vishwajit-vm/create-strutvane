@@ -44,6 +44,7 @@ import {
   withStep,
 } from './setup-state.ts'
 import type { Spawner } from './spawn.ts'
+import { leftoverCheckFile, markNameUnclaimed } from './steps/docker-leftovers.ts'
 import { readEnvFile } from './steps/env-io.ts'
 import { promptRecoverer } from './steps/recovery.ts'
 import { type ConnectionAnswers, type RunResult, runSteps } from './steps/runner.ts'
@@ -380,6 +381,9 @@ async function writeFiles(
       ...renderProject(options, typed, renderSettings(environment)),
       // The state file is part of the same transaction: no project ever exists without it.
       { path: STATE_FILE.join('/'), content: `${JSON.stringify(state, null, 2)}\n` },
+      // A new .env in Docker mode: its Compose name is checked for an earlier project's leftover
+      // volumes before the containers first start (acceptance I-04).
+      ...(options.docker ? [leftoverCheckFile()] : []),
     ]
     await writeProjectFiles(options.directory, files, environment.writeFile)
   } catch (error) {
@@ -426,6 +430,10 @@ async function restoreLocalFiles(
     )
     return false
   }
+  // A restored .env has new secrets, which cannot open data left under its Compose name: check
+  // that name again before the containers start (acceptance I-04).
+  if (options.docker && missing.some((file) => file.path === '.env'))
+    markNameUnclaimed(options.directory)
   reporter.info(`Restored local files: ${missing.map((file) => file.path).join(', ')}`)
   return true
 }
@@ -468,6 +476,7 @@ function setUp(
       hostUser: environment.hostUser,
       random: environment.random ?? Math.random,
       ...(environment.probeServer === undefined ? {} : { probeServer: environment.probeServer }),
+      ...(interactive ? { prompter: environment.prompter } : {}),
     }),
   })
 }
@@ -562,10 +571,12 @@ async function resume(
     return EXIT.cancelled
   }
   const result = await setUp(state, options, interactive, environment, reporter, typed)
-  // "The one you typed" is true only if the admin was created with a typed password: earlier, or now.
+  // "The one you typed" is true only if the admin was created with a typed password: earlier, or
+  // now. A migrate step that ran again this time (its database was emptied, I-05) and made a
+  // one-time password did NOT use the typed one.
   const typedUsed =
     options.adminPasswordMode === 'type' &&
-    (state.steps.migrate.status === 'done' || typed !== undefined)
+    (typed !== undefined || (state.steps.migrate.status === 'done' && result.showOnce.length === 0))
   return finish(result, options, { interactive, parsed, environment, reporter, typedUsed })
 }
 
@@ -582,10 +593,13 @@ async function typedAdminPasswordForResume(
   environment: InstallerEnvironment,
   reporter: Reporter,
 ): Promise<string | undefined | 'cancelled'> {
-  if (options.adminPasswordMode !== 'type' || state.steps.migrate.status === 'done')
-    return undefined
+  if (options.adminPasswordMode !== 'type') return undefined
   const fromEnv = environment.env['STRUT_ADMIN_PASSWORD']
-  if (fromEnv !== undefined && fromEnv.length >= MIN_ADMIN_PASSWORD) return fromEnv
+  const usable = fromEnv !== undefined && fromEnv.length >= MIN_ADMIN_PASSWORD
+  // Migrate is done: nothing to ask. STRUT_ADMIN_PASSWORD is still handed over, in case the
+  // database turns out to be empty and the migrate step runs again (I-05).
+  if (state.steps.migrate.status === 'done') return usable ? fromEnv : undefined
+  if (usable) return fromEnv
   const question = QUESTIONS.find((candidate) => candidate.id === 'adminPassword')
   if (interactive && question !== undefined) {
     try {

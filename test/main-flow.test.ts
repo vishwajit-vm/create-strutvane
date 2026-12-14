@@ -36,6 +36,11 @@ describe('CI mode (--yes and flags)', () => {
       'docker --version',
       'docker info',
       'docker compose version',
+      // A new .env: leftover Docker data under the name "acme"? (acceptance I-04; none here)
+      'docker ps',
+      'docker volume',
+      'docker volume',
+      'docker network',
       'docker compose up',
       // Every published port really is published (acceptance 2026-12-14): app, db, mailpit.
       'docker compose port',
@@ -43,6 +48,8 @@ describe('CI mode (--yes and flags)', () => {
       'docker compose port',
       'app: chown 1000:1000',
       'app: npm install',
+      // npm keeps an old copy that satisfies the range: the versions are checked (I-04).
+      'app: node -e (installed versions)',
       'app: strut auth:migration', // auth's migrations first: the admin seeder needs its tables
       'app: strut cache:table', // the database cache store and queue (G-07)
       'app: strut queue:table',

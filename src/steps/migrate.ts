@@ -31,6 +31,7 @@ import { addOnInstalls } from '../add-ons.ts'
 import { type CommandResult, lastLines } from '../spawn.ts'
 import { type FrameworkTable, frameworkTables } from '../templates/env.ts'
 import { execInApp } from './compose.ts'
+import { readEnvelope } from './own-server-check.ts'
 import { failed, type Step, type StepContext } from './types.ts'
 
 /** The exit code `node strut` uses for "cannot reach the database". */
@@ -61,6 +62,34 @@ function runStrut(
       })
 }
 
+/**
+ * Is a recorded migrate still there (acceptance I-05)? The database can be replaced outside setup
+ * (a removed Docker `db-data` volume, a dropped database): when `node strut migrate:status --json`
+ * says NO migration has run, the step runs again (migrations, seeders and the first admin).
+ *
+ * Deliberately narrow: only an empty migration history counts. Pending migrations you wrote after
+ * setup are yours to run (`node strut migrate`), and a status that cannot be read (the command
+ * failed, no envelope) keeps the record: re-seeding on a guess could change a working database.
+ *
+ * @example
+ * await databaseStillMigrated(context) // 'The database has no migrations run ...'
+ */
+export async function databaseStillMigrated(context: StepContext): Promise<string | undefined> {
+  let output: string
+  try {
+    output = (await runStrut(context, ['migrate:status', '--json'])).output
+  } catch {
+    return undefined // could not ask: keep the record (see above)
+  }
+  const envelope = readEnvelope(output)
+  if (envelope === undefined || !envelope.ok) return undefined
+  const data: unknown = Reflect.get(envelope, 'data')
+  const ran: unknown =
+    typeof data === 'object' && data !== null ? Reflect.get(data, 'ran') : undefined
+  if (!Array.isArray(ran) || ran.length > 0) return undefined
+  return 'The database has no migrations run (a new or emptied database, e.g. a removed Docker volume): running migrations and seeders again.'
+}
+
 /** Whether `database/migrations` already holds the migration a table command writes. */
 function hasMigration(directory: string, table: FrameworkTable): boolean {
   const folder = join(directory, 'database', 'migrations')
@@ -80,6 +109,7 @@ export const migrateStep: Step = {
   title: 'Running migrations and seeders (node strut migrate --seed)',
   needs: () => ['install', 'database'],
   applies: () => true,
+  stillDone: databaseStillMigrated,
   run: async (context) => {
     const addOns = addOnInstalls(context.options)
     for (const addOn of addOns) {

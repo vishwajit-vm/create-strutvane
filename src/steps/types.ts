@@ -6,6 +6,7 @@
  */
 import type { ProjectOptions } from '../options.ts'
 import type { PortProbe } from '../ports.ts'
+import type { Prompter } from '../prompter.ts'
 import type { Reporter } from '../reporter.ts'
 import type { StepId } from '../setup-state.ts'
 import type { Spawner } from '../spawn.ts'
@@ -110,6 +111,12 @@ export interface StepContext {
     host: string,
     port: number,
   ) => Promise<'ok' | 'refused' | 'not-found' | 'timeout' | 'other'>
+  /**
+   * Questions a step may ask mid-setup (leftover Docker data: remove, rename or stop). Present
+   * only in an interactive terminal; without it a step takes its non-interactive path, which
+   * never deletes anything.
+   */
+  readonly prompter?: Prompter
 }
 
 /**
@@ -133,6 +140,15 @@ export interface Step {
    * containers, acceptance D-08). Such a step must be idempotent. Default: run once.
    */
   readonly everyRun?: (options: ProjectOptions) => boolean
+  /**
+   * For a step recorded `done` whose result can vanish outside setup (acceptance I-05: the lead
+   * removed the `node_modules` volume, and `npm run setup` trusted setup.json, skipped the install
+   * and failed in the next step). Called on a resumed run, once the step's `needs` are done (so
+   * the containers run), before the step would be skipped: `undefined` = still done; a sentence =
+   * why it is not, said to the user, and the step runs again. Cheap and read-only; an answer it
+   * cannot get must not count as "still done" unless re-running could harm (see each step).
+   */
+  readonly stillDone?: (context: StepContext) => Promise<string | undefined>
   readonly run: (context: StepContext) => Promise<StepOutcome>
 }
 

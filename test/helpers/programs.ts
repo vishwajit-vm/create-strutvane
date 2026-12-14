@@ -4,11 +4,12 @@
  *
  * @module
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseEnv } from '../../src/env-file.ts'
 import type { CommandSpec } from '../../src/spawn.ts'
 import { MUST_BE_IGNORED } from '../../src/steps/git.ts'
+import { MINIMUM_VERSIONS } from '../../src/version.ts'
 import { type FakeAnswer, fakeSpawner } from './fakes.ts'
 
 /** Which program a call is. */
@@ -36,11 +37,52 @@ export function programOf(spec: CommandSpec): Program {
   return 'docker'
 }
 
+/**
+ * Projects whose database the fake `node strut migrate` has migrated, so a later
+ * `migrate:status` lists a migration as run (the resume re-check, I-05). Keyed by the project
+ * folder: every test uses its own temporary folder.
+ */
+const migrated = new Set<string>()
+
+/** The fake app container's node_modules: every package at its minimum version (I-04). */
+function installedVersionsAnswer(spec: CommandSpec): FakeAnswer {
+  const inside = insideApp(spec) ?? []
+  const names: unknown = JSON.parse(inside[3] ?? '[]')
+  const versions = Object.fromEntries(
+    (Array.isArray(names) ? names : []).map((name) => [
+      String(name),
+      MINIMUM_VERSIONS[String(name)] ?? '0.5.4',
+    ]),
+  )
+  return { output: `${JSON.stringify(versions)}\n` }
+}
+
+/** npm on this computer: leave the framework in node_modules, like a real install. */
+function hostInstall(spec: CommandSpec): void {
+  if (!['install', 'ci'].includes(spec.args[1] ?? '')) return
+  const folder = join(spec.cwd, 'node_modules', '@strutvane', 'framework')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(
+    join(folder, 'package.json'),
+    JSON.stringify({
+      name: '@strutvane/framework',
+      version: MINIMUM_VERSIONS['@strutvane/framework'],
+    }),
+  )
+}
+
 /** The successful answer of each real program. */
 function success(spec: CommandSpec): FakeAnswer {
   const program = programOf(spec)
-  if (program === 'npm') return { output: 'added 1 package in 1s' }
-  if (program === 'strut' && spec.args.includes('migrate:status')) return statusEnvelope()
+  if (program === 'npm') {
+    if (insideApp(spec) === undefined) hostInstall(spec)
+    return { output: 'added 1 package in 1s' }
+  }
+  const inside = insideApp(spec)
+  if (inside?.[0] === 'node' && inside[1] === '-e') return installedVersionsAnswer(spec)
+  if (program === 'strut' && spec.args.includes('migrate:status'))
+    return statusEnvelope(undefined, migrated.has(spec.cwd))
+  if (program === 'strut' && spec.args.includes('migrate')) migrated.add(spec.cwd)
   if (program === 'strut')
     return {
       output: 'Migrations run (3 new, 3 total)\nAdmin created: admin@acme.test\nDatabase seeded\n',
@@ -80,10 +122,14 @@ function publishedPort(spec: CommandSpec): FakeAnswer {
  * @example
  * statusEnvelope({ error: "Unknown database 'acme'" }) // exit 1, the framework's error envelope
  */
-export function statusEnvelope(failure?: { readonly error: string }): {
+export function statusEnvelope(
+  failure?: { readonly error: string },
+  migratedBefore = false,
+): {
   code: number
   output: string
 } {
+  const first = '0001_01_01_000000_create_users_table'
   const body =
     failure === undefined
       ? {
@@ -91,7 +137,9 @@ export function statusEnvelope(failure?: { readonly error: string }): {
           ok: true,
           command: 'migrate:status',
           exitCode: 0,
-          data: { ran: [], pending: ['0001_01_01_000000_create_users_table'], drift: [] },
+          data: migratedBefore
+            ? { ran: [first], pending: [], drift: [] }
+            : { ran: [], pending: [first], drift: [] },
           warnings: [],
         }
       : {
