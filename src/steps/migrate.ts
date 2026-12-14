@@ -18,12 +18,16 @@
  * - then the framework's table migrations the answers need (`node strut cache:table`,
  *   `node strut queue:table`: the database cache store and queue, acceptance G-07). Those commands
  *   refuse to write a second copy, so each is skipped when its migration is already there;
+ * - before all of that, each picked catalogue add-on's installer: `node strut add <package> --yes`
+ *   (see add-ons.ts; acceptance N-06). It comes first so every provider, config file and migration
+ *   an add-on brings is in place before anything boots the app or migrates;
  * - all output goes to the setup log (password redacted); the last lines are shown on failure.
  *
  * @module
  */
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { addOnInstalls } from '../add-ons.ts'
 import { type CommandResult, lastLines } from '../spawn.ts'
 import { type FrameworkTable, frameworkTables } from '../templates/env.ts'
 import { execInApp } from './compose.ts'
@@ -77,6 +81,18 @@ export const migrateStep: Step = {
   needs: () => ['install', 'database'],
   applies: () => true,
   run: async (context) => {
+    const addOns = addOnInstalls(context.options)
+    for (const addOn of addOns) {
+      const added = await runStrut(context, ['add', addOn.name, '--yes', ...addOn.flags])
+      if (added.code !== 0) {
+        return failed(
+          'command-failed',
+          `node strut add ${addOn.name} failed (exit code ${added.code}), so its installer did not finish.`,
+          `Fix the cause shown, then run: npm run setup  (it runs the installer again; installers are safe to repeat). Full log: ${context.logFile}`,
+          lastLines(added.output, 8),
+        )
+      }
+    }
     if (context.options.auth !== 'none') {
       const copied = await runStrut(context, ['auth:migration'])
       if (copied.code !== 0) {
@@ -115,7 +131,11 @@ export const migrateStep: Step = {
       const summary = lines
         .filter((line) => /^(Migrations run|Database seeded|Admin )/.test(line))
         .join('; ')
-      const message = summary.length > 0 ? summary : 'Migrations and seeders run'
+      const ran = summary.length > 0 ? summary : 'Migrations and seeders run'
+      const message =
+        addOns.length === 0
+          ? ran
+          : `Add-ons installed (${addOns.map((addOn) => addOn.name).join(', ')}); ${ran}`
       // Only a newly created admin gets this password; an existing one keeps theirs.
       const created = lines.some((line) => line.startsWith('Admin created:'))
       // A typed password is already known to its owner, and email-link sign-in has no password

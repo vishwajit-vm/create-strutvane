@@ -26,6 +26,7 @@ The v2 installer: `npm create strutvane@latest my-app` (hub blueprint `docs/18-v
 | `question-registry.ts` | ONE array of every question (id, group, flag, default, `when`, packages, ★). Engine, flags, help, review, resume, package list and availability all loop over it |
 | `options.ts` | Defaults and the rules about which answers go together → frozen `ProjectOptions` |
 | `catalogue.ts` (+ `catalogue/`) | Internal adapter for the hub's format-2 `catalogue.json` (untrusted input), "published and compatible", `--preview-catalogue`, follow-up questions. The snapshot `src/data/catalogue.json` is built by the hub catalogue tool from live npm data: rebuild it whenever the framework line moves (#14). Engine tests use the spike 21 seed (`test/fixtures/catalogue-preview.json`, mocked in) |
+| `add-ons.ts` | The picked catalogue add-ons and the `node strut add <package> --yes` runs the migrate step makes for them (N-06; social login gets `--providers`). The Ready box names them; it never prints "Finish" lines |
 | `version.ts` | Every version written into apps: framework range, core train, absorbed packages (never generated), drivers, Vitest |
 | `questions.ts` | Asks what is missing (visible questions only), review screen, "Change an answer" |
 | `args.ts`, `swallowed-flags.ts` | Flags (from the registry), and npm's swallowed-flag detection |
@@ -42,6 +43,7 @@ The v2 installer: `npm create strutvane@latest my-app` (hub blueprint `docs/18-v
 - Secrets never reach a flag, `strutvane.json`, `setup.json`, `.env.example`, the review or the log.
 - File names: models plain, everything else dot-suffixed (`user.policy.ts`, `database.seeder.ts` with `strut:seeders` markers). Vitest tests. `DB_CONNECTION=pgsql`. `/up` JSON. `migrations` table. SQLite at `database/database.sqlite`.
 - The end-to-end suites use throw-away, uniquely named containers and remove them; never touch other stacks.
+- Setup installs picked add-ons completely (installers before `auth:migration`/`migrate`). Docker mode re-runs the database step on every setup (`everyRun`, D-08) and adds private `redis`/`meilisearch` services when those add-ons are picked (D-11). A retried step that fails identically is said plainly with the log and `node strut doctor` (`runner.ts`).
 - Every `node strut <command>` the installer prints, writes or runs exists in the framework, `@strutvane/auth` or `strut.js` (`test/printed-commands.test.ts`, lists in `test/fixtures/framework-commands.ts`). It scans `src/` literals AND the rendered apps plus the "Ready" summary; there is no allow-list for the installer's own text, and a command built at runtime fails. Only verbatim skeleton text has a pinned, shrink-only list (`SKELETON_GAPS`). Every printed `npm create strutvane@<tag>` names a tag in `test/fixtures/npm-dist-tags.ts`.
 
 ## Commands

@@ -3,10 +3,13 @@
  * (untrusted input), "published and compatible" (decision #3), `--preview-catalogue` and the
  * refusal wording of decision #109, question 22 and its declarative follow-up questions.
  */
+import { execFile } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { promisify } from 'node:util'
 import fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 import { ArgsError, parseCommandLine } from '../src/args.ts'
+import { shortenForDisplay } from '../src/catalogue/text.ts'
 import {
   type Catalogue,
   CatalogueError,
@@ -25,10 +28,12 @@ import {
   readCatalogue,
   resolveFollowUps,
 } from '../src/catalogue.ts'
+import { resolveNpmCli } from '../src/npm-cli.ts'
 import { type Answers, OptionsError, resolveOptions } from '../src/options.ts'
 import { askMissing } from '../src/questions.ts'
 import { parseVersion, satisfiesRange } from '../src/semver-range.ts'
 import { CORE_TRAIN, FRAMEWORK_VERSION } from '../src/version.ts'
+import { RELEASED_ON_NPM } from './fixtures/npm-released.ts'
 import { scriptedPrompter } from './helpers/fakes.ts'
 
 // The catalogue engine (follow-ups, --preview-catalogue, refusals with a plan) is driven here by
@@ -109,6 +114,8 @@ describe('semver ranges (fail closed)', () => {
   })
 })
 
+const execFileAsync = promisify(execFile)
+
 const seedText = readFileSync(new URL('./fixtures/catalogue-preview.json', import.meta.url), 'utf8')
 
 /** The snapshot that ships (the import is mocked with the seed in this file, so read the file). */
@@ -127,25 +134,69 @@ describe('the shipped catalogue snapshot (format 2, built by the hub catalogue t
     // On npm 2026-12-13 these add-ons have a `latest` whose compat accepts framework 0.5: charts,
     // import-export, log-viewer and search 0.1.0 ("^0.4.0 || ^0.5.0"), dashboards 0.2.0
     // ("^0.5.0"), health and redis 0.2.1 and social-login 0.3.1 ("^0.3.0 || ^0.4.0 || ^0.5.0").
-    // inspector, observability and queue-dashboard are published too, but their manifests break
-    // the catalogue's display limits (a description over 60 characters), so the snapshot lists
-    // them unpublished until they are fixed (fail closed). The rest hold only placeholders.
+    // inspector 0.2.0 ("^0.5.0"), observability 0.1.2 and queue-dashboard 0.1.0
+    // ("^0.4.0 || ^0.5.0") are offered since 0.5.1 (acceptance N-07: 0.5.0 hid them because their
+    // manifest descriptions were longer than the display limit). The rest hold only placeholders.
     const offered = offeredEntries(shipped())
     expect(offered.map((e) => `${e.package}@${catalogueRange(e)}`)).toEqual([
       '@strutvane/charts@^0.1.0',
       '@strutvane/dashboards@^0.2.0',
       '@strutvane/health@^0.2.1',
       '@strutvane/import-export@^0.1.0',
+      '@strutvane/inspector@^0.2.0',
       '@strutvane/log-viewer@^0.1.0',
+      '@strutvane/observability@^0.1.2',
+      '@strutvane/queue-dashboard@^0.1.0',
       '@strutvane/redis@^0.2.1',
       '@strutvane/search@^0.1.0',
       '@strutvane/social-login@^0.3.1',
     ])
     for (const e of offered) expect(compatibleVersion(e, FRAMEWORK_VERSION)).toBeDefined()
-    for (const id of ['inspector', 'observability', 'queue-dashboard'])
-      expect(findOffered(id, shipped()), id).toBeUndefined()
     expect(packageAvailability('@strutvane/files', {}, shipped()).available).toBe(false)
   })
+
+  it('offers every add-on released on npm for this framework (acceptance N-07, the whole class)', () => {
+    // RELEASED_ON_NPM is what npm said (pinned, so the suite runs offline); the opt-in registry
+    // test below re-checks it live. A released package missing from the offer is the bug class.
+    const offered = new Set(offeredEntries(shipped()).map((e) => e.package))
+    for (const name of RELEASED_ON_NPM) expect(offered.has(name), name).toBe(true)
+  })
+
+  it.runIf(process.env['STRUT_E2E_REGISTRY'] === '1')(
+    'the pinned list matches npm: every catalogue package with a release for this framework is in it',
+    async () => {
+      const npm = resolveNpmCli(process.env, process.execPath)
+      const candidates = shipped().entries.filter(
+        (e) => !CORE_TRAIN.includes(e.package) && e.package.startsWith('@strutvane/'),
+      )
+      // `latest`'s strutvane.compat per package, asked in parallel (one npm call each).
+      const compat = await Promise.all(
+        candidates.map(async (e) => {
+          try {
+            const { stdout } = await execFileAsync(process.execPath, [
+              npm,
+              'view',
+              e.package,
+              'strutvane.compat',
+              '--json',
+            ])
+            const value: unknown = stdout.trim() === '' ? '' : JSON.parse(stdout)
+            return typeof value === 'string' ? value : ''
+          } catch {
+            return '' // not on npm at all
+          }
+        }),
+      )
+      const released = candidates
+        .filter((_, index) => {
+          const range = compat[index] ?? ''
+          return range !== '' && satisfiesRange(FRAMEWORK_VERSION, range)
+        })
+        .map((e) => e.package)
+      expect(released.sort()).toEqual([...RELEASED_ON_NPM].sort())
+    },
+    300_000,
+  )
 
   it('knows the 0.5 framework line, and the core train is published for it', () => {
     const catalogue = shipped()
@@ -648,6 +699,39 @@ describe('catalogue text that would control the terminal', () => {
       expect(skipped.join(' ')).toMatch(/name/)
     })
   }
+
+  it('shortens a long description for display instead of hiding the package (N-07)', () => {
+    const long = `See requests, queries, mail, jobs and logs while you develop, with timings and ${'more '.repeat(20).trim()}`
+    const { catalogue, skipped } = parse({ description: long })
+    expect(skipped).toEqual([])
+    const shown = catalogue.entries[0]?.description ?? ''
+    expect([...shown].length).toBeLessThanOrEqual(60)
+    expect(shown.endsWith('…')).toBe(true)
+    expect(long.startsWith(shown.slice(0, -1))).toBe(true)
+    // A document-sized description is still refused, and every check runs on the full text.
+    expect(parse({ description: 'x'.repeat(301) }).catalogue.entries).toEqual([])
+    expect(parse({ description: `${'a'.repeat(70)}‮` }).catalogue.entries).toEqual([])
+  })
+
+  it('never cuts inside a grapheme and never exceeds the limit (fuzz)', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.constantFrom('a', 'é', '👍🏽', '請', ' ', ',', 'Z'), { maxLength: 120 }),
+        fc.integer({ min: 5, max: 80 }),
+        (parts, max) => {
+          const text = parts.join('')
+          const shown = shortenForDisplay(text, max)
+          expect([...shown].length).toBeLessThanOrEqual(max)
+          if (shown === text) return
+          expect(shown.endsWith('…')).toBe(true)
+          expect(text.startsWith(shown.slice(0, -1))).toBe(true)
+          // No half of a surrogate pair, and no skin-tone modifier torn from its emoji.
+          expect(shown.slice(0, -1)).not.toMatch(/[\uD800-\uDBFF]$|👍$/)
+        },
+      ),
+      { numRuns: 1000 },
+    )
+  })
 
   it('checks descriptions, category names and follow-up labels the same way', () => {
     expect(parse({ description: 'fine\u001b[31mred' }).catalogue.entries).toEqual([])

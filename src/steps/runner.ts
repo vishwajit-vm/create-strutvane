@@ -145,7 +145,9 @@ export async function runSteps(initial: SetupState, settings: RunnerSettings): P
     if (pass === 1 && !requeued) break
     for (const step of steps) {
       const status = state.steps[step.id].status
-      if (status === 'done' || (pass === 1 && status !== 'pending')) continue
+      const again =
+        pass === 0 && step.everyRun?.(projectOptions(state, settings.directory)) === true
+      if ((status === 'done' && !again) || (pass === 1 && status !== 'pending')) continue
       const waiting = step
         .needs(projectOptions(state, settings.directory))
         .filter((id) => state.steps[id].status !== 'done')
@@ -196,6 +198,10 @@ async function runOne(
   record: (id: StepId, status: 'pending' | 'done' | 'failed' | 'skipped', note?: string) => void,
   remember: (value: ShowOnce) => void,
 ): Promise<'next' | 'stop' | 'requeued'> {
+  // The same failure again after Retry means nothing changed (lead report 2026-12-13: Docker mode
+  // offered Retry over and over with one error and no new hint). Count identical failures in a row.
+  let previous: string | undefined
+  let repeats = 0
   for (;;) {
     const progress = settings.reporter.step(step.title)
     const outcome = await runSafely(
@@ -215,11 +221,19 @@ async function runOne(
     }
     progress.failed(outcome.failure.message)
     explain(settings.reporter, outcome.failure)
+    const signature = failureSignature(outcome.failure)
+    repeats = signature === previous ? repeats + 1 : 1
+    previous = signature
+    if (repeats > 1) {
+      const logFile = settings.context(projectOptions(getState(), settings.directory)).logFile
+      const installed = getState().steps.install.status === 'done'
+      settings.reporter.warn(sameFailureMessage(repeats, logFile, settings.directory, installed))
+    }
     if (settings.recover === undefined) {
       record(step.id, 'failed', `${outcome.failure.message} ${outcome.failure.hint}`)
       return 'stop' // CI mode: stop at the first failure
     }
-    const choice = await settings.recover(outcome.failure, step)
+    const choice = await settings.recover(outcome.failure, step, repeats)
     if (choice === 'retry') continue
     if (choice === 'sqlite') {
       setState(switchToSqlite(settings.directory, getState()))
@@ -278,6 +292,37 @@ async function runSafely(step: Step, context: StepContext): Promise<StepOutcome>
       },
     }
   }
+}
+
+/** What makes two failures "the same": kind, message, hint and evidence. */
+function failureSignature(failure: StepFailure): string {
+  return JSON.stringify([failure.kind, failure.message, failure.hint, failure.details ?? []])
+}
+
+/**
+ * Said plainly when a retried step failed exactly as before: retrying again without a change
+ * gives the same result, so point at the full log and at `node strut doctor`, which checks the
+ * app's configuration, database and services and says what to fix.
+ *
+ * @example
+ * sameFailureMessage(2, '/app/.strutvane/local/setup.log', '/app', true)
+ * // 'The same error happened again (2 times in a row): nothing changed since the last try. ...'
+ *
+ * @param installed - the app's dependencies are installed, so `node strut doctor` can run now;
+ *   otherwise the message says it works once they are.
+ */
+export function sameFailureMessage(
+  repeats: number,
+  logFile: string,
+  directory: string,
+  installed: boolean,
+): string {
+  const when = installed ? '' : ' (once npm has installed the dependencies)'
+  return [
+    `The same error happened again (${repeats} times in a row): nothing changed since the last try, so Retry alone will fail the same way.`,
+    `Read the full log: ${logFile}`,
+    `Check the app${when}: cd ${directory}; node strut doctor`,
+  ].join(' ')
 }
 
 /** Print the hint and the evidence under a failed step. */

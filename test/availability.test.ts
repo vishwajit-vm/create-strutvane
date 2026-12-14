@@ -35,14 +35,14 @@ describe('questions about unreleased packages (0.2)', () => {
       'aiProvider',
       'mcpServer',
       'liveUpdates',
-      'monitoring',
     ]) {
       expect(shown, hidden).not.toContain(hidden)
     }
     // Core-train questions and the ones that still offer a real choice stay. Social login and
     // question 22 and the cache store are asked since @strutvane/social-login 0.3.0,
     // @strutvane/health 0.2.0 and @strutvane/redis 0.2.0 are published for framework 0.4 (the
-    // rebuilt catalogue, #14).
+    // rebuilt catalogue, #14). Monitoring is asked since @strutvane/observability 0.1.2 is offered
+    // for framework 0.5 (acceptance N-07, 0.5.1).
     for (const kept of [
       'stack',
       'design',
@@ -55,6 +55,7 @@ describe('questions about unreleased packages (0.2)', () => {
       'testing',
       'pwa',
       'deploy',
+      'monitoring',
     ]) {
       expect(shown, kept).toContain(kept)
     }

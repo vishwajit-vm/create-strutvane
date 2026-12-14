@@ -103,3 +103,35 @@ export function displayTextProblem(text: string, max: number): string | undefine
   }
   return undefined
 }
+
+/**
+ * Shorten a checked display text to at most `max` characters (code points, as
+ * {@link displayTextProblem} counts them), ending with "…".
+ *
+ * Why (acceptance N-07, 2026-12-13): a package's manifest may describe it in more words than one
+ * line of the picker holds. 0.5.0 refused such an entry, so released packages (inspector,
+ * observability, queue-dashboard) were hidden; a long description is a display problem, not a
+ * safety one. Safety stays with the caller: the FULL text passes {@link displayTextProblem} first,
+ * so the shortened text is a prefix of checked text. It is cut between graphemes (never inside
+ * an emoji, a surrogate pair or a letter with its accent), at the last space when one is in the
+ * second half, and loses trailing punctuation before the "…".
+ *
+ * @example
+ * shortenForDisplay('See requests, queries and mail while you develop, with timings', 40)
+ * // 'See requests, queries and mail while…'
+ */
+export function shortenForDisplay(text: string, max: number): string {
+  if ([...text].length <= max) return text
+  const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' })
+  let kept = ''
+  let length = 0
+  for (const { segment } of segmenter.segment(text)) {
+    const size = [...segment].length
+    if (length + size > max - 1) break
+    kept += segment
+    length += size
+  }
+  const space = kept.lastIndexOf(' ')
+  const cut = space >= kept.length / 2 ? kept.slice(0, space) : kept
+  return `${cut.replace(/[\s,;:.\-–—]+$/u, '')}…`
+}

@@ -1049,7 +1049,11 @@ function featureProblem(id: string, catalogue: Catalogue): string {
     entry.deprecated ||
     entry.status === 'shelved'
   ) {
-    return `--features "${id}" is not a package in the catalogue. Search with: node strut add`
+    // Name what can be picked (acceptance D-16: "Search with: node strut add" pointed at a
+    // command that only says a package argument is missing).
+    const offered = offeredEntries(catalogue).map((candidate) => candidate.id)
+    const list = offered.length === 0 ? 'none in this release' : offered.join(', ')
+    return `--features "${id}" is not a package in the catalogue. You can pick: ${list}.`
   }
   if (!entry.published) {
     return `--features "${id}": ${entry.package} isn't available yet (planned for ${plannedRelease(entry.phase)}). Try unreleased packages with --preview-catalogue.`

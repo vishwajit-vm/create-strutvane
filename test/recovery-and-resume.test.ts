@@ -605,3 +605,129 @@ describe('resume with a typed first-admin password', () => {
     expect(resumed.output()).not.toContain(TYPED)
   })
 })
+
+// Lead report 2026-12-13: in Docker mode a failing step offered "Retry" again and again with the
+// same error and no new hint. A repeated identical failure is now said plainly, with the log and
+// `node strut doctor`, and Retry is no longer the pre-selected answer.
+describe('a repeated identical failure (the retry loop)', () => {
+  it('says the same error happened again, points at the log and doctor, then retries if asked', async () => {
+    let infos = 0
+    const result = await create(
+      ['--db', 'postgres', '--docker', '--testing', 'none', '--no-git'],
+      {
+        // The first two `docker info` calls fail the same way; the third answers.
+        docker: (spec) =>
+          spec.args[0] === 'info' && ++infos <= 2
+            ? { code: 1, output: 'Cannot connect to the Docker daemon' }
+            : undefined,
+      },
+      {
+        interactiveTerminal: true,
+        prompter: scriptedPrompter({
+          ...RECOMMENDED_ANSWERS,
+          'recover:database': 'retry',
+          review: 'create',
+          dev: false,
+        }).prompter,
+      },
+    )
+    expect(result.code).toBe(0)
+    const output = result.output()
+    expect(output).toMatch(/The same error happened again \(2 times in a row\)/)
+    expect(output).toMatch(/Read the full log: .*setup.*\.log/)
+    expect(output).toMatch(/node strut doctor/)
+    // Said only for the repeat, not for the first failure.
+    expect(output.match(/The same error happened again/g)).toHaveLength(1)
+  })
+
+  it('a different error after Retry is not called "the same"', async () => {
+    let infos = 0
+    const result = await create(
+      ['--db', 'postgres', '--docker', '--testing', 'none', '--no-git'],
+      {
+        docker: (spec) => {
+          if (spec.args[0] !== 'info') return undefined
+          infos += 1
+          return infos <= 2
+            ? { code: 1, output: `Cannot connect to the Docker daemon (try ${infos})` }
+            : undefined
+        },
+      },
+      {
+        interactiveTerminal: true,
+        prompter: scriptedPrompter({
+          ...RECOMMENDED_ANSWERS,
+          'recover:database': 'retry',
+          review: 'create',
+          dev: false,
+        }).prompter,
+      },
+    )
+    expect(result.code).toBe(0)
+    expect(result.output()).not.toMatch(/The same error happened again/)
+  })
+})
+
+// Acceptance D-08: after `node strut services:down`, `npm run setup` printed "Ready" without
+// starting anything. In Docker mode the database step (compose up --wait, idempotent) runs on
+// every setup, so Ready means the containers run.
+describe('Docker mode: setup always brings the containers up (D-08)', () => {
+  it('a resumed, finished setup runs compose up again', async () => {
+    const first = await create(['--yes', '--docker', '--db', 'postgres', '--no-git'])
+    expect(first.code).toBe(0)
+    const again = await resume(first.directory)
+    expect(again.code).toBe(0)
+    expect(again.world.calls.map(describeCall).some((call) => / up /.test(` ${call} `))).toBe(true)
+  })
+
+  it('without Docker a finished setup starts nothing again', async () => {
+    const first = await create(['--yes', '--db', 'sqlite', '--no-git'])
+    const again = await resume(first.directory)
+    expect(again.code).toBe(0)
+    expect(again.world.calls.map(describeCall).some((call) => call.includes('compose'))).toBe(false)
+  })
+})
+
+describe('the Docker database step names every container it started (2026-12-14)', () => {
+  it('lists redis next to app, db and mailpit when Redis is picked', async () => {
+    const withRedis = await create(['--yes', '--features', 'redis'], {})
+    expect(withRedis.code).toBe(0)
+    expect(withRedis.output()).toMatch(/Containers running and healthy \(app, db, mailpit, redis\)/)
+    const plain = await create(['--yes'], {})
+    expect(plain.output()).toMatch(/Containers running and healthy \(app, db, mailpit\)/)
+  })
+})
+
+describe('a container Docker started without its published port (2026-12-14)', () => {
+  // Seen for real: a failed `services:up` (port taken) left the db container "Created"; the next
+  // `up` started it without publishing 127.0.0.1:3306, exit 0, and setup said Ready.
+  const isPort = (args: readonly string[], service: string) =>
+    args.includes('port') && args[args.indexOf('port') + 1] === service
+
+  it('recreates that service, then reports Ready', async () => {
+    let checks = 0
+    const result = await create(['--yes'], {
+      docker: (spec) =>
+        isPort(spec.args, 'db') && ++checks === 1 ? { output: 'invalid IP:0\n' } : undefined,
+    })
+    expect(result.code).toBe(0)
+    expect(result.output()).toMatch(
+      /Docker started db without its published port \(left from an earlier failed start\); recreating it\./,
+    )
+    const ups = result.world.calls.filter((call) => call.args.includes('up'))
+    expect(ups).toHaveLength(2)
+    expect(ups[1]?.args.slice(-2)).toEqual(['--force-recreate', 'db'])
+    expect(result.output()).toMatch(/Containers running and healthy \(app, db, mailpit\)/)
+  })
+
+  it('never says Ready while a port stays unpublished', async () => {
+    const result = await create(['--yes'], {
+      docker: (spec) => (isPort(spec.args, 'mailpit') ? { output: 'invalid IP:0\n' } : undefined),
+    })
+    expect(result.code).toBe(2)
+    expect(result.output()).toMatch(
+      /Docker runs mailpit without publishing its port on 127\.0\.0\.1/,
+    )
+    expect(result.output()).not.toMatch(/── Ready/)
+  })
+})

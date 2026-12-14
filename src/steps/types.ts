@@ -127,6 +127,12 @@ export interface Step {
   readonly needs: (options: ProjectOptions) => readonly StepId[]
   /** `false` when the options do not ask for this step (e.g. git with `--no-git`). */
   readonly applies: (options: ProjectOptions) => boolean
+  /**
+   * `true` when the step must run on every setup, even after it was done once, because what it
+   * ensures can be undone outside setup (Docker mode: `node strut services:down` stops the
+   * containers, acceptance D-08). Such a step must be idempotent. Default: run once.
+   */
+  readonly everyRun?: (options: ProjectOptions) => boolean
   readonly run: (context: StepContext) => Promise<StepOutcome>
 }
 

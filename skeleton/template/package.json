@@ -17,8 +17,8 @@
     "dev": "node strut dev",
     "build": "node strut build",
     "start": "node strut start",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "test": "node strut npm exec --no -- vitest run",
+    "typecheck": "node strut npm exec --no -- tsc --noEmit",
     "setup": "node strut setup",
     "strut": "node strut"
   },

@@ -149,7 +149,10 @@ describe('generated files', () => {
     const init = file(project, 'docker/initdb/create-roles.sh')
     expect(init).toMatch(/CREATE ROLE :"app" LOGIN NOSUPERUSER NOBYPASSRLS/)
     expect(init).toMatch(/CREATE DATABASE :"test_db" OWNER :"owner"/)
-    expect(file(project, 'docker/compose.yaml')).not.toMatch(/POSTGRES_USER:/)
+    // The image's superuser stays "postgres" (named only so db:shell finds it, D-09): neither the
+    // app role nor the owner role is ever the superuser.
+    const users = [...file(project, 'docker/compose.yaml').matchAll(/POSTGRES_USER: (.*)/g)]
+    expect(users.map((match) => match[1])).toEqual(['postgres'])
   })
 
   it('creates a test database next to the dev one', () => {
@@ -183,7 +186,9 @@ describe('generated files', () => {
         build: 'node strut build',
         // INSTALLER.md §5 bug 4: the framework never writes build/server.js.
         start: 'node strut start',
-        test: 'vitest run',
+        // Through strut.js, so in Docker mode Vitest runs in the container (skeleton#15, D-05).
+        test: 'node strut npm exec --no -- vitest run',
+        typecheck: 'node strut npm exec --no -- tsc --noEmit',
         setup: 'node strut setup',
         strut: 'node strut',
       },
@@ -316,12 +321,39 @@ describe('Docker mode files (everything in containers, like Sail)', () => {
     expect(compose).toMatch(/^ {2}mailpit:\n {4}image: axllent\/mailpit:v1\.33$/m)
     expect(compose).toMatch(/- node-modules:\/app\/node_modules/)
     expect(compose).toMatch(/- \.\.:\/app/)
-    expect(compose).toMatch(/env_file: \.\.\/\.env/)
     expect(compose).toMatch(/user: "\$\{STRUT_UID:-1000\}:\$\{STRUT_GID:-1000\}"/)
     expect(compose).toMatch(/STRUTVANE_IN_CONTAINER: "1"/)
     expect(compose).toMatch(/CHOKIDAR_USEPOLLING: "1"/)
     expect(compose).toMatch(/condition: service_healthy/)
     expect(compose).not.toMatch(/build:|Dockerfile/) // nothing baked into an image
+  })
+
+  it('does not copy .env into the app container, so a later .env edit takes effect (D-06)', () => {
+    for (const database of ['mysql', 'postgres', 'sqlite'] as const) {
+      const compose = file(
+        renderProject(options({ database, docker: true, features: ['redis', 'search'] })),
+        'docker/compose.yaml',
+      )
+      // The app service block: its line and every deeper-indented line after it.
+      const app = compose.match(/^ {2}app:\n(?:(?: {4,}.*)?\n)*/m)?.[0] ?? ''
+      expect(app, database).toMatch(/image: node:24/)
+      expect(app, database).not.toMatch(/env_file/)
+      // The container still gets what it needs before the framework reads /app/.env.
+      expect(app, database).toMatch(/STRUTVANE_IN_CONTAINER: "1"/)
+      expect(app, database).toMatch(/STRUT_WATCH_POLLING: "1"/)
+      expect(app, database).toMatch(/APP_HOST: 0\.0\.0\.0/)
+      // No .env key (secret or not) is copied into the app's environment.
+      expect(app, database).not.toMatch(/\$\{(DB_|APP_KEY|MAIL_|REDIS_|MEILI)/)
+      // Nowhere else in the file either: only the database service interpolates its own keys.
+      expect(compose, database).not.toMatch(/env_file/)
+    }
+  })
+
+  it('names the Mailpit port key in the committed README, never a number setup may change (D-15)', () => {
+    const readme = file(renderProject(options({ docker: true })), 'README.md')
+    expect(readme).toMatch(/## Docker mode/)
+    expect(readme).toMatch(/FORWARD_MAILPIT_PORT/)
+    expect(readme).not.toMatch(/8025/)
   })
 
   it('publishes every port on 127.0.0.1 only (app, database, Mailpit inbox; never SMTP)', () => {

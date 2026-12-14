@@ -5,14 +5,27 @@ A [Strutvane](https://github.com/vishwajit-vm/strutvane) app: TypeScript, MVC, i
 ## The commands you need
 
 ```text
-npm run dev                  start the app on http://localhost:3000 (APP_PORT in .env)
+npm run dev                  start the app at APP_URL (port APP_PORT in .env)
 node strut list              every project command (make:migration, migrate, db:seed, route:list, ...)
 npm test                     run the tests (Vitest)
+npm run typecheck            check the types (tsc)
 npm run setup                after git clone, or to finish a setup that stopped
 ```
 
+The address and ports come from `.env`, never from this file: `APP_URL` and `APP_PORT` for the app
+(3000 unless setup found it taken). The summary at the end of setup prints the ones it chose.
+
 `node strut <command>` is the project CLI (Laravel's `php artisan`). It works the same in PowerShell, cmd,
 bash and zsh, with no `--` before flags.
+<!-- @strut:if docker is true -->
+
+With Docker, `node strut` runs each command inside the app container, `npm test` and
+`npm run typecheck` included. A variable that a flag names (`--password-env ADMIN_PASSWORD`) is
+copied from your terminal into the container, never the rest of your environment. Starting
+`npm run dev` again stops a dev server still running in the container from a closed terminal. The
+mail inbox is on `FORWARD_MAILPIT_PORT` and a MySQL or PostgreSQL database on `FORWARD_DB_PORT`
+(both in `.env`).
+<!-- @strut:endif -->
 
 ## Adding a table
 
