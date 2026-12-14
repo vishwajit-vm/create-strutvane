@@ -348,8 +348,12 @@ function readme(skeleton: string, options: ProjectOptions): string {
         '',
         '## Docker mode',
         '',
+        // No port number here (acceptance D-15): this README is committed, while setup picks free
+        // ports per computer and writes them to .env, so a number in it would be wrong on the
+        // next clone. The summary at the end of setup prints the inbox address it chose.
         'Everything runs in containers (like Laravel Sail): the app on node:24, the database and Mailpit',
-        '(inbox: http://localhost:8025). `node strut <command>` on your computer runs the command inside the',
+        '(its inbox is on the port `FORWARD_MAILPIT_PORT` in `.env`; setup prints the address at the end).',
+        '`node strut <command>` on your computer runs the command inside the',
         'app container, so the commands above work the same: `npm run dev`, `migrate` and every other',
         'command run in the container. Your computer only needs Node to run the small `strut.js` forwarder.',
         '',

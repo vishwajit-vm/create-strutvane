@@ -27,12 +27,19 @@ Docker-mode retry-loop report. Changeset `acceptance-0-5-1.md` (patch), `changes
   MEILISEARCH_HOST in .env; Ready box says how to switch CACHE_STORE to redis. **D-16** unknown
   `--features` lists the pickable ids. **D-21** unfinished box explains npm's "npm error code 2".
 
+- **2026-12-14: skeleton re-vendored** at 9010c51 (skeleton#15: D-01 `--<word>-env` forwarding,
+  D-04 left-over server stopped, D-05 `test`/`typecheck` through `node strut`, db:shell as the
+  DB owner via STRUT_DB_OWNER/STRUT_DB_OWNER_PASSWORD/STRUT_DB_NAME, which the Postgres service
+  already passes; MySQL uses MYSQL_ROOT_PASSWORD/MYSQL_DATABASE). **D-06** no `env_file` on the
+  app service (the framework loads `/app/.env` itself; compose interpolation uses `--env-file`).
+  **D-15** installer README section names `FORWARD_MAILPIT_PORT` (tests in
+  `env-and-templates.test.ts`). **Search engine** (coordinator, after strutvane-search#5): catalogue
+  text names the database default; meilisearch container + MEILISEARCH_HOST only with
+  `search.engine=meilisearch`; `--engine <picked>` to search's installer, none when unpicked
+  (`acceptance-0-5-1.test.ts`). Hub catalogue tool: same description change needed. Acceptance from the packed tarball:
+  hub `packages/_work/_acceptance/ACCEPTANCE-2026-12-14-installer.md`.
+
 ## Not here (other repos)
-- **skeleton** (`template/strut.js`, `package.json`, README): D-01 forward `--password-env`
-  names with `-e NAME`; D-04 stop the in-container dev server with the forwarder (or say
-  `services:down` in the port-in-use hint); D-05 `test`/`typecheck` through the container in
-  Docker mode; D-09 make `DB_SHELL.pgsql` explicit (`-U postgres "$PGDATABASE"`); D-15 README
-  ports. Then `npm run vendor:skeleton` here.
 - **framework**: D-14 print APP_URL instead of 0.0.0.0 in containers.
 - **auth**: N-17 `tenant:*` commands are registered even with `teams: false` (the installer
   writes `teams: false` correctly); D-12 bind `SocialAccountsToken` when auth is present (or

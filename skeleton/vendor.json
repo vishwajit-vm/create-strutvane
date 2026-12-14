@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/vishwajit-vm/strutvane-skeleton",
-  "ref": "c48511e279e5106d326516a354a60a744b7d6fec",
-  "commit": "c48511e279e5106d326516a354a60a744b7d6fec",
+  "ref": "9010c510deeae88846ea00dea5b95ae2daa611e3",
+  "commit": "9010c510deeae88846ea00dea5b95ae2daa611e3",
   "files": [
     {
       "path": "LICENSE",
@@ -11,7 +11,7 @@
     {
       "path": "skeleton.json",
       "stored": "skeleton.json",
-      "blob": "59855bcbe21ead1669645cbb5413a240c66c9741"
+      "blob": "571255adc0423b363c1a25cc7f307ea044102a5d"
     },
     {
       "path": "src/manifest.ts",
@@ -96,7 +96,7 @@
     {
       "path": "template/README.md",
       "stored": "template/README.md",
-      "blob": "caf9ff30438810d4a7cb0b5974343af901b930c5"
+      "blob": "b52c6a21d93bd9df3c0cb2fef913672d165611ba"
     },
     {
       "path": "template/.gitignore",
@@ -261,7 +261,7 @@
     {
       "path": "template/package.json",
       "stored": "template/package.json",
-      "blob": "418f06e3029cfd3be54fc6fa96c9921c5f81e827"
+      "blob": "85189194c1d4f03ec99171b3e8c5359eb19e37b6"
     },
     {
       "path": "template/public/robots.txt",
@@ -336,7 +336,7 @@
     {
       "path": "template/strut.js",
       "stored": "template/strut.js",
-      "blob": "63adf6ec77ad7d05b8d7ce76694ecdac5b2b30d2"
+      "blob": "df0259ae97a064c966e54d30647ee2ce732b609c"
     },
     {
       "path": "template/tsconfig.json",

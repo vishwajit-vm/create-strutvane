@@ -389,8 +389,9 @@ function redis(options: ProjectOptions): EnvSection {
 }
 
 /**
- * Docker mode with `@strutvane/search` picked: its default engine, Meilisearch, is the
- * `meilisearch` service (acceptance D-11). Written before the add-on's installer runs, which keeps
+ * Docker mode with `@strutvane/search` and the Meilisearch engine picked: the `meilisearch`
+ * service (acceptance D-11). Never set otherwise: search 0.1.1+ reads a set `MEILISEARCH_HOST` as
+ * "use Meilisearch", and its default is the database engine. Written before the add-on's installer runs, which keeps
  * an existing key, so the app reaches the container instead of 127.0.0.1 (the app itself).
  * Without Docker the add-on writes its own keys.
  */

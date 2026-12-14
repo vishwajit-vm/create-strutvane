@@ -15,7 +15,8 @@
  *   so logs are stable);
  * - `--yes` takes each installer's defaults instead of waiting on a prompt nobody sees;
  * - answers the installer understands are passed as its own flags (social login: `--providers`,
- *   acceptance D-12, where `--social github` gave a Google-only config).
+ *   acceptance D-12, where `--social github` gave a Google-only config; search: `--engine`, only
+ *   when the engine was picked, so search's own default, the database, applies otherwise).
  *
  * The core train (framework, auth, ui, the designs) is never listed: setup wires it itself.
  *
@@ -51,5 +52,21 @@ export function addOnInstalls(options: ProjectOptions): AddOnInstall[] {
 function installerFlags(name: string, options: ProjectOptions): string[] {
   if (name === '@strutvane/social-login' && options.social.length > 0)
     return ['--providers', options.social.join(',')]
+  const engine = searchEngine(options)
+  if (name === '@strutvane/search' && engine !== undefined) return ['--engine', engine]
   return []
+}
+
+/**
+ * The search engine picked for `@strutvane/search` (its `engine` follow-up), or undefined when
+ * nobody picked one. Undefined leaves the choice to the add-on: since search 0.1.1 that is its
+ * zero-setup `database` engine, unless `MEILISEARCH_HOST` is set. So the installer never sets
+ * `MEILISEARCH_HOST` or starts a Meilisearch container unless Meilisearch was really chosen.
+ *
+ * @example
+ * searchEngine(resolveOptions({ features: ['search'], featureOptions: { 'search.engine': 'meilisearch' } }, cwd)) // 'meilisearch'
+ * searchEngine(resolveOptions({ features: ['search'] }, cwd)) // undefined
+ */
+export function searchEngine(options: ProjectOptions): string | undefined {
+  return options.featureOptions['search.engine']
 }

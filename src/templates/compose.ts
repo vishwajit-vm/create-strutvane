@@ -13,15 +13,22 @@
  *   do not cross Windows/macOS bind mounts reliably.
  * - `db`: MySQL 8.4 (default) or PostgreSQL 18; absent for SQLite (a file in the project).
  * - `mailpit`: catches every email the app sends; inbox at http://localhost:8025.
- * - `redis` / `meilisearch`: only when `@strutvane/redis` / `@strutvane/search` is picked
+ * - `redis` / `meilisearch`: only when `@strutvane/redis` / `@strutvane/search` with the
+ *   Meilisearch engine is picked
  *   (acceptance D-11: inside the app container 127.0.0.1 is the app itself, so those add-ons had
  *   nothing to talk to). Private to the compose network: no published port, so no password is
  *   needed on this machine; `.env` points the add-ons at them (`REDIS_HOST=redis`, ...).
  *
  * Rules (security review F-19/F-20, user brief):
  * - every published port is bound to 127.0.0.1;
- * - secrets come only from `.env` (`env_file` for the app, `${VAR:?}` for the database); nothing is
- *   baked into an image, and no password is ever on a command line;
+ * - secrets come only from `.env` (the app reads `/app/.env` itself; `${VAR:?}` for the
+ *   database); nothing is baked into an image, and no password is ever on a command line;
+ * - no `env_file` on the app (acceptance D-06): compose would copy `.env` into the container's
+ *   environment once, at creation, and the real environment wins over `.env` (Laravel's rule), so
+ *   a later edit of `.env` did nothing until the container was recreated. The framework and
+ *   strut.js read `/app/.env` on every start instead; `environment:` holds only what the
+ *   container itself needs, and compose's own `${VAR}` interpolation reads `.env` through
+ *   strut.js's `--env-file`;
  * - health checks on every service with state, so `docker compose up -d --wait` returns only
  *   when the database really accepts connections (init scripts included);
  * - the app runs as `${STRUT_UID}:${STRUT_GID}` (the host user on Linux), never as root;
@@ -29,6 +36,7 @@
  *
  * @module
  */
+import { searchEngine } from '../add-ons.ts'
 import { sqlIdentifier, testDatabaseName } from '../names.ts'
 import { answersOf, type ProjectOptions } from '../options.ts'
 import { projectPackages } from '../question-registry.ts'
@@ -56,7 +64,10 @@ export const IMAGES: Readonly<{
 export interface ServiceContainers {
   /** `@strutvane/redis` is picked: a `redis` service, `REDIS_HOST=redis`. */
   readonly redis: boolean
-  /** `@strutvane/search` is picked: a `meilisearch` service (its default engine). */
+  /**
+   * `@strutvane/search` is picked WITH the Meilisearch engine: a `meilisearch` service. Search's
+   * default engine is the database (no server), so picking search alone starts nothing.
+   */
   readonly meilisearch: boolean
 }
 
@@ -71,7 +82,7 @@ export function serviceContainers(options: ProjectOptions): ServiceContainers {
   const packages = options.docker ? projectPackages(answersOf(options)) : []
   return {
     redis: packages.includes('@strutvane/redis'),
-    meilisearch: packages.includes('@strutvane/search'),
+    meilisearch: packages.includes('@strutvane/search') && searchEngine(options) === 'meilisearch',
   }
 }
 
@@ -131,7 +142,6 @@ function app(dependsOn: string): string {
     user: "\${STRUT_UID:-1000}:\${STRUT_GID:-1000}"
     init: true # stops in a second instead of ten (PID 1 forwards signals)
     command: ["sleep", "infinity"]
-    env_file: ../.env
     environment:
       STRUTVANE_IN_CONTAINER: "1" # strut.js runs commands here instead of forwarding again
       APP_HOST: 0.0.0.0 # listen on the container network; the host side is 127.0.0.1 only

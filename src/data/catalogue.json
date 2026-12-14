@@ -1793,7 +1793,7 @@
     {
       "id": "search",
       "name": "Search",
-      "description": "Meilisearch or Typesense search across your models",
+      "description": "Search: the database (no server), Meilisearch or Typesense",
       "category": "data",
       "popular": true,
       "published": true,

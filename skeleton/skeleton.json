@@ -308,7 +308,11 @@
       { "name": "vitest", "value": "5.1.0", "when": { "testing": { "not": ["none"] } } }
     ],
     "scripts": [
-      { "name": "test", "value": "vitest run", "when": { "testing": { "not": ["none"] } } }
+      {
+        "name": "test",
+        "value": "node strut npm exec --no -- vitest run",
+        "when": { "testing": { "not": ["none"] } }
+      }
     ]
   },
   "installerFiles": [

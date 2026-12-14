@@ -11,6 +11,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { addOnInstalls } from '../src/add-ons.ts'
 import { parseEnv } from '../src/env-file.ts'
 import { unfinishedLines } from '../src/finish.ts'
 import { DEFAULTS, OptionsError, resolveOptions } from '../src/options.ts'
@@ -122,12 +123,58 @@ describe('D-11: add-ons that need a server get one in Docker mode', () => {
     expect(serviceContainers(options({ docker: true, cache: 'redis' })).redis).toBe(true)
   })
 
-  it('Search picked: a meilisearch service with its own volume, and MEILISEARCH_HOST', () => {
+  it('Search picked alone: no Meilisearch container and no MEILISEARCH_HOST (search defaults to the database)', () => {
     const picked = { docker: true, database: 'mysql', features: ['search'] } as const
-    const compose = renderCompose(options(picked))
+    expect(serviceContainers(options(picked))).toEqual({ redis: false, meilisearch: false })
+    expect(renderCompose(options(picked))).not.toMatch(/meilisearch/)
+    // A set MEILISEARCH_HOST would make search 0.1.1+ pick Meilisearch instead of the database.
+    expect(parseEnv(file(picked, '.env')).has('MEILISEARCH_HOST')).toBe(false)
+    // And its installer gets no --engine, so the add-on's own default applies.
+    expect(
+      addOnInstalls(options(picked)).find((a) => a.name === '@strutvane/search')?.flags,
+    ).toEqual([])
+  })
+
+  it('Search with the Meilisearch engine: a meilisearch service with its own volume, MEILISEARCH_HOST and --engine', () => {
+    // The live catalogue's search entry has no engine question yet; the preview one does (the
+    // answer reaches the options as search.engine either way).
+    const picked = {
+      ...options({ docker: true, database: 'mysql', features: ['search'] }),
+      featureOptions: { 'search.engine': 'meilisearch' },
+    }
+    expect(serviceContainers(picked)).toEqual({ redis: false, meilisearch: true })
+    const compose = renderCompose(picked)
     expect(compose).toMatch(/\n {2}meilisearch:\n {4}image: getmeili\/meilisearch:v1\.16\n/)
     expect(compose).toMatch(/\n {2}meilisearch-data:\n/)
-    expect(parseEnv(file(picked, '.env')).get('MEILISEARCH_HOST')).toBe('http://meilisearch:7700')
+    const env = renderProject(picked).find((f) => f.path === '.env')?.content ?? ''
+    expect(parseEnv(env).get('MEILISEARCH_HOST')).toBe('http://meilisearch:7700')
+    expect(addOnInstalls(picked).find((a) => a.name === '@strutvane/search')?.flags).toEqual([
+      '--engine',
+      'meilisearch',
+    ])
+  })
+
+  it('Search with the database or Typesense engine: no Meilisearch container', () => {
+    for (const engine of ['database', 'typesense']) {
+      const picked = {
+        ...options({ docker: true, database: 'postgres', features: ['search'] }),
+        featureOptions: { 'search.engine': engine },
+      }
+      expect(serviceContainers(picked).meilisearch, engine).toBe(false)
+      expect(addOnInstalls(picked).find((a) => a.name === '@strutvane/search')?.flags).toEqual([
+        '--engine',
+        engine,
+      ])
+    }
+  })
+
+  it('the catalogue says search works without a server (the database engine)', () => {
+    const catalogue = JSON.parse(
+      readFileSync(join(import.meta.dirname, '..', 'src', 'data', 'catalogue.json'), 'utf8'),
+    ) as { entries: { id: string; description: string }[] }
+    const search = catalogue.entries.find((entry) => entry.id === 'search')
+    expect(search?.description).toMatch(/database \(no server\)/)
+    expect(search?.description.length).toBeLessThanOrEqual(60) // one picker line, never shortened
   })
 
   it('the add-on services publish no port (the compose network only)', () => {
