@@ -228,7 +228,7 @@ export function describeCall(spec: CommandSpec): string {
   if (args[0] === 'strut.js') return `strut ${args[1] ?? ''}`
   const first =
     args[0] === 'compose'
-      ? `compose ${args.find((a) => ['up', 'down', 'logs'].includes(a)) ?? args[1] ?? ''}`
+      ? `compose ${args.find((a) => ['up', 'down', 'logs', 'port'].includes(a)) ?? args[1] ?? ''}`
       : (args[0] ?? '')
   return `${spec.command} ${first}`.trim()
 }

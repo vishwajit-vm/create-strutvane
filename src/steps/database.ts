@@ -21,6 +21,7 @@ import { parseEnv, setEnvValue } from '../env-file.ts'
 import { DATABASE_LABELS } from '../options.ts'
 import { pickFreePort } from '../ports.ts'
 import { lastLines } from '../spawn.ts'
+import { serviceContainers } from '../templates/compose.ts'
 import { compose, composeArgs } from './compose.ts'
 import { envValue, readEnvFile, writeEnvFile } from './env-io.ts'
 import { connectionProblem, createDatabaseSql, readEnvelope } from './own-server-check.ts'
@@ -265,10 +266,48 @@ async function startContainers(context: StepContext): Promise<StepOutcome> {
   if (problem !== undefined) return problem
   writeHostUser(context)
   if (context.options.database === 'sqlite') createSqliteFile(context)
-  // The ports step checked the ports a moment ago, but another program (or another installer
-  // started at the same time) can take one before Docker binds it. Each time Docker names a taken
-  // port, move just that one to a fresh free port and try again, a few times.
-  let result = await compose(context, ['up', '-d', '--wait', '--wait-timeout', '180'])
+  const started = await upWithPortRetries(context, [])
+  if (started !== undefined) return started
+  // Acceptance 2026-12-14: `services:up` failed on a port another program had taken, which left
+  // the db container "Created" with that binding; the next `up` started it WITHOUT publishing the
+  // port, exit 0, so setup said Ready while 127.0.0.1:FORWARD_DB_PORT was another program's
+  // database. So every published port is checked, and a container that lost its binding is
+  // recreated (through the same port retries, as the port may still be taken).
+  const unbound = await unboundServices(context)
+  if (unbound.length > 0) {
+    context.reporter.warn(
+      `Docker started ${unbound.join(', ')} without its published port (left from an earlier failed start); recreating it.`,
+    )
+    const recreated = await upWithPortRetries(context, ['--force-recreate', ...unbound])
+    if (recreated !== undefined) return recreated
+    const still = await unboundServices(context)
+    if (still.length > 0) {
+      return failed(
+        'command-failed',
+        `Docker runs ${still.join(', ')} without publishing its port on 127.0.0.1.`,
+        `Recreate the containers: node strut services:down, then npm run setup  (full log: ${context.logFile})`,
+        [],
+      )
+    }
+  }
+  return {
+    status: 'done',
+    message: `Containers running and healthy (${serviceNames(context).join(', ')})`,
+  }
+}
+
+/**
+ * `compose up -d --wait [extra]`. The ports step checked the ports a moment ago, but another
+ * program (or another installer started at the same time) can take one before Docker binds it.
+ * Each time Docker names a taken port, move just that one to a fresh free port and try again, a
+ * few times. Undefined when the containers are up; else the failure to report.
+ */
+async function upWithPortRetries(
+  context: StepContext,
+  extra: readonly string[],
+): Promise<StepOutcome | undefined> {
+  const up = ['up', '-d', '--wait', '--wait-timeout', '180', ...extra]
+  let result = await compose(context, up)
   let lastTaken = ''
   for (
     let attempt = 2;
@@ -282,7 +321,7 @@ async function startContainers(context: StepContext): Promise<StepOutcome> {
         `Port ${move.from} was taken by another program while the containers started; using ${move.to} instead (try ${attempt} of ${MAX_PORT_ATTEMPTS}).`,
       )
     }
-    result = await compose(context, ['up', '-d', '--wait', '--wait-timeout', '180'])
+    result = await compose(context, up)
   }
   if (result.code !== 0 && PORT_TAKEN.test(result.output)) {
     const named =
@@ -304,8 +343,61 @@ async function startContainers(context: StepContext): Promise<StepOutcome> {
       lastLines(result.output, 15),
     )
   }
-  const services = context.options.database === 'sqlite' ? 'app, mailpit' : 'app, db, mailpit'
-  return { status: 'done', message: `Containers running and healthy (${services})` }
+  return undefined
+}
+
+/** Each published port: the compose service, its port inside the container, and the .env key. */
+function publishedPorts(
+  context: StepContext,
+): { service: string; containerPort: string; key: (typeof PUBLISHED_PORT_KEYS)[number] }[] {
+  const app = envValue(context.directory, 'APP_PORT') ?? ''
+  const database = context.options.database
+  return [
+    { service: 'app', containerPort: app, key: 'APP_PORT' },
+    ...(database === 'sqlite'
+      ? []
+      : [
+          {
+            service: 'db',
+            containerPort: database === 'postgres' ? '5432' : '3306',
+            key: 'FORWARD_DB_PORT' as const,
+          },
+        ]),
+    { service: 'mailpit', containerPort: '8025', key: 'FORWARD_MAILPIT_PORT' },
+  ]
+}
+
+/**
+ * The services whose port is not published where `.env` says (`docker compose port` must answer
+ * `127.0.0.1:<port>`; a container started without its binding answers "invalid IP:0").
+ *
+ * @example
+ * await unboundServices(context) // ['db'] when the db container lost its 127.0.0.1:3306 binding
+ */
+export async function unboundServices(context: StepContext): Promise<string[]> {
+  const unbound: string[] = []
+  for (const port of publishedPorts(context)) {
+    const expected = `127.0.0.1:${envValue(context.directory, port.key) ?? ''}`
+    const result = await compose(context, ['port', port.service, port.containerPort])
+    const answer = result.output.trim().split(/\r?\n/).at(-1)?.trim() ?? ''
+    if (result.code !== 0 || answer !== expected) unbound.push(port.service)
+  }
+  return unbound
+}
+
+/**
+ * The compose services setup started, in the compose file's order, for the step's message
+ * (acceptance 2026-12-14: it said "app, db, mailpit" while a redis container ran too).
+ */
+function serviceNames(context: StepContext): string[] {
+  const extra = serviceContainers(context.options)
+  return [
+    'app',
+    ...(context.options.database === 'sqlite' ? [] : ['db']),
+    'mailpit',
+    ...(extra.redis ? ['redis'] : []),
+    ...(extra.meilisearch ? ['meilisearch'] : []),
+  ]
 }
 
 /**

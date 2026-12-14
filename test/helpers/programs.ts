@@ -4,6 +4,9 @@
  *
  * @module
  */
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseEnv } from '../../src/env-file.ts'
 import type { CommandSpec } from '../../src/spawn.ts'
 import { MUST_BE_IGNORED } from '../../src/steps/git.ts'
 import { type FakeAnswer, fakeSpawner } from './fakes.ts'
@@ -43,6 +46,8 @@ function success(spec: CommandSpec): FakeAnswer {
       output: 'Migrations run (3 new, 3 total)\nAdmin created: admin@acme.test\nDatabase seeded\n',
     }
   if (program === 'docker' && spec.args[0] === 'info') return { output: '29.8.2 linux\n' }
+  if (program === 'docker' && spec.args[0] === 'compose' && spec.args.includes('port'))
+    return publishedPort(spec)
   if (program === 'git') {
     const [command, flag] = spec.args
     if (command === 'rev-parse' && flag === '--show-toplevel')
@@ -52,6 +57,19 @@ function success(spec: CommandSpec): FakeAnswer {
       return { output: '.env.example\npackage.json\npackage-lock.json\nstrut.js\n' }
   }
   return undefined
+}
+
+/**
+ * What `docker compose port <service> <port>` prints when the port is published where `.env` says:
+ * `127.0.0.1:<port>` (the database step checks every published port after `up`).
+ */
+function publishedPort(spec: CommandSpec): FakeAnswer {
+  const service = spec.args[spec.args.indexOf('port') + 1]
+  const key =
+    service === 'app' ? 'APP_PORT' : service === 'db' ? 'FORWARD_DB_PORT' : 'FORWARD_MAILPIT_PORT'
+  const file = join(spec.cwd, '.env')
+  const env = existsSync(file) ? parseEnv(readFileSync(file, 'utf8')) : new Map<string, string>()
+  return { output: `127.0.0.1:${env.get(key) ?? ''}\n` }
 }
 
 /**

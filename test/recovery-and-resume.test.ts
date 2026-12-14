@@ -687,3 +687,47 @@ describe('Docker mode: setup always brings the containers up (D-08)', () => {
     expect(again.world.calls.map(describeCall).some((call) => call.includes('compose'))).toBe(false)
   })
 })
+
+describe('the Docker database step names every container it started (2026-12-14)', () => {
+  it('lists redis next to app, db and mailpit when Redis is picked', async () => {
+    const withRedis = await create(['--yes', '--features', 'redis'], {})
+    expect(withRedis.code).toBe(0)
+    expect(withRedis.output()).toMatch(/Containers running and healthy \(app, db, mailpit, redis\)/)
+    const plain = await create(['--yes'], {})
+    expect(plain.output()).toMatch(/Containers running and healthy \(app, db, mailpit\)/)
+  })
+})
+
+describe('a container Docker started without its published port (2026-12-14)', () => {
+  // Seen for real: a failed `services:up` (port taken) left the db container "Created"; the next
+  // `up` started it without publishing 127.0.0.1:3306, exit 0, and setup said Ready.
+  const isPort = (args: readonly string[], service: string) =>
+    args.includes('port') && args[args.indexOf('port') + 1] === service
+
+  it('recreates that service, then reports Ready', async () => {
+    let checks = 0
+    const result = await create(['--yes'], {
+      docker: (spec) =>
+        isPort(spec.args, 'db') && ++checks === 1 ? { output: 'invalid IP:0\n' } : undefined,
+    })
+    expect(result.code).toBe(0)
+    expect(result.output()).toMatch(
+      /Docker started db without its published port \(left from an earlier failed start\); recreating it\./,
+    )
+    const ups = result.world.calls.filter((call) => call.args.includes('up'))
+    expect(ups).toHaveLength(2)
+    expect(ups[1]?.args.slice(-2)).toEqual(['--force-recreate', 'db'])
+    expect(result.output()).toMatch(/Containers running and healthy \(app, db, mailpit\)/)
+  })
+
+  it('never says Ready while a port stays unpublished', async () => {
+    const result = await create(['--yes'], {
+      docker: (spec) => (isPort(spec.args, 'mailpit') ? { output: 'invalid IP:0\n' } : undefined),
+    })
+    expect(result.code).toBe(2)
+    expect(result.output()).toMatch(
+      /Docker runs mailpit without publishing its port on 127\.0\.0\.1/,
+    )
+    expect(result.output()).not.toMatch(/── Ready/)
+  })
+})

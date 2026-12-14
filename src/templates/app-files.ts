@@ -54,6 +54,11 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
+    // A feature test migrates the test database in beforeAll (tests/support/test-database.ts). The
+    // first run applies every migration, which on MySQL in Docker takes longer than Vitest's 10 s
+    // default; a hook cut off there leaves a half-applied migration (MySQL commits each schema
+    // change on its own). Two minutes covers a slow first run; a normal run takes seconds.
+    hookTimeout: 120_000,
   },
 })
 `

@@ -36,7 +36,10 @@ Docker-mode retry-loop report. Changeset `acceptance-0-5-1.md` (patch), `changes
   `env-and-templates.test.ts`). **Search engine** (coordinator, after strutvane-search#5): catalogue
   text names the database default; meilisearch container + MEILISEARCH_HOST only with
   `search.engine=meilisearch`; `--engine <picked>` to search's installer, none when unpicked
-  (`acceptance-0-5-1.test.ts`). Hub catalogue tool: same description change needed. Acceptance from the packed tarball:
+  (`acceptance-0-5-1.test.ts`). Hub catalogue tool: same description change needed. **From the 2026-12-14 proof run:**
+  I-01 `hookTimeout: 120_000` in the generated vitest.config.ts; I-02 containers line names
+  redis/meilisearch; I-03 published ports verified after `up` (`unboundServices`), unbound
+  container recreated (`recovery-and-resume.test.ts`). Acceptance from the packed tarball:
   hub `packages/_work/_acceptance/ACCEPTANCE-2026-12-14-installer.md`.
 
 ## Not here (other repos)

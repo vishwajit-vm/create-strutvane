@@ -37,6 +37,10 @@ describe('CI mode (--yes and flags)', () => {
       'docker info',
       'docker compose version',
       'docker compose up',
+      // Every published port really is published (acceptance 2026-12-14): app, db, mailpit.
+      'docker compose port',
+      'docker compose port',
+      'docker compose port',
       'app: chown 1000:1000',
       'app: npm install',
       'app: strut auth:migration', // auth's migrations first: the admin seeder needs its tables

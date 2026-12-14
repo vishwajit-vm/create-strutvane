@@ -235,3 +235,13 @@ describe('D-21 and the retry loop: the installer says what its outcome means', (
     )
   })
 })
+
+describe('2026-12-14 acceptance: npm test on a fresh MySQL app in Docker', () => {
+  it('gives the test-database migration in beforeAll two minutes, not Vitest default 10 s', () => {
+    // The first `npm test` migrates the whole test database in beforeAll; on MySQL in Docker it
+    // took about 20 s, so the 10 s default cut it off half-way (and MySQL keeps the half).
+    const config = file({ docker: true, database: 'mysql' }, 'vitest.config.ts')
+    expect(config).toMatch(/\n {4}hookTimeout: 120_000,\n/)
+    expect(config).toMatch(/include: \['tests\/\*\*\/\*\.test\.ts'\]/)
+  })
+})
