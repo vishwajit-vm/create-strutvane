@@ -1,5 +1,15 @@
 # create-strutvane
 
+## 0.5.2
+
+### Patch Changes
+
+- Fixes from the 2026-12-14 Docker-mode run in a folder that had held an earlier `my-app` (I-04, I-05, I-06):
+  
+  - **A new project never adopts an earlier project's Docker data (I-04).** Docker names volumes after the project (`my-app_node-modules`, `my-app_db-data`), and they outlive a deleted folder, so a new `my-app` mounted the old ones: npm said "up to date" over framework 0.5.1 and the old MySQL data kept passwords the new `.env` did not have. Before the containers first start for a new `.env` (a new project, a fresh clone, a restored `.env`), setup now lists the containers and volumes Docker holds under that name. In a terminal it shows exactly what it found and asks: remove it (the default), use a different project name, or stop. With `--yes`, in CI or without a terminal it deletes nothing: the project gets the next free name (`my-app-2`) in `.env` (`COMPOSE_PROJECT_NAME`, which `node strut` and setup pass to every `docker compose` call), and the output says what was found and the `docker volume rm …` command that deletes it. Projects that already claimed their name are never checked again.
+  - **The installed Strutvane packages are checked after npm (I-04, I-06).** npm keeps any installed version that satisfies `^0.5.0`, and it had written `package-lock.json` from the old copy, so even a clean `npm ci` brought framework 0.5.1 back. Setup now compares the installed framework, auth, ui and designs with the releases this installer was built for (framework 0.5.4, auth 0.5.2, ui and designs 0.5.0) and updates any older one with `npm install <package>@^<minimum>`, which also rewrites `package.json` and the lockfile. The install line says what it updated (never "up to date" over an old copy); if a package is still too old, setup stops and names the Docker volume or folder to delete.
+  - **`npm run setup` checks finished steps whose result can vanish (I-05).** A removed `node_modules` volume (or folder) is noticed and the dependencies are installed again, instead of trusting `setup.json` and failing in `auth:migration` with "Dependencies are not installed yet". A database with no migrations run (a removed database volume) gets its migrations, seeders and first admin again.
+
 ## 0.5.1
 
 ### Patch Changes
