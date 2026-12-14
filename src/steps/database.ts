@@ -1,8 +1,9 @@
 /**
  * Step "database": make the database (and, in Docker mode, every container) ready.
  *
- * - **Docker mode:** check the docker CLI, the engine and Compose v2; write the host user id on
- *   Linux; then `docker compose ... up -d --wait` starts app, database and Mailpit. `--wait`
+ * - **Docker mode:** check the docker CLI, the engine and Compose v2; claim the Compose project
+ *   name for a new `.env` (leftover data of an earlier project with the same name is removed or
+ *   avoided, `docker-leftovers.ts`); write the host user id on Linux; then `docker compose ... up -d --wait` starts app, database and Mailpit. `--wait`
  *   returns only when the health checks pass. For SQLite the file is also created.
  * - **SQLite without Docker:** create `database/database.sqlite` (an empty file is a valid empty
  *   database).
@@ -23,6 +24,7 @@ import { pickFreePort } from '../ports.ts'
 import { lastLines } from '../spawn.ts'
 import { serviceContainers } from '../templates/compose.ts'
 import { compose, composeArgs } from './compose.ts'
+import { claimComposeName } from './docker-leftovers.ts'
 import { envValue, readEnvFile, writeEnvFile } from './env-io.ts'
 import { connectionProblem, createDatabaseSql, readEnvelope } from './own-server-check.ts'
 import { failed, type Step, type StepContext, type StepOutcome } from './types.ts'
@@ -264,6 +266,10 @@ export function takenPorts(output: string): number[] {
 async function startContainers(context: StepContext): Promise<StepOutcome> {
   const problem = await checkDocker(context)
   if (problem !== undefined) return problem
+  // A new .env must not start on an earlier project's volumes under the same Compose name
+  // (acceptance I-04): claimed once, before the first `up`, so our own volumes never count.
+  const leftovers = await claimComposeName(context)
+  if (leftovers !== undefined) return leftovers
   writeHostUser(context)
   if (context.options.database === 'sqlite') createSqliteFile(context)
   const started = await upWithPortRetries(context, [])

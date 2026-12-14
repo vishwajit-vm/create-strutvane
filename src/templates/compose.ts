@@ -90,6 +90,17 @@ export function serviceContainers(options: ProjectOptions): ServiceContainers {
 export const NODE_MODULES_VOLUME = 'node-modules'
 
 /**
+ * Every named volume a generated compose file can declare. Compose names each one
+ * `<project>_<key>` on the engine; the leftover check (`steps/docker-leftovers.ts`) looks for
+ * exactly these names too, in case a volume lost its compose labels.
+ */
+export const COMPOSE_VOLUME_KEYS: readonly string[] = Object.freeze([
+  NODE_MODULES_VOLUME,
+  'db-data',
+  'meilisearch-data',
+])
+
+/**
  * Every Docker file for these options, or an empty list without Docker.
  *
  * @example

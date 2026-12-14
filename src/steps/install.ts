@@ -1,6 +1,7 @@
 /**
  * Step "install": `npm ci --ignore-scripts` (shipped lockfile), run as `node <npm-cli.js> ci` with no
- * shell (Windows-safe), then `npm rebuild` for the allowlisted packages only.
+ * shell (Windows-safe), then a check that the Strutvane packages are not older than this installer
+ * needs (`installed-versions.ts`), then `npm rebuild` for the allowlisted packages only.
  *
  * Failure handling:
  * - network blips (ETIMEDOUT, ECONNRESET, EAI_AGAIN): one automatic retry;
@@ -17,6 +18,11 @@ import { NpmNotFoundError } from '../npm-cli.ts'
 import { lastLines } from '../spawn.ts'
 import { execInApp } from './compose.ts'
 import { envValue } from './env-io.ts'
+import {
+  ensureMinimumVersions,
+  installStillThere,
+  type StalePackage,
+} from './installed-versions.ts'
 import { failed, type Step, type StepContext, type StepOutcome } from './types.ts'
 
 /** What kind of npm failure the output shows. */
@@ -117,8 +123,18 @@ async function rebuildAllowed(context: StepContext, npmCli: string) {
   })
 }
 
-/** "added 12 packages" → "added 12 packages"; npm prints it on success. */
-function summary(output: string): string {
+/**
+ * "added 12 packages" → "added 12 packages"; npm prints it on success. When stale packages had to
+ * be moved up (acceptance I-04), that is what the message says, never npm's "up to date".
+ *
+ * @example
+ * summary('added 12 packages in 9s', []) // 'Dependencies installed with npm (added 12 packages)'
+ */
+export function summary(output: string, updated: readonly StalePackage[] = []): string {
+  if (updated.length > 0) {
+    const moved = updated.map((entry) => `${entry.name} from ${entry.installed}`).join(', ')
+    return `Dependencies installed with npm (updated stale ${moved})`
+  }
   const match = /added \d+ packages?|up to date/.exec(output)
   return match === null
     ? 'Dependencies installed with npm'
@@ -156,6 +172,9 @@ export const installStep: Step = {
   // In Docker mode npm runs inside the app container, so the containers must be up first.
   needs: (options) => (options.docker ? ['files', 'database'] : ['files']),
   applies: () => true,
+  // node_modules can vanish outside setup (a removed Docker volume, a deleted folder): checked on
+  // every resumed run instead of trusting setup.json (acceptance I-05).
+  stillDone: installStillThere,
   run: async (context) => {
     if (context.options.docker) {
       // The node_modules volume starts out owned by root; hand it to the app's user once.
@@ -181,8 +200,13 @@ export const installStep: Step = {
       }
     }
     if (result.code === 0) {
+      // npm keeps an installed version that satisfies the range, even one far older than this
+      // installer needs (a reused node_modules volume): check, and move those up by name.
+      const checked = await ensureMinimumVersions(context, npmCli)
+      if ('failure' in checked) return checked.failure
       const rebuild = await rebuildAllowed(context, npmCli)
-      if (rebuild.code === 0) return { status: 'done', message: summary(result.output) }
+      if (rebuild.code === 0)
+        return { status: 'done', message: summary(result.output, checked.updated) }
       return failed(
         'install-failed',
         `npm rebuild ${rebuildAllowlist(context.directory).join(' ')} failed (exit code ${rebuild.code}).`,

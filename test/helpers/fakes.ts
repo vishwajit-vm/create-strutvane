@@ -222,6 +222,8 @@ export function describeCall(spec: CommandSpec): string {
   const args = spec.args
   if (args[0] === 'compose' && args.includes('exec')) {
     const inside = args.slice(args.indexOf('app') + 1)
+    // The installed-versions probe (`node -e <script>`): its script is not a strut command.
+    if (inside[0] === 'node' && inside[1] === '-e') return 'app: node -e (installed versions)'
     return `app: ${inside[0] === 'node' ? `strut ${inside[2] ?? ''}` : `${inside[0] ?? ''} ${inside[1] ?? ''}`}`.trim()
   }
   if (args[0]?.endsWith('npm-cli.js') === true) return `npm ${args[1] ?? ''}`
