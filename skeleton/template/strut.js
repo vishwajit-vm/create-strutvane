@@ -13,25 +13,33 @@
 //   `db:shell` talk to the containers from this computer. A `--password-env NAME` style flag copies
 //   exactly that variable into the container; `dev` / `start` first stop a server left running
 //   there from a closed terminal;
+// - several projects on one computer (create-strutvane issue #20): every docker call names this
+//   project (`-p COMPOSE_PROJECT_NAME`) and refuses a name another project folder's containers
+//   use; `services:up`, `dev` and `start` check every published port first and move a taken one
+//   to a free port (saved in .env, printed); a second `dev` replaces only the server, never a
+//   container; `services:destroy` removes this project's containers, volumes and network only;
 // - the Sail-style pass-throughs `node strut npm|npx|node <args>` and `node strut shell`;
 // - everything else is a framework command: it runs the `strutvane` program of the installed
 //   @strutvane/framework (migrate, make:*, dev, list, ...). Arguments are passed as they are, with
 //   no shell in between, and the exit code comes back to you.
 //
 // From strutvane-skeleton (template/strut.js). You may change it; `npm run setup` never overwrites it.
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   readSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
+import { createConnection, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { delimiter, dirname, extname, isAbsolute, join } from 'node:path'
+import { delimiter, dirname, extname, isAbsolute, join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
 
 const root = import.meta.dirname
@@ -92,45 +100,455 @@ function dockerCommand() {
   )
 }
 
-/** Run docker compose for this project (always -p, so other projects are never touched). */
-function compose(composeArgs, options = {}) {
-  const env = existsSync(join(root, '.env'))
-    ? parseEnv(readFileSync(join(root, '.env'), 'utf8'))
-    : {}
-  const [program, ...prefix] = dockerCommand()
-  const project = env.COMPOSE_PROJECT_NAME
+/**
+ * The environment every docker call gets: this one, without Docker Desktop's "What's next" hints
+ * (an advert printed after some commands, e.g. when a replaced `npm run dev` ends; issue #20).
+ */
+const DOCKER_ENV = { ...process.env, DOCKER_CLI_HINTS: 'false' }
+
+/** This project's .env as an object (empty when there is none). */
+function readEnv() {
+  return existsSync(join(root, '.env')) ? parseEnv(readFileSync(join(root, '.env'), 'utf8')) : {}
+}
+
+/** The label Compose puts on every container, volume and network it creates. */
+const PROJECT_LABEL = 'com.docker.compose.project'
+
+/** The folder Compose records as a container's project folder: where docker/compose.yaml is. */
+const COMPOSE_FOLDER = join(root, 'docker')
+
+/** The Docker name of this project (`docker compose -p`), from .env. */
+function projectName() {
+  const project = readEnv().COMPOSE_PROJECT_NAME
   if (!project) stop('COMPOSE_PROJECT_NAME is missing in .env. Run: npm run setup')
-  const full = [
-    ...prefix,
-    'compose',
-    '-p',
-    project,
-    '--env-file',
-    join(root, '.env'),
-    '-f',
-    join(root, 'docker', 'compose.yaml'),
-    ...composeArgs,
-  ]
-  const result = spawnSync(program, full, {
-    stdio: options.capture ? 'pipe' : 'inherit',
+  return project
+}
+
+/**
+ * A docker `--format` template. Written with [[ ]] here and turned into Go's double braces when
+ * run, because the installer renders this folder's files and treats double braces as its own
+ * placeholders.
+ */
+function goTemplate(text) {
+  return text.replaceAll('[[', '{'.repeat(2)).replaceAll(']]', '}'.repeat(2))
+}
+
+/** Run a plain docker command (not compose), output captured. */
+function docker(dockerArgs) {
+  const [program, ...prefix] = dockerCommand()
+  const result = spawnSync(program, [...prefix, ...dockerArgs], {
+    stdio: 'pipe',
     encoding: 'utf8',
+    env: DOCKER_ENV,
     windowsHide: true,
   })
   if (result.error) stop(`Docker could not start: ${result.error.message}. Is Docker running?`)
   return result
 }
 
-/** Fail with the fix when a service is not running. */
-function requireRunning(service) {
-  const running = compose(['ps', '--status', 'running', '--services'], { capture: true })
-  if (running.status !== 0) {
+/** The `docker compose` arguments for this project: always -p, so other projects are never touched. */
+function composeArgs(project, rest) {
+  return [
+    'compose',
+    '-p',
+    project,
+    '--env-file',
+    join(root, '.env'),
+    '-f',
+    join(COMPOSE_FOLDER, 'compose.yaml'),
+    ...rest,
+  ]
+}
+
+/** Run docker compose for this project, after checking the name is this folder's own. */
+function compose(rest, options = {}) {
+  const project = ownProject()
+  const [program, ...prefix] = dockerCommand()
+  const result = spawnSync(program, [...prefix, ...composeArgs(project, rest)], {
+    stdio: options.capture ? 'pipe' : 'inherit',
+    encoding: 'utf8',
+    env: DOCKER_ENV,
+    windowsHide: true,
+  })
+  if (result.error) stop(`Docker could not start: ${result.error.message}. Is Docker running?`)
+  return result
+}
+
+/** A path as Docker labels compare on this OS (Windows paths ignore case). */
+function samePath(a, b) {
+  const clean = (path) => resolve(path).replace(/[\\/]+$/, '')
+  return process.platform === 'win32'
+    ? clean(a).toLowerCase() === clean(b).toLowerCase()
+    : clean(a) === clean(b)
+}
+
+/**
+ * The host ports a container publishes, from `docker ps`'s Ports column
+ * ("127.0.0.1:3000->3000/tcp, ...").
+ */
+function publishedHostPorts(column) {
+  return [...String(column).matchAll(/:(\d{1,5})->/g)].map((match) => Number(match[1]))
+}
+
+/**
+ * Every container Docker holds under this project's name, with its service, state, project folder
+ * and published host ports. One `docker ps`; it also tells whether Docker answers at all.
+ */
+function projectContainers(project) {
+  const result = docker([
+    'ps',
+    '-a',
+    '--no-trunc',
+    '--filter',
+    `label=${PROJECT_LABEL}=${project}`,
+    '--format',
+    goTemplate(
+      `[[.Names]]\t[[.Label "com.docker.compose.service"]]\t[[.State]]\t[[.Label "${PROJECT_LABEL}.working_dir"]]\t[[.Ports]]`,
+    ),
+  ])
+  if (result.status !== 0) {
     stop(
-      `Docker is not answering (${String(running.stderr).trim()}). Start Docker Desktop, then: node strut services:up`,
+      `Docker is not answering (${String(result.stderr).trim()}). Start Docker Desktop, then run the command again.`,
     )
   }
-  if (!String(running.stdout).split(/\r?\n/).includes(service)) {
+  return String(result.stdout)
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== '')
+    .map((line) => {
+      const [name = '', service = '', state = '', folder = '', ports = ''] = line.split('\t')
+      return { name, service, state, folder, ports: publishedHostPorts(ports) }
+    })
+}
+
+/**
+ * Short, stable hash of this folder's absolute path: the same as create-strutvane's
+ * `uniqueComposeName` (test vectors in both repositories), so a suggested name matches the one a
+ * new project would get.
+ */
+function folderHash(folder) {
+  const path = process.platform === 'win32' ? resolve(folder).toLowerCase() : resolve(folder)
+  return createHash('sha256').update(path).digest('hex').slice(0, 6)
+}
+
+let ownProjectChecked = ''
+
+/**
+ * The project's Docker name, refusing one that another project folder's containers already use
+ * (issue #20). Two folders with the same Docker name (two copies named "shop", or a project made
+ * before names were unique) would share containers: `node strut migrate` here would run in the
+ * other project's container, and `services:up` would recreate it with this folder's files.
+ */
+function ownProject(containers) {
+  const project = projectName()
+  if (ownProjectChecked === project && containers === undefined) return project
+  const others = (containers ?? projectContainers(project)).filter(
+    (container) => container.folder !== '' && !samePath(container.folder, COMPOSE_FOLDER),
+  )
+  if (others.length > 0) {
+    const folder = dirname(others[0].folder)
+    const suggestion = `${project.replace(/-[0-9a-f]{6}$/, '')}-${folderHash(root)}`
+    stop(
+      [
+        `The Docker name "${project}" (COMPOSE_PROJECT_NAME in .env) is already used by another project folder: ${folder}`,
+        `  its containers: ${others.map((container) => container.name).join(', ')}`,
+        'Nothing was run, so that project is untouched. Give this project its own name: set',
+        `  COMPOSE_PROJECT_NAME=${suggestion}`,
+        'in .env, then run: npm run setup   (it creates this project’s own containers, packages and database)',
+      ].join('\n'),
+    )
+  }
+  ownProjectChecked = project
+  return project
+}
+
+/** Fail with the fix when a service is not running. */
+function requireRunning(service) {
+  const project = projectName()
+  const containers = projectContainers(project)
+  ownProject(containers)
+  const running = containers.some(
+    (container) => container.service === service && container.state === 'running',
+  )
+  if (!running) {
     stop(`The ${service} container is not running. Start it with: node strut services:up`)
   }
+}
+
+/** Docker's words for "this host port is taken" (Linux engine, Docker Desktop, Windows). */
+const PORT_TAKEN =
+  /port is already allocated|address already in use|only one usage of each socket address|ports are not available/i
+
+/** The host ports Docker's error text names ("Bind for 127.0.0.1:3306 failed: ..."). */
+function takenPortsIn(output) {
+  const ports = new Set()
+  for (const line of String(output).split(/\r?\n/)) {
+    if (!PORT_TAKEN.test(line)) continue
+    for (const match of line.matchAll(
+      /(?:127\.0\.0\.1|0\.0\.0\.0|\[::1?\]|localhost):(\d{1,5})\b/g,
+    )) {
+      const port = Number(match[1])
+      if (port > 0 && port <= 65535) ports.add(port)
+    }
+  }
+  return [...ports]
+}
+
+/** Does something accept connections on 127.0.0.1:port? Gives up after 300 ms. */
+function somethingListens(port) {
+  return new Promise((done) => {
+    const socket = createConnection({ host: '127.0.0.1', port })
+    const finish = (listening) => {
+      socket.destroy()
+      done(listening)
+    }
+    socket.setTimeout(300, () => finish(false))
+    socket.once('connect', () => finish(true))
+    socket.once('error', () => finish(false))
+  })
+}
+
+/** Can this process listen on 127.0.0.1:port? The test server is closed at once. */
+function canListen(port) {
+  return new Promise((done) => {
+    const server = createServer()
+    server.once('error', () => done(false))
+    server.listen({ host: '127.0.0.1', port, exclusive: true }, () =>
+      server.close(() => done(true)),
+    )
+  })
+}
+
+/**
+ * Is 127.0.0.1:port free? Both checks, like create-strutvane's: on Windows a listen can succeed
+ * while another program listens on 0.0.0.0, so a connect attempt runs first.
+ */
+async function isPortFree(port) {
+  return !(await somethingListens(port)) && (await canListen(port))
+}
+
+/** How far from the wanted port a free one is searched. */
+const PORT_TRIES = 50
+
+/** The first free port above `from`, skipping `avoid` (ports this project already uses). */
+async function nextFreePort(from, avoid) {
+  for (let port = from + 1; port <= Math.min(from + PORT_TRIES, 65535); port += 1) {
+    if (!avoid.has(port) && (await isPortFree(port))) return port
+  }
+  return undefined
+}
+
+/**
+ * Set keys in .env in place (other lines, comments and line endings kept), through a temporary
+ * file and a rename, so an interrupted write never leaves half a .env.
+ */
+function setEnvValues(changes) {
+  const file = join(root, '.env')
+  let text = readFileSync(file, 'utf8')
+  for (const [key, value] of Object.entries(changes)) {
+    const line = new RegExp(`^${key}=.*$`, 'm')
+    if (line.test(text)) text = text.replace(line, `${key}=${value}`)
+    else text = `${text}${text === '' || text.endsWith('\n') ? '' : '\n'}${key}=${value}\n`
+  }
+  const temporary = `${file}.${process.pid}.tmp`
+  writeFileSync(temporary, text, { mode: 0o600 })
+  renameSync(temporary, file)
+}
+
+/**
+ * The .env key that holds a service's published port: APP_PORT for the app, else
+ * FORWARD_<SERVICE>_PORT (FORWARD_DB_PORT, FORWARD_MAILPIT_PORT, ...), the names the generated
+ * compose file reads.
+ */
+function portKey(service) {
+  return service === 'app'
+    ? 'APP_PORT'
+    : `FORWARD_${service.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_PORT`
+}
+
+/**
+ * Every port the compose file publishes on this computer, per service, as Compose reads it with
+ * this .env (`docker compose config`). A compose file Compose cannot read stops here, with its
+ * own message (it names the missing .env key).
+ */
+function publishedPorts() {
+  const result = compose(['config', '--format', 'json'], { capture: true })
+  let config
+  try {
+    config = result.status === 0 ? JSON.parse(String(result.stdout)) : undefined
+  } catch {}
+  if (config === undefined) {
+    stop(
+      `Docker Compose could not read docker/compose.yaml with this .env:\n${String(result.stderr).trim()}\nFix the value it names in .env (npm run setup fills in missing ones), then run the command again.`,
+    )
+  }
+  const services = Object.keys(config.services ?? {})
+  const ports = []
+  for (const service of services) {
+    for (const entry of config.services[service].ports ?? []) {
+      const port = Number(entry?.published)
+      if (Number.isInteger(port) && port > 0) ports.push({ service, port, key: portKey(service) })
+    }
+  }
+  return { services, ports }
+}
+
+/**
+ * Move a published port another program took to the next free one, save it in .env and say so.
+ * The app's port also moves APP_URL, when APP_URL points at this computer on the old port.
+ */
+async function movePort(entry, avoid, env) {
+  const port = await nextFreePort(entry.port, avoid)
+  if (port === undefined) {
+    stop(
+      `Port ${entry.port} (${entry.service}) is in use by another program, and so are the next ${PORT_TRIES}. Stop the program that holds them, or set ${entry.key} in .env to a free port, then run the command again.`,
+    )
+  }
+  const changes = { [entry.key]: String(port) }
+  const url = /^(https?:\/\/(?:localhost|127\.0\.0\.1))(?::(\d+))?(\/.*)?$/.exec(env.APP_URL ?? '')
+  if (entry.key === 'APP_PORT' && url !== null && Number(url[2] ?? 80) === entry.port) {
+    changes.APP_URL = `${url[1]}:${port}${url[3] ?? ''}`
+  }
+  setEnvValues(changes)
+  avoid.add(port)
+  process.stderr.write(
+    `Port ${entry.port} (${entry.service}) is in use by another program, so this project now uses ${port}: saved as ${Object.entries(
+      changes,
+    )
+      .map(([key, value]) => `${key}=${value}`)
+      .join(', ')} in .env.\n`,
+  )
+  return port
+}
+
+/** Run `docker compose <args>` with its output shown, except Docker's raw "port taken" lines. */
+function composeShown(rest) {
+  const project = ownProject()
+  const [program, ...prefix] = dockerCommand()
+  return new Promise((done) => {
+    const child = spawn(program, [...prefix, ...composeArgs(project, rest)], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: DOCKER_ENV,
+      windowsHide: true,
+    })
+    let output = ''
+    const relay = (target) => {
+      let partial = ''
+      return (chunk) => {
+        const lines = (partial + chunk.toString()).split(/\r?\n/)
+        partial = lines.pop() ?? ''
+        for (const line of lines) {
+          output += `${line}\n`
+          if (!PORT_TAKEN.test(line)) target.write(`${line}\n`)
+        }
+      }
+    }
+    child.stdout.on('data', relay(process.stdout))
+    child.stderr.on('data', relay(process.stderr))
+    child.once('error', (error) =>
+      stop(`Docker could not start: ${error.message}. Is Docker running?`),
+    )
+    child.once('close', (code) => done({ status: code ?? 1, output }))
+  })
+}
+
+/** How often `services:up` moves a port that was taken while the containers started. */
+const UP_ATTEMPTS = 4
+
+/**
+ * Start this project's containers that are not running, after checking every port they publish
+ * (issue #20): at `services:up` and before every `dev` / `start`, because another project may
+ * have taken a port since the last start. A taken port moves to a free one (saved in .env and
+ * printed); Docker's raw "port is already allocated" is never the answer.
+ *
+ * Containers that already run are left alone: a second `npm run dev` never restarts the database
+ * or Mailpit. Only a running container that does not publish the port .env asks for (.env was
+ * edited, or an earlier start lost the binding) is recreated, and only that one.
+ *
+ * Returns true when it started or changed something.
+ */
+async function ensureServices() {
+  const project = projectName()
+  const containers = projectContainers(project)
+  ownProject(containers)
+  const { services, ports } = publishedPorts()
+  const runningService = (service) =>
+    containers.some((container) => container.service === service && container.state === 'running')
+  const publishes = (service, port) =>
+    containers.some(
+      (container) =>
+        container.service === service &&
+        container.state === 'running' &&
+        container.ports.includes(port),
+    )
+  const env = readEnv()
+  const avoid = new Set(ports.map((entry) => entry.port))
+  let changed = false
+  for (const entry of ports) {
+    if (publishes(entry.service, entry.port)) continue
+    if (!(await isPortFree(entry.port))) {
+      entry.port = await movePort(entry, avoid, env)
+      changed = true
+    }
+  }
+  const stale = ports.some(
+    (entry) => runningService(entry.service) && !publishes(entry.service, entry.port),
+  )
+  const missing = services.filter((service) => !runningService(service))
+  if (!changed && !stale && missing.length === 0) return false
+  const up = ['up', '-d', '--wait', '--wait-timeout', '180']
+  for (let attempt = 1; ; attempt += 1) {
+    let result = await composeShown(up)
+    if (result.status === 0) {
+      // Compose recreates a container whose settings changed, but not one that merely lost its
+      // published port (an earlier start failed on a taken port): recreate exactly those.
+      const now = projectContainers(project)
+      const unbound = [
+        ...new Set(
+          ports
+            .filter(
+              (entry) =>
+                !now.some(
+                  (container) =>
+                    container.service === entry.service &&
+                    container.state === 'running' &&
+                    container.ports.includes(entry.port),
+                ),
+            )
+            .map((entry) => entry.service),
+        ),
+      ]
+      if (unbound.length === 0) return true
+      result = await composeShown([...up, '--no-deps', '--force-recreate', ...unbound])
+      if (result.status === 0) return true
+    }
+    const taken = takenPortsIn(result.output)
+    if (taken.length === 0) {
+      stop(
+        `The containers did not start (docker compose exit code ${result.status}). See what they said above, or: node strut services:logs`,
+      )
+    }
+    const entries = ports.filter((entry) => taken.includes(entry.port))
+    if (attempt >= UP_ATTEMPTS || entries.length === 0) {
+      stop(
+        `Port ${taken.join(', ')} is taken by another program each time the containers start. Stop that program, or set ${entries.map((entry) => entry.key).join(' / ') || 'the port'} in .env to a free port, then run: node strut services:up`,
+      )
+    }
+    for (const entry of entries) entry.port = await movePort(entry, avoid, readEnv())
+  }
+}
+
+/** One line with where everything is on this computer. */
+function printPorts() {
+  const env = readEnv()
+  const { ports } = publishedPorts()
+  const parts = ports.map((entry) =>
+    entry.service === 'app'
+      ? `app ${env.APP_URL ?? `http://localhost:${entry.port}`}`
+      : entry.service === 'mailpit'
+        ? `Mailpit inbox http://localhost:${entry.port}`
+        : `${entry.service} 127.0.0.1:${entry.port}`,
+  )
+  process.stdout.write(`Services of ${projectName()} are running: ${parts.join(', ')}\n`)
 }
 
 /**
@@ -322,13 +740,145 @@ function confirmVolumes() {
     'This deletes the local database and every row in it. Type the project name to confirm: ',
   )
   const name = readJson('strutvane.json')?.answers?.name ?? ''
+  const typed = typedLine()
+  if (typed === '' || typed !== name) stop('Not confirmed: nothing was deleted.')
+}
+
+/** One line typed in the terminal (this file runs synchronously, so a plain read). */
+function typedLine() {
   const buffer = Buffer.alloc(256)
-  let typed = ''
   try {
     const length = readSync(0, buffer)
-    typed = buffer.subarray(0, length).toString('utf8').trim()
-  } catch {}
-  if (typed === '' || typed !== name) stop('Not confirmed: nothing was deleted.')
+    return buffer.subarray(0, length).toString('utf8').trim()
+  } catch {
+    return ''
+  }
+}
+
+/** Names from docker's output, one per line, blanks and duplicates dropped, sorted. */
+function lines(output) {
+  return [
+    ...new Set(
+      String(output)
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line !== ''),
+    ),
+  ].sort()
+}
+
+/** A docker listing that must answer: Docker's silence is never read as "nothing there". */
+function listed(dockerArgs) {
+  const result = docker(dockerArgs)
+  if (result.status !== 0) {
+    stop(
+      `Docker did not answer docker ${dockerArgs.slice(0, 2).join(' ')} (${String(result.stderr).trim()}). Start Docker Desktop, then run the command again. Nothing was deleted.`,
+    )
+  }
+  return lines(result.stdout)
+}
+
+/**
+ * Everything Docker holds for this project: its containers, every volume they mount (named and
+ * anonymous), every volume and network labelled with its Docker name. Exact matches only: the
+ * label filter compares the whole name, so "shop" never matches "shop-2".
+ */
+function projectObjects(project, containers) {
+  const label = `label=${PROJECT_LABEL}=${project}`
+  const names = containers.map((container) => container.name)
+  const mounted =
+    names.length === 0
+      ? []
+      : listed([
+          'inspect',
+          '--format',
+          goTemplate('[[range .Mounts]][[if eq .Type "volume"]][[.Name]][["\\n"]][[end]][[end]]'),
+          ...names,
+        ])
+  return {
+    containers: [...names].sort(),
+    volumes: [
+      ...new Set([
+        ...listed(['volume', 'ls', '--filter', label, '--format', goTemplate('[[.Name]]')]),
+        ...mounted,
+      ]),
+    ].sort(),
+    networks: listed(['network', 'ls', '--filter', label, '--format', goTemplate('[[.Name]]')]),
+  }
+}
+
+/** The objects in words, one line per kind. */
+function describeObjects(objects) {
+  return [
+    ...(objects.containers.length > 0 ? [`  containers: ${objects.containers.join(', ')}`] : []),
+    ...(objects.volumes.length > 0 ? [`  volumes:    ${objects.volumes.join(', ')}`] : []),
+    ...(objects.networks.length > 0 ? [`  networks:   ${objects.networks.join(', ')}`] : []),
+  ]
+}
+
+/**
+ * `node strut services:destroy [--yes]`: remove this project's Docker data (issue #20): its
+ * containers, volumes (the local database too) and network, and nothing else. It lists exactly
+ * what it removes and asks first (type the Docker name; `--yes` for scripts). Containers of
+ * another project folder under the same name are refused (see ownProject). Project files,
+ * docker/compose.yaml and .env stay; `npm run setup` starts again from an empty database.
+ */
+function destroyServices() {
+  const project = projectName()
+  const containers = projectContainers(project)
+  ownProject(containers)
+  const objects = projectObjects(project, containers)
+  const found = describeObjects(objects)
+  if (found.length === 0) {
+    process.stdout.write(`Docker holds nothing for ${project}: nothing to remove.\n`)
+    return 0
+  }
+  process.stdout.write(
+    [
+      `This removes everything Docker holds for ${project} (this project, ${root}):`,
+      ...found,
+      'The volumes hold your local database and installed packages: their data cannot be recovered.',
+      'Your project files, .env and docker/compose.yaml are not touched. Other projects are not touched.',
+      '',
+    ].join('\n'),
+  )
+  if (!argv.includes('--yes') && !argv.includes('--force')) {
+    if (!interactive) {
+      stop(`Nothing was removed. To confirm without a question: node strut services:destroy --yes`)
+    }
+    process.stdout.write(`Type ${project} to confirm: `)
+    if (typedLine() !== project) stop('Not confirmed: nothing was removed.')
+  }
+  const failures = []
+  const remove = (removeArgs, names) => {
+    if (names.length === 0) return
+    const result = docker([...removeArgs, ...names])
+    if (result.status !== 0) failures.push(String(result.stderr).trim())
+  }
+  // Containers first (with -v, so a volume only they used goes too): a volume in use cannot go.
+  remove(['rm', '-f', '-v'], objects.containers)
+  remove(['volume', 'rm'], objects.volumes)
+  remove(['network', 'rm'], objects.networks)
+  const left = describeObjects(projectObjects(project, projectContainers(project)))
+  if (left.length > 0) {
+    stop(
+      [
+        `Some of ${project}'s Docker data could not be removed:`,
+        ...left,
+        ...failures.map((failure) => `  docker said: ${failure}`),
+        'Stop whatever uses it (another terminal running node strut, Docker Desktop), then run: node strut services:destroy',
+      ].join('\n'),
+    )
+  }
+  process.stdout.write(
+    [
+      `Removed ${project}'s Docker data:`,
+      ...found,
+      'To start again (new containers, packages and an empty database): npm run setup',
+      '',
+    ].join('\n'),
+  )
+  return 0
 }
 
 /** Docker or not: the committed project choice, unless this computer overrides it. */
@@ -340,9 +890,7 @@ function dockerMode() {
 
 /** The connection name for db:shell (mysql, mariadb, pgsql/postgres). */
 function connection() {
-  const env = existsSync(join(root, '.env'))
-    ? parseEnv(readFileSync(join(root, '.env'), 'utf8'))
-    : {}
+  const env = readEnv()
   const value = String(env.DB_CONNECTION ?? '')
   return value === 'postgres' ? 'pgsql' : value === 'mariadb' ? 'mysql' : value
 }
@@ -455,12 +1003,20 @@ function waitForExit(pids, milliseconds) {
   }
 }
 
+/** The note a replacing server leaves next to an old server's mark: "you were replaced". */
+const REPLACED = '.replaced'
+
 /**
- * Stop a dev server left running in the app container (acceptance D-04). `docker compose exec`
- * does not stop the command in the container when the command on your computer ends (a closed
- * terminal, a killed `npm run dev`), so the next start found APP_PORT taken. Each server records
- * its pid and start time; the start time proves a pid was not reused by another program. A left
- * over server gets SIGTERM (a clean shutdown), then SIGKILL after 10 s.
+ * Stop a dev server left running in the app container (acceptance D-04), or still running in
+ * another terminal: only one can serve APP_PORT (decision D-04: the newest wins). `docker compose
+ * exec` does not stop the command in the container when the command on your computer ends (a
+ * closed terminal, a killed `npm run dev`), so the next start found APP_PORT taken. Each server
+ * records its pid and start time; the start time proves a pid was not reused by another program.
+ *
+ * Only the server process tree is stopped, never a container: the database and Mailpit keep
+ * running (issue #20). The old `node strut` itself is left to end on its own, after it read the
+ * note this one leaves (`<mark>.replaced`), so its terminal says what happened instead of showing
+ * a bare exit. The server gets SIGTERM (a clean shutdown), then SIGKILL after 10 s.
  */
 function stopLeftoverServers() {
   let marks = []
@@ -469,13 +1025,21 @@ function stopLeftoverServers() {
   } catch {}
   for (const mark of marks) {
     const match = /^(\d+)-(\d+)$/.exec(mark)
-    const pid = Number(match?.[1])
-    const info = match === null ? undefined : processInfo(pid)
-    if (info !== undefined && info.state !== 'Z' && info.started === match?.[2]) {
+    if (match === null) {
+      // A note whose server is gone (it read it, or was killed first): nothing to stop.
+      if (mark.endsWith(REPLACED) && !marks.includes(mark.slice(0, -REPLACED.length))) {
+        rmSync(join(SERVERS_FOLDER, mark), { force: true })
+      }
+      continue
+    }
+    const pid = Number(match[1])
+    const info = processInfo(pid)
+    if (info !== undefined && info.state !== 'Z' && info.started === match[2]) {
       process.stderr.write(
-        `Stopping the server that was still running in the app container (pid ${pid}), so this one can use the port.\n`,
+        `Stopping this project's other ${command === 'start' ? 'server' : 'dev server'} (pid ${pid} in the app container), so this one can use the port. The containers keep running.\n`,
       )
-      const tree = serverTree(pid)
+      writeFileSync(join(SERVERS_FOLDER, `${mark}${REPLACED}`), command)
+      const tree = serverTree(pid).filter((member) => member !== pid)
       signalAll(tree, 'SIGTERM')
       if (!waitForExit(tree, 10_000)) {
         signalAll(tree, 'SIGKILL')
@@ -485,15 +1049,22 @@ function stopLeftoverServers() {
           )
         }
       }
+      // Its own `node strut` now prints the note and ends; a stuck one is stopped too.
+      if (!waitForExit([pid], 5_000)) {
+        signalAll([pid], 'SIGKILL')
+        waitForExit([pid], 2_000)
+      }
     }
     rmSync(join(SERVERS_FOLDER, mark), { force: true })
+    rmSync(join(SERVERS_FOLDER, `${mark}${REPLACED}`), { force: true })
   }
 }
 
 /**
  * Inside the app container: run `dev` / `start` after stopping a left-over one, with a mark that
  * the next start can find. The mark is removed when this one ends normally; a mark left by a
- * killed one is cleaned up the next time.
+ * killed one is cleaned up the next time. When a newer `dev` / `start` of this project replaced
+ * this one, say so in this terminal and end with exit code 0 (nothing failed).
  */
 function runServer(program, programArgs) {
   const self = processInfo(process.pid)
@@ -502,19 +1073,35 @@ function runServer(program, programArgs) {
   mkdirSync(SERVERS_FOLDER, { recursive: true, mode: 0o700 })
   const mark = join(SERVERS_FOLDER, `${process.pid}-${self.started}`)
   writeFileSync(mark, '')
+  let code = 1
   try {
-    return run(process.execPath, [program, ...programArgs])
+    code = run(process.execPath, [program, ...programArgs])
   } finally {
     rmSync(mark, { force: true })
   }
+  let replacedBy = ''
+  try {
+    replacedBy = readFileSync(`${mark}${REPLACED}`, 'utf8').trim()
+  } catch {}
+  if (replacedBy === '') return code
+  rmSync(`${mark}${REPLACED}`, { force: true })
+  const script = replacedBy === 'start' ? 'npm start' : 'npm run dev'
+  process.stderr.write(
+    `\nStopped: another "${script}" of this project took over (started in another terminal). The containers keep running; this terminal is free.\n`,
+  )
+  return 0
 }
 
 if (command === 'setup') process.exit(setup())
 
 if (dockerMode() && !inContainer) {
   if (command === 'services:up') {
-    process.exit(compose(['up', '-d', '--wait', '--wait-timeout', '180']).status ?? 1)
+    // Checks every published port first; containers that already run are left as they are.
+    await ensureServices()
+    printPorts()
+    process.exit(0)
   }
+  if (command === 'services:destroy') process.exit(destroyServices())
   if (command === 'services:down') {
     const volumes = argv.includes('--volumes')
     if (volumes) confirmVolumes()
@@ -533,6 +1120,14 @@ if (dockerMode() && !inContainer) {
       stop('This project uses SQLite: open database/database.sqlite with any SQLite tool.')
     process.exit(execIn('db', script))
   }
+  if (command.startsWith('services:')) {
+    stop(
+      `Unknown command ${command}. The services commands: services:up, services:down [--volumes], services:status, services:logs [service], services:destroy [--yes]`,
+    )
+  }
+  // A server needs its containers: start what is not running (after the port checks), so a
+  // second `npm run dev` restarts nothing, and a port another project took since is moved.
+  if (SERVER_COMMANDS.has(command) && (await ensureServices())) printPorts()
   if (command === 'shell') process.exit(execIn('app', CONTAINER_SHELL))
   if (PASS_THROUGH.has(command)) process.exit(execIn('app', argv))
   process.exit(execIn('app', ['node', 'strut', ...args], envNamesToForward(args)))

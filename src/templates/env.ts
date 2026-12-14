@@ -22,7 +22,13 @@
  * @module
  */
 import { formatEnvValue, setEnvValue } from '../env-file.ts'
-import { composeProjectName, postgresRoles, sqlIdentifier, testDatabaseName } from '../names.ts'
+import {
+  composeProjectName,
+  postgresRoles,
+  sqlIdentifier,
+  testDatabaseName,
+  uniqueComposeName,
+} from '../names.ts'
 import { aiProviderInfo, DEFAULT_DATABASE_PORTS, type ProjectOptions } from '../options.ts'
 import { serviceContainers } from './compose.ts'
 
@@ -424,7 +430,15 @@ function docker(options: ProjectOptions): EnvSection | undefined {
   return {
     title: 'Docker (local only)',
     vars: [
-      { key: 'COMPOSE_PROJECT_NAME', value: composeProjectName(options.name) },
+      {
+        key: 'COMPOSE_PROJECT_NAME',
+        // This folder's own Docker name (issue #20): two projects named alike in different
+        // folders never share containers. The example keeps the plain name; setup writes .env.
+        value: uniqueComposeName(options.name, options.directory),
+        example: composeProjectName(options.name),
+        comment:
+          'Docker name of this project: the folder name plus a code for its path, so same-named projects never share containers.',
+      },
       // The container runs as this user id on Linux, so files it writes are yours, not root's.
       // Docker Desktop (Windows, macOS) maps ownership itself; 1000 is the image's "node" user.
       { key: 'STRUT_UID', value: '1000' },

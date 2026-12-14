@@ -32,7 +32,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { setEnvValue } from '../env-file.ts'
-import { composeProjectName } from '../names.ts'
+import { uniqueComposeName } from '../names.ts'
 import { CANCEL, type Choice } from '../prompter.ts'
 import { lastLines } from '../spawn.ts'
 import { COMPOSE_VOLUME_KEYS } from '../templates/compose.ts'
@@ -216,7 +216,8 @@ export async function claimComposeName(context: StepContext): Promise<StepOutcom
       logFile: context.logFile,
     })
   const project =
-    envValue(context.directory, 'COMPOSE_PROJECT_NAME') ?? composeProjectName(context.options.name)
+    envValue(context.directory, 'COMPOSE_PROJECT_NAME') ??
+    uniqueComposeName(context.options.name, context.directory)
   const found = await findLeftovers(run, project)
   if (found === undefined) return dockerSilent(context)
   if (!hasLeftovers(found)) {

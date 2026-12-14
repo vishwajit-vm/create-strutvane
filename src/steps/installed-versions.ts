@@ -25,7 +25,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { composeProjectName } from '../names.ts'
+import { uniqueComposeName } from '../names.ts'
 import { satisfiesRange } from '../semver-range.ts'
 import { lastLines } from '../spawn.ts'
 import { NODE_MODULES_VOLUME } from '../templates/compose.ts'
@@ -260,6 +260,7 @@ export async function installStillThere(context: StepContext): Promise<string | 
 function removeHint(context: StepContext): string {
   if (!context.options.docker) return 'Delete the node_modules folder, then run: npm run setup'
   const project =
-    envValue(context.directory, 'COMPOSE_PROJECT_NAME') ?? composeProjectName(context.options.name)
+    envValue(context.directory, 'COMPOSE_PROJECT_NAME') ??
+    uniqueComposeName(context.options.name, context.directory)
   return `They live in the Docker volume ${project}_${NODE_MODULES_VOLUME}. Delete it: node strut services:down, then docker volume rm ${project}_${NODE_MODULES_VOLUME}, then run: npm run setup`
 }

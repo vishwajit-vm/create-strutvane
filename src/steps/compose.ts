@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { composeProjectName } from '../names.ts'
+import { uniqueComposeName } from '../names.ts'
 import type { CommandResult } from '../spawn.ts'
 import { envValue } from './env-io.ts'
 import type { StepContext } from './types.ts'
@@ -20,7 +20,8 @@ import type { StepContext } from './types.ts'
  */
 export function composeArgs(context: StepContext, ...rest: string[]): string[] {
   const project =
-    envValue(context.directory, 'COMPOSE_PROJECT_NAME') ?? composeProjectName(context.options.name)
+    envValue(context.directory, 'COMPOSE_PROJECT_NAME') ??
+    uniqueComposeName(context.options.name, context.directory)
   return ['compose', '-p', project, '--env-file', '.env', '-f', 'docker/compose.yaml', ...rest]
 }
 

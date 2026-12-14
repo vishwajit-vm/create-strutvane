@@ -6,6 +6,8 @@
  *
  * @module
  */
+import { createHash } from 'node:crypto'
+import { resolve } from 'node:path'
 
 /**
  * `my-app` → `my_app`: safe as a database or user name everywhere. MySQL user names are limited to
@@ -43,6 +45,43 @@ export function testDatabaseName(name: string): string {
  */
 export function composeProjectName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9_-]/g, '-')
+}
+
+/**
+ * A short, stable code for a project folder: the first 6 hex digits of the SHA-256 of its
+ * absolute path (lower-cased on Windows, where paths ignore case). The app's `strut.js` uses the
+ * same rule when it suggests a name (strutvane-skeleton `folderHash`).
+ *
+ * @example
+ * folderCode('/home/ana/work/shop', 'linux') // six hex digits, the same on every run
+ */
+export function folderCode(
+  directory: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const path = platform === 'win32' ? resolve(directory).toLowerCase() : resolve(directory)
+  return createHash('sha256').update(path).digest('hex').slice(0, 6)
+}
+
+/**
+ * The Docker Compose project name a NEW project gets (create-strutvane issue #20): the folder
+ * name plus {@link folderCode}, so two projects with the same folder name in different places
+ * (`~/a/shop`, `~/b/shop`) never share containers, volumes or a network, even when both run.
+ *
+ * Why the path and not a random code: the same folder gets the same name again (a deleted `.env`
+ * restored by setup finds its own volumes), and the name says which folder it belongs to. It is
+ * written into `.env` once; moving the folder later keeps the stored name (and its data).
+ * Projects made by an older installer keep the plain name stored in their `.env`.
+ *
+ * @example
+ * uniqueComposeName('Shop', '/home/ana/work/shop') // 'shop-' + six hex digits
+ */
+export function uniqueComposeName(
+  name: string,
+  directory: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  return `${composeProjectName(name)}-${folderCode(directory, platform)}`
 }
 
 /**
