@@ -30,15 +30,20 @@ node strut services:up       start the containers (npm run dev starts them too)
 node strut services:status   what runs, and on which ports
 node strut services:down     stop the containers (your data stays)
 node strut services:destroy  remove this project's containers, volumes (its database) and network
+node strut services:rename   give a project with a plain Docker name its own (its data is copied)
 ```
 
 Several projects can run at once. Each has its own Docker name (`COMPOSE_PROJECT_NAME` in `.env`:
-the folder name plus a short code for its path, so two folders called `shop` never share
-containers). `services:up` and `npm run dev` check every port first: one another program took
-since the last start moves to a free port, saved in `.env` and printed. Starting `npm run dev`
-again stops only this project's other dev server (the old terminal says so); the database and
-Mailpit keep running. `services:destroy` lists exactly what it removes and asks first (`--yes` in
-scripts); `npm run setup` then starts again with an empty database.
+the folder name plus a random code, so two projects called `shop` never share containers). Keep
+that name when you move the folder: your data is under it. `services:up` and `npm run dev` check
+every port first: one another program took since the last start moves to a free port, saved in
+`.env` and printed, so check the printed address. Starting `npm run dev` again stops only this
+project's other dev server (the old terminal says so); the database and Mailpit keep running.
+`services:destroy` lists exactly what it removes and asks first (`--yes` in scripts); it never
+removes a volume the compose file marks external or names itself. `npm run setup` then starts
+again with an empty database. Containers made in a folder that no longer exists (this project,
+moved) are taken back by `services:up`; when the old folder cannot be checked (another drive, WSL
+path, Docker on another machine), confirm once with `node strut services:up --adopt-moved`.
 <!-- @strut:endif -->
 
 ## Adding a table
