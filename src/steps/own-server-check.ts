@@ -18,6 +18,12 @@
  * - PostgreSQL: `database "x" does not exist` (3D000), `password authentication failed for user`
  *   (28P01), `no pg_hba.conf entry` (28000).
  *
+ * A login that connects but lacks rights (acceptance B-14) used to end in the framework's
+ * "Unexpected error … report the bug": PostgreSQL `permission denied for database "x"` (42501, no
+ * CONNECT) or `permission denied for schema public` (42501, no CREATE; the default since
+ * PostgreSQL 15), MySQL `CREATE command denied to user 'u'@'h' for table 'x'` (1142). Those
+ * now get the SQL that grants the rights ({@link grantSql}).
+ *
  * @module
  */
 
@@ -37,6 +43,14 @@ export type ConnectionProblem =
       readonly account?: string
     }
   | { readonly kind: 'login-refused' }
+  | {
+      /** The login connects, but may not use the database or create tables in it. */
+      readonly kind: 'permission-denied'
+      /** What the server refused: `database "c2app"`, `schema public`, `CREATE on table x`. */
+      readonly what: string
+      /** The MySQL account exactly as the server names it, when it said so. */
+      readonly account?: string
+    }
   | { readonly kind: 'other'; readonly detail: string }
 
 /**
@@ -63,6 +77,11 @@ export function readEnvelope(output: string): CommandEnvelope | undefined {
 const DATABASE_MISSING =
   /Unknown database|ER_BAD_DB_ERROR|database "[^"]*" does not exist|\b3D000\b/i
 const DATABASE_FORBIDDEN = /Access denied for user ('[^']*'@'[^']*') to database/i
+/** PostgreSQL 42501 (insufficient_privilege) on the database or a schema. */
+const POSTGRES_DENIED = /permission denied for (database "[^"]*"|schema \S+)/i
+/** MySQL 1142 / 1143: a statement or column denied on a table. */
+const MYSQL_DENIED =
+  /(\w+) command denied to user ('[^']*'@'[^']*') for (?:table|column) [`']?([^`'\s]+)/i
 const LOGIN_REFUSED =
   /Access denied for user|ER_ACCESS_DENIED_ERROR|password authentication failed|\b28P01\b|no pg_hba\.conf entry/i
 
@@ -79,6 +98,16 @@ export function connectionProblem(output: string): ConnectionProblem {
   const forbidden = DATABASE_FORBIDDEN.exec(text)
   if (forbidden?.[1] !== undefined) return { kind: 'database-missing', account: forbidden[1] }
   if (DATABASE_MISSING.test(text)) return { kind: 'database-missing' }
+  const postgres = POSTGRES_DENIED.exec(text)
+  if (postgres?.[1] !== undefined) return { kind: 'permission-denied', what: postgres[1] }
+  const mysql = MYSQL_DENIED.exec(text)
+  if (mysql?.[1] !== undefined && mysql[2] !== undefined) {
+    return {
+      kind: 'permission-denied',
+      what: `${mysql[1].toUpperCase()} on table ${mysql[3] ?? ''}`.trim(),
+      account: mysql[2],
+    }
+  }
   if (LOGIN_REFUSED.test(text)) return { kind: 'login-refused' }
   return { kind: 'other', detail: text.replace(/^Unexpected error:\s*/, '').trim() }
 }
@@ -136,4 +165,36 @@ export function createDatabaseSql(
           : ` GRANT ALL PRIVILEGES ON ${mysqlIdentifier(name)}.* TO ${grantTo};`
       }`,
   )
+}
+
+/**
+ * The SQL an administrator runs once so a login that connects may also use its databases and
+ * create the app's tables (acceptance B-14), one line per database, safe to run again:
+ * - PostgreSQL: make the login the database's owner. That gives CONNECT, and since PostgreSQL 15
+ *   the `public` schema belongs to the database owner, so CREATE there too: one line that works
+ *   from any database, unlike `GRANT … ON SCHEMA public`, which only applies to the database you
+ *   are connected to. It is also what {@link createDatabaseSql} does for a new database.
+ * - MySQL / MariaDB: `GRANT ALL PRIVILEGES` on each database, to the exact account the server
+ *   named (else `'user'@'%'`).
+ *
+ * `user` is the login migrations use: `DB_MIGRATION_USERNAME`, else `DB_USERNAME`.
+ *
+ * @example
+ * grantSql('postgres', ['c2app', 'c2app_test'], 'c2app_user')
+ * // ['ALTER DATABASE "c2app" OWNER TO "c2app_user";', 'ALTER DATABASE "c2app_test" OWNER TO "c2app_user";']
+ */
+export function grantSql(
+  database: 'mysql' | 'postgres',
+  names: readonly string[],
+  user: string,
+  account?: string,
+): string[] {
+  const unique = [...new Set(names.filter((name) => name !== ''))]
+  if (database === 'postgres') {
+    return unique.map(
+      (name) => `ALTER DATABASE ${postgresIdentifier(name)} OWNER TO ${postgresIdentifier(user)};`,
+    )
+  }
+  const to = account ?? mysqlAccount(user, '%')
+  return unique.map((name) => `GRANT ALL PRIVILEGES ON ${mysqlIdentifier(name)}.* TO ${to};`)
 }

@@ -138,9 +138,9 @@ describe('--help and unreleased packages', () => {
     const help = helpText('0.0.0')
     expect(help).toMatch(/--testing vitest\|none /)
     expect(help).toMatch(
-      /Not released yet \(refused with their plan; try them with --preview-catalogue\):/,
+      /Not available yet \(refused with their plan; --preview-catalogue lets you try the ones that wait for a package\):/,
     )
-    const waiting = help.slice(help.indexOf('Not released yet'))
+    const waiting = help.slice(help.indexOf('Not available yet'))
     for (const flag of ['--testing vitest-playwright', '--sso']) {
       expect(waiting).toContain(flag)
     }

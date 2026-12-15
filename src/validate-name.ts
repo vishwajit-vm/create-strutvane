@@ -43,3 +43,28 @@ export function validateProjectName(name: string): string[] {
   if (WINDOWS_RESERVED.test(name)) problems.push(`"${name}" is a reserved name on Windows`)
   return problems
 }
+
+/**
+ * A valid name close to a refused one, or `undefined` when none can be made (acceptance B-21:
+ * `MyApp` was refused without saying that `myapp` works, as npm and Vite do).
+ *
+ * @example
+ * suggestProjectName('My App') // 'my-app'
+ * suggestProjectName('café')   // 'cafe'
+ * suggestProjectName('con')    // undefined
+ */
+export function suggestProjectName(name: string): string | undefined {
+  const fixed = name
+    .trim()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[\s/\\]+/g, '-')
+    .replace(/[^a-z0-9._-]/g, '')
+    .replace(/^[._-]+/, '')
+    .replace(/\.+$/, '')
+    .slice(0, 214)
+  return fixed !== '' && fixed !== name && validateProjectName(fixed).length === 0
+    ? fixed
+    : undefined
+}

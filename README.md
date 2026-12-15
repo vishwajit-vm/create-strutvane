@@ -32,6 +32,10 @@ npm create strutvane@latest acme -- --stack full --design vivid --sign-in magic-
 npx create-strutvane@latest acme --db sqlite --yes            # npx needs no "--"
 ```
 
+To create the app in the folder you are in, give `.` as the name (`npm create strutvane@latest .`): the folder must be empty or hold only `.git`, and its name becomes the project name. A flag that takes one value may be given once (`--db sqlite --db postgres` is refused, never "last one wins").
+
+"No sign-in" (`--sign-in none`) is not offered yet: such an app must require API tokens, and without `@strutvane/auth` nothing can create one, so every request would be refused. It returns once `@strutvane/auth` has a token-only mode with a command that creates the first token. For an API that other programs call today, use `--stack api --sign-in email`: public registration stays off, and each user creates personal access tokens.
+
 Every command the installer prints names `@latest`, the only dist-tag npm has for it. `npm create` needs `--` before flags. Without it, npm swallows some of them; the installer notices the traces npm leaves and prints the exact command to run instead. `--help` lists every flag.
 
 ## What it does
@@ -45,7 +49,7 @@ Every command the installer prints names `@latest`, the only dist-tag npm has fo
 7. **Makes the first git commit**, after checking that secrets and local data are ignored.
 8. Offers to run `npm run dev`.
 
-Progress is saved after every step. If one fails, it explains why in plain words and offers a fix; `npm run setup` continues from the first unfinished step. Exit codes: `0` ready, `1` nothing created, `2` created but setup unfinished, `130` cancelled.
+Progress is saved after every step. If one fails, it explains why in plain words and offers a fix (on your own server, a missing database or a login without rights gets the exact SQL an administrator runs once); `npm run setup` continues from the first unfinished step. Exit codes: `0` ready, `1` nothing created, `2` created but setup unfinished, `130` cancelled.
 
 ## What the app gets
 
@@ -85,7 +89,7 @@ v1 (the `0.1.0` pre-release with presets) and v2 have nothing in common but the 
 |---|---|
 | A pre-release dist-tag, another package manager by default | `npm create strutvane@latest`, npm only |
 | `--preset full\|api\|ui` | `--stack full\|api` (a UI-only preset is gone: the UI ships with the full app) |
-| `--auth email,google` | `--sign-in email\|magic-link\|none`, `--security`, `--social` |
+| `--auth email,google` | `--sign-in email\|magic-link`, `--security`, `--social` |
 | `--tenancy` | `--teams` (`--tenant switcher\|subdomain`) |
 | `--docker=commit` | `--docker` (local stack, git-ignored), `--deploy docker` and `--dev-container` (committed, ADR-0021) |
 | `--dry-run` | Gone: the review screen shows every answer before anything is written |

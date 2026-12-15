@@ -16,6 +16,7 @@ import {
   otherDesign,
   type ProjectOptions,
 } from './options.ts'
+import { cdCommand } from './project-target.ts'
 import { QUESTIONS, type Question } from './question-registry.ts'
 import { STATE_FILE, type StepId } from './setup-state.ts'
 import { readEnvFile } from './steps/env-io.ts'
@@ -51,6 +52,39 @@ function isDefault(question: Question, answers: Answers): boolean {
 }
 
 /**
+ * The options with your own server's connection as `.env` has it now. Why: the command that
+ * repeats the project is printed again on every `npm run setup`, and after you moved `.env` to
+ * another login or server, repeating the answers from creation (`--db-user postgres`) printed a
+ * setup that is no longer yours (acceptance B-15). Only well-formed values are taken; anything
+ * else keeps the answer.
+ *
+ * @example
+ * withCurrentConnection(options, new Map([['DB_USERNAME', 'c2app_user']])).connection?.username // 'c2app_user'
+ */
+export function withCurrentConnection(
+  options: ProjectOptions,
+  env: ReadonlyMap<string, string>,
+): ProjectOptions {
+  const connection = options.connection
+  if (connection === undefined) return options
+  const text = (key: string, fallback: string): string => {
+    const value = env.get(key) ?? ''
+    return value === '' || /[\s'"`\\]/.test(value) ? fallback : value
+  }
+  const port = Number(env.get('DB_PORT') ?? '')
+  return {
+    ...options,
+    connection: {
+      ...connection,
+      host: text('DB_HOST', connection.host),
+      port: Number.isInteger(port) && port > 0 && port < 65536 ? port : connection.port,
+      database: text('DB_DATABASE', connection.database),
+      username: text('DB_USERNAME', connection.username),
+    },
+  }
+}
+
+/**
  * The "Restyle" next step: where your own colours go, and how to switch to another design.
  * Why in the summary: the design was picked in a few seconds, so say right away it is not final.
  */
@@ -80,6 +114,9 @@ function databaseLine(options: ProjectOptions, env: Map<string, string>): string
  * @param withheld - setup made a one-time password but this run is not interactive (`--yes`, CI,
  *   no terminal), so it was not printed. The box says so plainly and gives the command that sets
  *   one, instead of the old "shown once" promise the run could not keep (acceptance H-07).
+ * @param cwd - where the user is: the "Every day" line's `cd` is relative to it, and left out
+ *   when they are in the project already (B-22 `.`, B-23 a clone with another folder name).
+ *   Without it, `cd <name>` as before.
  *
  * @example
  * readyLines(options, [{ label: 'Password', value: 'q7Vd-3kPz-Xm2c-8RtL' }])
@@ -90,6 +127,7 @@ export function readyLines(
   showOnce: readonly ShowOnce[],
   typedUsed = true,
   withheld = false,
+  cwd?: string,
 ): string[] {
   const env = parseEnv(readEnvFile(options.directory))
   const lines = [
@@ -125,13 +163,13 @@ export function readyLines(
   lines.push(...addOnLines(options))
   lines.push(
     '',
-    `${'Every day:'.padEnd(13)}cd ${options.name}; npm run dev`,
+    `${'Every day:'.padEnd(13)}${cdOf(options, cwd)}npm run dev`,
     `${'Commands:'.padEnd(13)}node strut list`,
     ...(options.design === undefined ? [] : [restyleLine(options.design)]),
     `${'Teammates:'.padEnd(13)}npm run setup   (after git clone)`,
     '',
     'The same project without questions:',
-    equivalentCommand(options),
+    equivalentCommand(withCurrentConnection(options, env)),
   )
   return lines
 }
@@ -191,17 +229,33 @@ function passwordLine(
  * (acceptance D-21). The exit code stays (CI relies on it); the last line says in advance what
  * that block means, so the installer's message is the one that explains.
  *
+ * @param cwd - where the user is (see {@link readyLines}); without it, `cd <name>`.
  * @example
  * unfinishedLines(options, ['database', 'migrate'])
  */
-export function unfinishedLines(options: ProjectOptions, unfinished: readonly StepId[]): string[] {
+export function unfinishedLines(
+  options: ProjectOptions,
+  unfinished: readonly StepId[],
+  cwd?: string,
+): string[] {
   return [
     `The project is in ${options.directory}, but these steps are not done: ${unfinished.join(', ')}.`,
     `Progress is saved in ${join(...STATE_FILE)}. Fix the cause shown above, then run:`,
     '',
-    `  cd ${options.name}; npm run setup`,
+    `  ${cdOf(options, cwd)}npm run setup`,
     '',
     'Setup continues from the first unfinished step.',
     'If npm prints "npm error code 2" below, that only repeats this: the project exists, setup is not finished.',
   ]
+}
+
+/**
+ * The `cd …; ` before a printed command: relative to where the user is, nothing when they are in
+ * the project folder already, and `cd <name>; ` when that is not known.
+ *
+ * @example
+ * cdOf(options, options.directory) // ''
+ */
+export function cdOf(options: ProjectOptions, cwd: string | undefined): string {
+  return cwd === undefined ? `cd ${options.name}; ` : cdCommand(options.directory, cwd)
 }

@@ -31,8 +31,9 @@ import { addOnInstalls } from '../add-ons.ts'
 import { type CommandResult, lastLines } from '../spawn.ts'
 import { type FrameworkTable, frameworkTables } from '../templates/env.ts'
 import { execInApp } from './compose.ts'
-import { readEnvelope } from './own-server-check.ts'
-import { failed, type Step, type StepContext } from './types.ts'
+import { permissionFailure } from './database-rights.ts'
+import { connectionProblem, readEnvelope } from './own-server-check.ts'
+import { failed, retryHint, type Step, type StepContext } from './types.ts'
 
 /** The exit code `node strut` uses for "cannot reach the database". */
 export const EXIT_DATABASE_UNREACHABLE = 3
@@ -180,10 +181,17 @@ export const migrateStep: Step = {
       return failed(
         'database-unreachable',
         'The database could not be reached, so migrations did not run.',
-        'Start the database (Docker: node strut services:up), check DB_* in .env, then choose Retry.',
+        retryHint(
+          context,
+          'Start the database (Docker: node strut services:up) and check DB_* in .env',
+        ),
         details,
       )
     }
+    // A login that may connect but not create tables (PostgreSQL 15+ without CREATE on schema
+    // public, MySQL without CREATE): the GRANT to run, not "report the bug" (acceptance B-14).
+    const denied = permissionFailure(context, connectionProblem(result.output))
+    if (denied !== undefined) return denied
     return failed(
       'command-failed',
       `node strut migrate --seed failed (exit code ${result.code}).`,

@@ -590,7 +590,7 @@ describe('the registry as one list', () => {
   it('"the same project without questions" reproduces the exact options (round trip)', () => {
     const samples: Answers[] = [
       {},
-      { stack: 'api', auth: 'none', database: 'sqlite' },
+      { stack: 'api', auth: 'magic-link', database: 'sqlite' },
       {
         previewCatalogue: true,
         teams: true,

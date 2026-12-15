@@ -61,6 +61,7 @@ import {
   teamsOf,
   UI_LANGUAGE_CHOICES,
 } from './options.ts'
+import { isCurrentFolder } from './project-target.ts'
 import { answerOrThrow, type Choice, type Prompter } from './prompter.ts'
 import { validateProjectName } from './validate-name.ts'
 
@@ -193,6 +194,24 @@ export interface OptionChoice<T extends string> extends Choice<T> {
   readonly packages?: readonly string[]
   /** Review wording when it differs from the label (labels can be long). */
   readonly short?: string
+  /**
+   * Set when the choice cannot produce a working app yet for a reason other than an unpublished
+   * package: what is missing and what to use meanwhile. Such a choice is never offered, its flag
+   * is refused with this text, and `--preview-catalogue` does not unlock it (there is nothing
+   * unreleased to try). Example: `--sign-in none` (acceptance B-20).
+   */
+  readonly notYet?: string
+}
+
+/**
+ * Why a choice cannot be used now: its {@link OptionChoice.notYet} plan, else the first package
+ * it needs that is not available. `undefined` when it can be used.
+ */
+function choiceProblem<T extends string>(
+  choice: OptionChoice<T>,
+  answers: Answers,
+): string | undefined {
+  return choice.notYet ?? unavailableReason(choice.packages ?? [], answers)
 }
 
 const always = (): boolean => true
@@ -226,6 +245,14 @@ function base(id: AnswerKey, spec: Common, flag: Omit<FlagSpec, 'name' | 'help' 
     settle: (answers: Answers) => answers,
   }
 }
+
+/**
+ * Why `--sign-in none` is refused (acceptance B-20), and what works today. Secure by default: a
+ * public API without any check is never the fallback (blueprint §2.1: "no sign-in" keeps the API
+ * deny-by-default with API tokens).
+ */
+export const NO_SIGN_IN_PLAN =
+  "no sign-in isn't available yet: such an app must require API tokens, and without @strutvane/auth nothing can create one, so every request would be refused. It returns once @strutvane/auth has a token-only mode with a command that creates the first token. For an API that other programs call today, use --stack api --sign-in email: public registration stays off, and each user creates personal access tokens through the API."
 
 /** `--preview-catalogue`: unreleased packages count as available. */
 const previewOf = (answers: Answers): boolean => answers.previewCatalogue === true
@@ -274,7 +301,7 @@ function select<K extends AnswerKey>(id: K, spec: SelectSpec<Value<K> & string>)
       .map((c) => c.value)
       .join(', ')
   const available = (answers: Answers): readonly OptionChoice<T>[] =>
-    choices().filter((choice) => allAvailable(choice.packages, answers))
+    choices().filter((choice) => choiceProblem(choice, answers) === undefined)
   const when = spec.when ?? always
   return {
     // The flag is a getter: choices may be computed from the finished registry (the opener counts
@@ -320,18 +347,18 @@ function select<K extends AnswerKey>(id: K, spec: SelectSpec<Value<K> & string>)
     flagWords: (answers) => [`--${spec.flag}`, effective(answers).value],
     packages: (answers) => effective(answers).packages ?? [],
     visible: (answers) => when(answers) && available(answers).length >= 2,
-    availabilityProblem: (answers) =>
-      answers[id] === undefined
-        ? undefined
-        : unavailableReason(find(answers[id])?.packages ?? [], answers),
+    availabilityProblem: (answers) => {
+      const chosen = answers[id] === undefined ? undefined : find(answers[id])
+      return chosen === undefined ? undefined : choiceProblem(chosen, answers)
+    },
     settle: (answers) => {
-      if (allAvailable(effective(answers).packages, answers)) return answers
+      if (choiceProblem(effective(answers), answers) === undefined) return answers
       const first = available(answers)[0]
       return first === undefined ? answers : put(answers, id, first.value)
     },
     unreleased: (answers) =>
       choices()
-        .filter((choice) => !allAvailable(choice.packages, answers))
+        .filter((choice) => choiceProblem(choice, answers) !== undefined)
         .map((choice) => `--${spec.flag} ${choice.value}`),
   }
 }
@@ -968,8 +995,12 @@ const nameQuestion: Question = {
     const value = await prompter.text({
       id: 'name',
       message: 'What is the name of your project?',
-      placeholder: 'my-app',
-      validate: (raw) => validateProjectName(raw.trim())[0] ?? context.targetProblem(raw.trim()),
+      placeholder: 'my-app (or . for this folder)',
+      // "." creates the project in the current folder (acceptance B-22); the target check then
+      // judges that folder's own name and contents.
+      validate: (raw) =>
+        (isCurrentFolder(raw) ? undefined : validateProjectName(raw.trim())[0]) ??
+        context.targetProblem(raw.trim()),
     })
     return { ...answers, name: answerOrThrow(value).trim() }
   },
@@ -1108,7 +1139,10 @@ export const QUESTIONS: readonly Question[] = [
     flag: 'sign-in',
     help: 'Email + password, email link only, or no sign-in',
     message: 'How do people sign in?',
-    // Every mode brings @strutvane/auth: without sign-in it still guards the API with tokens.
+    // Both sign-in modes bring @strutvane/auth. "No sign-in" is not offered yet (acceptance B-20):
+    // the blueprint (§2.1, question 5) keeps the API deny-by-default with API tokens, but nothing
+    // can create a token without auth installed, so that app could never be called. It returns
+    // once @strutvane/auth has a token-only mode and a command that creates the first token.
     choices: [
       {
         value: 'email',
@@ -1125,8 +1159,10 @@ export const QUESTIONS: readonly Question[] = [
       {
         value: 'none',
         // No sign-in means no auth package (decision #107); the API stays closed with tokens.
+        // Projects made with it earlier still resume (strutvane.json is not checked against this).
         label: 'No sign-in (the API then requires API tokens)',
         short: 'No sign-in (API needs tokens)',
+        notYet: NO_SIGN_IN_PLAN,
       },
     ],
     default: () => DEFAULTS.auth,

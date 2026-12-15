@@ -105,8 +105,9 @@ function install(
       '--no-git',
       '--stack',
       'api',
+      // Email-link sign-in: auth is installed (B-20 refuses "none"), and no password is printed.
       '--sign-in',
-      'none',
+      'magic-link',
       '--testing',
       'none',
       '--no-agents',

@@ -185,7 +185,7 @@ describe('Docker failures', () => {
         '--stack',
         'api',
         '--sign-in',
-        'none',
+        'magic-link',
         '--db',
         'postgres',
         '--docker',
@@ -342,7 +342,7 @@ describe('migrate and git failures', () => {
         '--stack',
         'api',
         '--sign-in',
-        'none',
+        'magic-link',
         '--db',
         'postgres',
         '--no-docker',
@@ -407,14 +407,6 @@ describe('migrate and git failures', () => {
     expect(calls).toContain('strut auth:migration')
     expect(calls).not.toContain('strut migrate')
     expect(statusOf(result.directory)).toMatchObject({ migrate: 'failed', git: 'pending' })
-  })
-
-  it('without sign-in there is no auth, so no auth:migration', async () => {
-    const result = await create(['--yes', '--db', 'sqlite', '--sign-in', 'none', '--no-git'])
-    expect(result.code).toBe(0)
-    const calls = result.world.calls.map(describeCall)
-    expect(calls).not.toContain('strut auth:migration')
-    expect(calls).toContain('strut migrate')
   })
 
   it('resume after an auth:migration failure runs it again (it is idempotent), then migrates', async () => {
@@ -536,7 +528,18 @@ describe('resume safety', () => {
       dev: false,
     })
     const result = await create(
-      ['--stack', 'api', '--sign-in', 'none', '--db', 'sqlite', '--testing', 'none', '--no-git'],
+      [
+        '--stack',
+        'api',
+        '--sign-in',
+        'magic-link',
+        '--no-teams',
+        '--db',
+        'sqlite',
+        '--testing',
+        'none',
+        '--no-git',
+      ],
       { npm: () => ({ code: 1, output: 'boom' }) },
       { interactiveTerminal: true, prompter },
     )
