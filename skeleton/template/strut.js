@@ -30,6 +30,7 @@ import { randomBytes } from 'node:crypto'
 import {
   closeSync,
   existsSync,
+  linkSync,
   mkdirSync,
   openSync,
   readdirSync,
@@ -135,14 +136,6 @@ function newProjectName(base) {
 }
 
 /**
- * Does the name carry a code of its own (`shop-3fa91c`)? A plain name (`shop`, from an older
- * installer or typed by hand) may be used by other project folders too.
- */
-function hasOwnCode(project) {
-  return /-[0-9a-f]{6}$/.test(project)
-}
-
-/**
  * The Docker name of this project (`docker compose -p`), from .env. Refused unless it is
  * lowercase letters, digits and "-" (`services:rename` accepts any, to move away from one).
  */
@@ -158,30 +151,115 @@ function projectName() {
 }
 
 /**
- * A plain name (no code of its own) may be another folder's too: say so once, with the fix that
- * keeps the data.
+ * Where this project's Docker name was claimed, on this computer (git-ignored machine state):
+ * `{ name, folder, generated }`. `folder` is the real path of the project folder at that moment;
+ * `generated` is true when create-strutvane or `services:rename` made the name (a random code),
+ * so no other folder can have chosen it. Written by the installer when it claims the name, by
+ * `services:rename`, and at the first start of a project without one.
+ */
+const NAME_RECORD = join(root, '.strutvane', 'local', 'docker-name.json')
+
+/** The record, or undefined when there is none (or it cannot be read). */
+function nameRecord() {
+  const record = readJson('.strutvane/local/docker-name.json')
+  return typeof record?.name === 'string' && typeof record?.folder === 'string' ? record : undefined
+}
+
+/** Record that this folder uses `name` (see NAME_RECORD). */
+function writeNameRecord(name, generated) {
+  let folder = root
+  try {
+    folder = realpathSync.native(root)
+  } catch {}
+  mkdirSync(dirname(NAME_RECORD), { recursive: true })
+  writeFileSync(NAME_RECORD, `${JSON.stringify({ name, folder, generated }, null, 2)}\n`)
+}
+
+/**
+ * Why another project folder may use this Docker name too, or undefined when it cannot: the name
+ * was generated for this very folder. A shape like `shop-3fa91c` proves nothing (`cafe-facade`).
+ */
+function sharedNameReason(project) {
+  const record = nameRecord()
+  if (record === undefined || record.name !== project || record.generated !== true) {
+    return 'was not made for this project by create-strutvane or services:rename (it may be typed by hand, or from an older installer), so another project folder may use it too'
+  }
+  if (!samePath(record.folder, root)) {
+    return `was made for ${record.folder}, not this folder: this may be a copy of that project, which uses the same data`
+  }
+  return undefined
+}
+
+/**
+ * Before a start uses the volumes: when the name was recorded for another folder, this folder
+ * is that project moved, or a copy of it (`cp -r shop shop-v2` copies .env, so the copy would
+ * open, migrate and later delete the original's database). Moved: the record follows (asked in a
+ * terminal, or `--adopt-moved`). Copied, or the original folder still exists: refused, with the
+ * fix (`services:rename` copies the data to a name of its own). Without a record (a project from
+ * an older installer), this folder is recorded now, so later copies are noticed.
+ */
+function checkCopied(project) {
+  const record = nameRecord()
+  if (record === undefined || record.name !== project) {
+    writeNameRecord(project, false)
+    return
+  }
+  if (samePath(record.folder, root)) return
+  const copyFix = [
+    `If this is a copy, give it its own name first: node strut services:rename   (copies the data to a name of its own; the original keeps its own)`,
+    'or set a new COMPOSE_PROJECT_NAME in .env and run: npm run setup   (an empty database)',
+  ]
+  if (pathState(record.folder) !== 'gone') {
+    stop(
+      [
+        `The Docker name "${project}" belongs to the project in ${record.folder}, which still exists: this folder is a copy of it. Nothing was started, so its data is untouched.`,
+        ...copyFix,
+      ].join('\n'),
+    )
+  }
+  let moved = adoptMoved
+  if (!moved && interactive) {
+    process.stdout.write(
+      `This project was set up in ${record.folder}, which no longer exists. Was it moved here (m), or is this a copy (c)? `,
+    )
+    moved = typedLine().toLowerCase().startsWith('m')
+  }
+  if (!moved) {
+    stop(
+      [
+        `The Docker name "${project}" was set up for ${record.folder}, which no longer exists. Nothing was started.`,
+        'If the project was moved here: node strut services:up --adopt-moved',
+        ...copyFix,
+      ].join('\n'),
+    )
+  }
+  writeNameRecord(project, record.generated === true)
+}
+
+/**
+ * A name another folder may use: say so once, with the fix that keeps the data.
  */
 function warnSharedName(project) {
-  if (hasOwnCode(project)) return
+  const reason = sharedNameReason(project)
+  if (reason === undefined) return
   process.stderr.write(
-    `Note: the Docker name "${project}" (COMPOSE_PROJECT_NAME in .env) has no code of its own, so another project folder may use it too. Give this project its own name, keeping its data: node strut services:rename\n`,
+    `Note: the Docker name "${project}" (COMPOSE_PROJECT_NAME in .env) ${reason}. Give this project its own name, keeping its data: node strut services:rename\n`,
   )
 }
 
 /**
- * Deleting under a plain name asks for the name to be typed, always: `--yes` / `--force` are not
- * enough, because another folder may use the same name.
+ * Deleting under a name another folder may use asks for the name to be typed, always: `--yes`
+ * and `--force` are not enough.
  */
 function confirmSharedName(project, what) {
-  if (hasOwnCode(project)) return false
+  const reason = sharedNameReason(project)
+  if (reason === undefined) return false
   if (!interactive) {
     stop(
-      `Nothing was deleted. The Docker name "${project}" has no code of its own, so another project folder may use it too: ${what} needs the name typed in a terminal (--yes and --force are not enough). Or first give this project its own name, keeping its data: node strut services:rename`,
+      `Nothing was deleted. The Docker name "${project}" ${reason}: ${what} needs the name typed in a terminal (--yes and --force are not enough). Or first give this project its own name, keeping its data: node strut services:rename`,
     )
   }
-  process.stdout.write(
-    `The Docker name "${project}" has no code of its own: another project folder may use it too. Type ${project} to confirm: `,
-  )
+  process.stdout.write(`The Docker name "${project}" ${reason}. Type ${project} to confirm: `)
   if (typedLine() !== project) stop('Not confirmed: nothing was deleted.')
   return true
 }
@@ -241,21 +319,26 @@ function compose(rest, options = {}) {
 }
 
 /**
- * Are two folders the same on this computer? Real paths when both exist (links, junctions, 8.3
- * short names), and without case on Windows and macOS, whose file systems ignore it by default.
+ * Are two folders the same on this computer? Each side is turned into its real path on its own
+ * (links, junctions, 8.3 short names; the real path has the case on disk). When both exist they
+ * are compared exactly; when one does not, without case on Windows and macOS, whose file systems
+ * ignore it by default.
  */
 function samePath(a, b) {
-  let left = resolve(a)
-  let right = resolve(b)
-  try {
-    const real = [realpathSync.native(left), realpathSync.native(right)]
-    left = real[0]
-    right = real[1]
-  } catch {}
   const clean = (path) => path.replace(/[\\/]+$/, '')
+  const real = (path) => {
+    try {
+      return { path: clean(realpathSync.native(path)), real: true }
+    } catch {
+      return { path: clean(resolve(path)), real: false }
+    }
+  }
+  const left = real(a)
+  const right = real(b)
+  if (left.real && right.real) return left.path === right.path
   return process.platform === 'win32' || process.platform === 'darwin'
-    ? clean(left).toLowerCase() === clean(right).toLowerCase()
-    : clean(left) === clean(right)
+    ? left.path.toLowerCase() === right.path.toLowerCase()
+    : left.path === right.path
 }
 
 /**
@@ -319,7 +402,19 @@ function foreignContainers(containers) {
 }
 
 /** `--adopt-moved`: the developer says containers of an old or unreadable folder are this project's. */
-const adoptMoved = argv.includes('--adopt-moved')
+let adoptMoved = argv.includes('--adopt-moved')
+
+/**
+ * Is strut.js itself running in a container (a dev container, Codespaces, a forwarded Docker
+ * socket)? Then the folders in Docker's labels belong to another file system: never judged here.
+ */
+function insideContainer() {
+  return (
+    existsSync('/.dockerenv') ||
+    (process.env.REMOTE_CONTAINERS ?? '') !== '' ||
+    (process.env.CODESPACES ?? '') !== ''
+  )
+}
 
 let dockerLocal
 
@@ -358,6 +453,20 @@ function mountRoot(path) {
   return mount === null ? '/' : mount[0]
 }
 
+/**
+ * Is that root really there? On Windows: it exists. Elsewhere a mount point is an ordinary empty
+ * folder while nothing is mounted on it, so it must also sit on another device than its parent.
+ */
+function rootMounted(rootPath) {
+  if (pathState(rootPath) !== 'present') return false
+  if (process.platform === 'win32' || rootPath === '/') return true
+  try {
+    return statSync(rootPath).dev !== statSync(dirname(rootPath)).dev
+  } catch {
+    return false
+  }
+}
+
 /** Exists, missing, or cannot tell (no permission, the drive answers with an error). */
 function pathState(path) {
   try {
@@ -382,8 +491,8 @@ function folderState(folder) {
     process.platform === 'win32'
       ? /^([A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+)/.test(folder)
       : folder.startsWith('/') && !folder.includes('\\')
-  if (!native || !dockerIsLocal()) return 'unknown'
-  if (pathState(mountRoot(folder)) !== 'present') return 'unknown'
+  if (!native || insideContainer() || !dockerIsLocal()) return 'unknown'
+  if (!rootMounted(mountRoot(folder))) return 'unknown'
   const states = [pathState(folder), pathState(dirname(folder))]
   if (states.includes('present')) return 'present'
   return states.includes('unknown') ? 'unknown' : 'gone'
@@ -442,12 +551,27 @@ function ownProject(containers, use = 'read') {
     )
   }
   const moved = foreign.filter((container) => container.where === 'gone')
-  if (moved.length > 0 && use !== 'start' && !adoptMoved) {
+  // A folder that looks gone may be on a drive that is not connected: taking the containers
+  // over is never automatic. A start asks in a terminal; otherwise --adopt-moved says so.
+  if (moved.length > 0 && use === 'start' && !adoptMoved && interactive) {
+    process.stdout.write(
+      [
+        "This project's containers were made in another folder, which no longer exists:",
+        ...containerFolders(moved),
+        'If that folder is on a drive or share that is not connected, answer n.',
+        'Was this project moved here, so they are its own (y/n)? ',
+      ].join('\n'),
+    )
+    adoptMoved = typedLine().toLowerCase().startsWith('y')
+  }
+  if (moved.length > 0 && !adoptMoved) {
     stop(
       [
         `This project's containers were made in another folder, which no longer exists (the project was moved or renamed):`,
         ...containerFolders(moved),
-        'Nothing was run. Recreate them for this folder first (your database is kept): node strut services:up',
+        use === 'start'
+          ? 'Nothing was run. If the project was moved here, take them over (recreated for this folder, your database is kept): node strut services:up --adopt-moved'
+          : 'Nothing was run. Recreate them for this folder first (your database is kept): node strut services:up --adopt-moved',
       ].join('\n'),
     )
   }
@@ -464,7 +588,7 @@ function requireRunning(service) {
   if (moved.length > 0) {
     // They still mount the old folder: a command run there would not see this folder's files.
     stop(
-      `This project's containers were made in ${dirname(moved[0].folder)}, not this folder. Recreate them for this folder (your database is kept): node strut services:up`,
+      `This project's containers were made in ${dirname(moved[0].folder)}, not this folder. If the project was moved here, recreate them for this folder (your database is kept): node strut services:up --adopt-moved`,
     )
   }
   const running = containers.some(
@@ -557,22 +681,42 @@ function setEnvValues(changes) {
     file = realpathSync(file)
   } catch {}
   const lock = `${file}.lock`
+  // What this run writes into the lock: only a lock holding exactly this is ours to delete.
+  const mine = `${process.pid} ${randomBytes(8).toString('hex')}\n`
+  const lockAge = (path) => {
+    try {
+      return Date.now() - statSync(path).mtimeMs
+    } catch {
+      return 0
+    }
+  }
   let handle
   for (let attempt = 0; handle === undefined; attempt += 1) {
     try {
       handle = openSync(lock, 'wx', 0o600)
+      writeFileSync(handle, mine)
     } catch (error) {
       if (error?.code !== 'EEXIST') {
         stop(
           `.env could not be locked for writing (${error?.message ?? error}). Nothing was changed.`,
         )
       }
-      let age = 0
-      try {
-        age = Date.now() - statSync(lock).mtimeMs
-      } catch {}
-      if (age > ENV_LOCK_STALE_MS) rmSync(lock, { force: true })
-      else if (attempt >= 40) {
+      if (lockAge(lock) > ENV_LOCK_STALE_MS) {
+        // Left by a killed run. Moved aside under a name of our own first, then checked again:
+        // between the age check and the move another run may have cleared it and locked anew.
+        const aside = `${lock}.${process.pid}.${randomBytes(4).toString('hex')}.stale`
+        try {
+          renameSync(lock, aside)
+          if (lockAge(aside) > ENV_LOCK_STALE_MS) rmSync(aside, { force: true })
+          else {
+            // A fresh lock of another run: put it back (only if nobody locked since) and wait.
+            try {
+              linkSync(aside, lock)
+            } catch {}
+            rmSync(aside, { force: true })
+          }
+        } catch {}
+      } else if (attempt >= 40) {
         stop(
           `.env is being changed by another strut.js run right now (${lock}). Run the command again; if no other one is running, delete that file first.`,
         )
@@ -596,7 +740,10 @@ function setEnvValues(changes) {
   } finally {
     rmSync(temporary, { force: true })
     closeSync(handle)
-    rmSync(lock, { force: true })
+    // Only our own lock: a run that cleared it as stale (we took over 30 s) may hold it now.
+    try {
+      if (readFileSync(lock, 'utf8') === mine) rmSync(lock, { force: true })
+    } catch {}
   }
   if (failure !== undefined) {
     stop(
@@ -725,6 +872,7 @@ async function ensureServices() {
   const project = projectName()
   const containers = projectContainers(project)
   ownProject(containers, 'start')
+  checkCopied(project)
   warnSharedName(project)
   const { services, ports } = publishedPorts()
   const runningService = (service) =>
@@ -1035,6 +1183,34 @@ function confirmVolumes() {
   if (typed === '' || typed !== name) stop('Not confirmed: nothing was deleted.')
 }
 
+/**
+ * `services:down --volumes`: stop the containers, then remove only the volumes that are this
+ * project's (the same rule as services:destroy, see projectObjects). Never `compose down -v`:
+ * that also deletes a volume the compose file names itself (`name: shared-pg`), which other
+ * projects may use.
+ */
+function downWithVolumes() {
+  confirmVolumes()
+  const project = projectName()
+  const containers = projectContainers(project)
+  ownProject(containers, 'remove')
+  // Listed while the containers exist: their anonymous volumes are only found through them.
+  const objects = projectObjects(project, containers)
+  const down = compose(['down'], { use: 'remove' })
+  if (down.status !== 0) return down.status ?? 1
+  if (objects.volumes.length > 0) {
+    const removed = docker(['volume', 'rm', ...objects.volumes])
+    if (removed.status !== 0) {
+      stop(
+        `The containers stopped, but these volumes could not be removed: ${objects.volumes.join(', ')} (docker said: ${String(removed.stderr).trim()}). Stop whatever uses them, then run: node strut services:destroy`,
+      )
+    }
+    process.stdout.write(`Removed the volumes: ${objects.volumes.join(', ')}\n`)
+  }
+  for (const line of describeKept(objects)) process.stdout.write(`${line}\n`)
+  return 0
+}
+
 /** One line typed in the terminal (this file runs synchronously, so a plain read). */
 function typedLine() {
   const buffer = Buffer.alloc(256)
@@ -1144,7 +1320,8 @@ function projectObjects(project, containers) {
           ...names,
         ])
   const labelled = listed(['volume', 'ls', '--filter', label, '--format', goTemplate('[[.Name]]')])
-  const declared = composeVolumes(project) ?? { own: new Set(), foreign: new Set() }
+  const config = composeVolumes(project)
+  const declared = config ?? { own: new Set(), foreign: new Set() }
   const candidates = [...new Set([...labelled, ...mounted, ...declared.own])]
   const owners = volumeOwners(candidates)
   const volumes = []
@@ -1154,6 +1331,14 @@ function projectObjects(project, containers) {
     if (owner === undefined) continue // does not exist
     if (declared.foreign.has(name)) kept.push(`${name} (external or shared in docker/compose.yaml)`)
     else if (owner !== '' && owner !== project) kept.push(`${name} (belongs to ${owner})`)
+    // Without a readable compose file a `name:` override cannot be told apart: only the names
+    // Compose itself gives (`<project>_<key>`) and anonymous volumes count.
+    else if (
+      config === undefined &&
+      !name.startsWith(`${project}_`) &&
+      !(ANONYMOUS_VOLUME.test(name) && mounted.includes(name))
+    )
+      kept.push(`${name} (docker/compose.yaml could not be read: maybe shared)`)
     else if (
       owner === project ||
       declared.own.has(name) ||
@@ -1275,12 +1460,29 @@ function renameProject() {
   const project = projectName()
   const containers = projectContainers(project)
   ownProject(containers, 'remove')
+  // A running dev server or command would lose its containers halfway: stop them first.
+  const running = containers.filter((container) => container.state === 'running')
+  if (running.length > 0) {
+    stop(
+      `This project's containers are running (${running.map((container) => container.name).join(', ')}). Stop it first (close npm run dev, then node strut services:down), then run node strut services:rename again. Nothing was changed.`,
+    )
+  }
   const fresh = newProjectName(project)
   const objects = projectObjects(project, containers)
+  const anonymous = objects.volumes.filter((volume) => ANONYMOUS_VOLUME.test(volume))
   // Named volumes only: an anonymous one belongs to its container and is recreated empty.
   const volumes = objects.volumes
     .filter((volume) => volume.startsWith(`${project}_`))
     .map((volume) => ({ from: volume, key: volume.slice(project.length + 1) }))
+  // Never touch a volume that exists already: only the ones this run creates are undone.
+  const existing = volumes
+    .map((volume) => `${fresh}_${volume.key}`)
+    .filter((target) => docker(['volume', 'inspect', target]).status === 0)
+  if (existing.length > 0) {
+    stop(
+      `A volume with the new name exists already (${existing.join(', ')}). Run node strut services:rename again (it picks another name). Nothing was changed.`,
+    )
+  }
   const config = compose(['config', '--format', 'json'], { capture: true, use: 'config' })
   let image = ''
   try {
@@ -1298,9 +1500,14 @@ function renameProject() {
         ? [
             `Its data is copied to new volumes: ${volumes.map((volume) => `${volume.from} → ${fresh}_${volume.key}`).join(', ')}.`,
           ]
-        : ['Docker holds no data under the old name: only .env changes.']),
+        : ['Docker holds no named volume under the old name: only .env changes.']),
+      ...(anonymous.length > 0
+        ? [
+            `Anonymous volumes (${anonymous.join(', ')}) are not copied: they belong to the old containers, and the new ones start with empty ones.`,
+          ]
+        : []),
       ...(containers.length > 0
-        ? ['Its containers are stopped first (node strut services:up starts them again).']
+        ? ['Its stopped containers are removed first (node strut services:up makes new ones).']
         : []),
       'The old volumes are kept until you remove them.',
       '',
@@ -1317,12 +1524,17 @@ function renameProject() {
     if (down.status !== 0) stop('The containers did not stop (see above). Nothing was changed.')
   }
   const made = []
+  const removeMade = () => {
+    if (made.length > 0) docker(['volume', 'rm', ...made.splice(0)])
+  }
   const undo = (why) => {
-    if (made.length > 0) docker(['volume', 'rm', ...made])
+    removeMade()
     stop(
       `${why} Nothing was changed: .env still says ${project}, and its volumes are as they were.`,
     )
   }
+  // If writing .env fails after the copy (it stops the run), the copies go again.
+  process.on('exit', removeMade)
   for (const volume of volumes) {
     const target = `${fresh}_${volume.key}`
     // Labelled like Compose's own, so `docker compose up` under the new name uses it as is.
@@ -1357,12 +1569,15 @@ function renameProject() {
       undo(`Copying ${volume.from} failed (${String(copied.stderr).trim()}).`)
   }
   setEnvValues({ COMPOSE_PROJECT_NAME: fresh })
+  process.off('exit', removeMade)
+  writeNameRecord(fresh, true)
   process.stdout.write(
     [
       `Done: this project's Docker name is ${fresh}. Start it: node strut services:up`,
+      // Never a removal command here: other folders named the old way may still use these.
       ...(volumes.length > 0
         ? [
-            `When everything works, remove the old volumes: docker volume rm ${volumes.map((volume) => volume.from).join(' ')}`,
+            `The volumes under the old name are kept: ${volumes.map((volume) => volume.from).join(', ')}. Another project folder with COMPOSE_PROJECT_NAME=${project} may still use them; remove them only from such a folder, with node strut services:destroy (it asks you to type the name).`,
           ]
         : []),
       '',
@@ -1594,9 +1809,8 @@ if (dockerMode() && !inContainer) {
   if (command === 'services:destroy') process.exit(destroyServices())
   if (command === 'services:rename') process.exit(renameProject())
   if (command === 'services:down') {
-    const volumes = argv.includes('--volumes')
-    if (volumes) confirmVolumes()
-    process.exit(compose(['down', ...(volumes ? ['-v'] : [])], { use: 'remove' }).status ?? 1)
+    if (argv.includes('--volumes')) process.exit(downWithVolumes())
+    process.exit(compose(['down'], { use: 'remove' }).status ?? 1)
   }
   if (command === 'services:status') process.exit(compose(['ps']).status ?? 1)
   if (command === 'services:logs') {

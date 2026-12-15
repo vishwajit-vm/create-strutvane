@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/vishwajit-vm/strutvane-skeleton",
-  "ref": "031e0577954cc0d18f0ac4ad1ca54fb34cef8c63",
-  "commit": "031e0577954cc0d18f0ac4ad1ca54fb34cef8c63",
+  "ref": "675f42c8bc8df2e4aa684bebcbe6bc2706e77574",
+  "commit": "675f42c8bc8df2e4aa684bebcbe6bc2706e77574",
   "files": [
     {
       "path": "LICENSE",
@@ -341,7 +341,7 @@
     {
       "path": "template/strut.js",
       "stored": "template/strut.js",
-      "blob": "3b4ee0fa8336966bbad921fdccb9b7396d4aaf47"
+      "blob": "0e1058619addc0dabef583a5828e319745040237"
     },
     {
       "path": "template/tsconfig.json",

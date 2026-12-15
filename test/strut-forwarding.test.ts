@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSy
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { resolveOptions } from '../src/options.ts'
+import { writeNameRecord } from '../src/steps/docker-leftovers.ts'
 import { renderProject } from '../src/templates/project.ts'
 import { VERSION } from '../src/version.ts'
 import { writeProjectFiles } from '../src/write-files.ts'
@@ -49,6 +50,9 @@ beforeAll(async () => {
   const options = resolveOptions({ name: 'fwd-app', docker: true, database: 'sqlite' }, root)
   directory = options.directory
   await writeProjectFiles(directory, renderProject(options))
+  // What setup writes when it claims the Docker name (strut.js reads it before deleting).
+  const name = /^COMPOSE_PROJECT_NAME=(.*)$/m.exec(readFileSync(join(directory, '.env'), 'utf8'))
+  writeNameRecord(directory, name?.[1] ?? '')
   fakeDocker = join(root, 'fake-docker.cjs')
   writeFileSync(fakeDocker, FAKE_DOCKER)
   log = join(root, 'docker.log')
@@ -149,9 +153,11 @@ describe('strut.js in Docker mode', () => {
     expect(refused.code).toBe(1)
     expect(refused.calls).toHaveLength(0)
     expect(refused.output).toContain('Add --force to confirm')
+    // Never `down -v` (it would also delete volumes the compose file shares): the containers go,
+    // then only this project's own volumes (the skeleton's tests cover which).
     expect(
-      composeCall(strut(['services:down', '--volumes', '--force']).calls, 'down')?.slice(-2),
-    ).toEqual(['down', '-v'])
+      composeCall(strut(['services:down', '--volumes', '--force']).calls, 'down')?.slice(7),
+    ).toEqual(['down'])
   })
 
   it('services:logs and db:shell talk to the containers (db:shell reads the login inside)', () => {

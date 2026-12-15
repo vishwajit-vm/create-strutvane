@@ -44,8 +44,9 @@ Issue #20: several Strutvane projects on one computer in Docker mode. Branch off
   rename, removal); `hasOwnCode` (a shape test) removed.
 - [x] N8: an invalid legacy name points at `node strut services:rename --yes`.
 - [x] N7: sameFolder resolves each side on its own; exact when both are real paths.
-- [ ] Re-vendor from the final skeleton, forwarding test
-  (`down` without -v), gate, PR body.
+- [x] Re-vendored from skeleton 675f42c8bc8df2e4aa684bebcbe6bc2706e77574; the forwarding test
+  writes the record and expects `down` without -v.
+- [ ] Gate once (slot runner), PR body.
 
 ## Next
 - After the skeleton PR merges: re-vendor from skeleton `main` (`npm run vendor:skeleton -- --ref
