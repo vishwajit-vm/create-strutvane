@@ -836,9 +836,16 @@ function execIn(service, inner, envNames = []) {
   // Killed (137 / 143, or a signal): when the container went away underneath (services:destroy
   // or services:down in another terminal, Docker Desktop quit), say so instead of a bare code.
   if (status === 137 || status === 143 || result.signal !== null) {
-    const still = projectContainers(projectName()).some(
-      (container) => container.service === service && container.state === 'running',
-    )
+    // The exec can end a moment before Docker reports the container gone: look for up to 3 s.
+    const running = () =>
+      projectContainers(projectName()).some(
+        (container) => container.service === service && container.state === 'running',
+      )
+    let still = running()
+    for (let look = 0; still && look < 6; look += 1) {
+      pause(500)
+      still = running()
+    }
     if (!still) {
       process.stderr.write(
         `\nStopped: the ${service} container stopped or was removed while this ran (node strut services:down or services:destroy in another terminal, or Docker Desktop quit). Start it again: node strut services:up\n`,
