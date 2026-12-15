@@ -28,7 +28,8 @@ appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + '\\n')
 const running = (process.env.FAKE_RUNNING ?? '').split('\\n').filter(Boolean)
 if (args[0] === 'ps') {
   const folder = join(process.cwd(), 'docker')
-  process.stdout.write(running.map((s) => 'fwd-' + s + '-1\\t' + s + '\\trunning\\t' + folder + '\\t\\n').join(''))
+  // Each field as JSON, like docker ps --format "{{json .Field}}\t...".
+  process.stdout.write(running.map((s) => ['fwd-' + s + '-1', s, 'running', folder, ''].map((field) => JSON.stringify(field)).join('\\t') + '\\n').join(''))
 }
 if (args[0] === 'compose' && args.includes('config')) process.stdout.write(JSON.stringify({ services: { app: {}, mailpit: {} } }))
 if (args.includes('exec')) process.exitCode = Number(process.env.FAKE_EXIT ?? 0)

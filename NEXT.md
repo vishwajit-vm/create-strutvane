@@ -28,10 +28,14 @@ Issue #20: several Strutvane projects on one computer in Docker mode. Branch off
   Remove offered; never `rm -f`. Test file pins the random code with `vi.mock`.
 - [x] 5 (installer half): `COMPOSE_NAME_PATTERN` `^[a-z0-9][a-z0-9-]*$`; `composeProjectName`
   never yields `_` or a leading `-`; `claimComposeName` stops with a clear message on a bad name.
-- [ ] 7 (installer half done: `sameFolder` realpath + case-insensitive on win32/darwin).
-- [ ] 8: SESSION_COOKIE with the code, README line about port moves.
-- [ ] Re-vendor from the final skeleton head (multi-project.test markers for folderHash change),
-  CHANGELOG 0.5.3 text, gate once (slot runner).
+- [x] 7 (installer half): `sameFolder` realpath + case-insensitive on win32/darwin.
+- [x] 8: `SESSION_COOKIE=<slug>_<code>_session` in `.env` (the same code as the Docker name;
+  `.env.example` keeps `<slug>_session`); README paragraph on several projects and port moves;
+  leftovers parse `docker ps` as JSON per field. (No XSRF cookie name setting exists in the
+  skeleton, so nothing to change there.)
+- [x] Re-vendored from skeleton `fix/multi-project-docker` 06b7aa6c0ffd32e33c693d7611c76e9747319826;
+  strut-forwarding fake prints JSON fields; CHANGELOG 0.5.3 text updated (no new version).
+- [ ] Gate once (slot runner); real-Docker proof of the risky paths.
 
 ## Next
 - After the skeleton PR merges: re-vendor from skeleton `main` (`npm run vendor:skeleton -- --ref

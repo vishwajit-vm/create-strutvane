@@ -66,6 +66,16 @@ describe('a new project gets a Docker name of its own', () => {
     )
   })
 
+  it('the session cookie carries the same code, so projects on localhost never share a session', () => {
+    const files = renderProject(options({}, resolve('/work/a')))
+    const code = /-([0-9a-f]{6})$/.exec(envOf(files).get('COMPOSE_PROJECT_NAME') ?? '')?.[1]
+    expect(code).toBeDefined()
+    expect(envOf(files).get('SESSION_COOKIE')).toBe(`shop_${code}_session`)
+    expect(envOf(files, '.env.example').get('SESSION_COOKIE')).toBe('shop_session')
+    const plain = renderProject(options({ docker: false }, resolve('/work/b')))
+    expect(envOf(plain).get('SESSION_COOKIE')).toMatch(/^shop_[0-9a-f]{6}_session$/)
+  })
+
   it('without Docker there is no Docker name at all', () => {
     expect(envOf(renderProject(options({ docker: false }))).get('COMPOSE_PROJECT_NAME')).toBe(
       undefined,
@@ -130,11 +140,15 @@ describe('the vendored strut.js carries the multi-project runtime (strutvane-ske
     expect(strut).toContain('function ownProject(')
   })
 
-  it('docker never prints its hints, and strut.js suggests the same name this installer writes', () => {
+  it('docker never prints its hints; names are checked, random and treated as shared when plain', () => {
     expect(strut).toContain("DOCKER_CLI_HINTS: 'false'")
-    // The same rule as folderCode: sha256 of the path (lower-cased on Windows), 6 hex digits.
-    expect(strut).toContain("createHash('sha256').update(path).digest('hex').slice(0, 6)")
-    expect(strut).toContain("process.platform === 'win32' ? resolve(folder).toLowerCase()")
+    // The same rule as COMPOSE_NAME_PATTERN and newComposeName here.
+    expect(strut).toContain(`const COMPOSE_NAME = ${COMPOSE_NAME_PATTERN.toString()}`)
+    expect(strut).toContain("randomBytes(3).toString('hex')")
+    expect(strut).toContain("command === 'services:rename'")
+    expect(strut).toContain('function confirmSharedName(')
+    // Nothing derived from the folder's path any more.
+    expect(strut).not.toContain('createHash')
   })
 })
 

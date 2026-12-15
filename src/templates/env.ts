@@ -21,6 +21,7 @@
  *
  * @module
  */
+import { randomBytes } from 'node:crypto'
 import { formatEnvValue, setEnvValue } from '../env-file.ts'
 import {
   composeProjectName,
@@ -108,15 +109,19 @@ export function secretKeys(options: ProjectOptions): string[] {
  * buildEnvSections(options).map((s) => s.title) // ['Application', 'Database', 'Logging', 'Cache, files and sessions', 'Mail', ...]
  */
 export function buildEnvSections(options: ProjectOptions, typed: TypedSecrets = {}): EnvSection[] {
+  // This project's own code (issue #20): in its Docker name and its session cookie, so two
+  // projects named alike never share containers, nor sign each other out on localhost (cookies
+  // are kept per host, not per port).
+  const code = randomBytes(3).toString('hex')
   const sections: (EnvSection | undefined)[] = [
     application(options),
     database(options, typed),
     logging(),
-    storage(options),
+    storage(options, code),
     redis(options),
     search(options),
     mail(options),
-    docker(options),
+    docker(options, code),
     auth(options),
     ai(options),
   ]
@@ -218,13 +223,21 @@ export function frameworkTables(options: ProjectOptions): readonly FrameworkTabl
  * Cache, queues and file storage. `FILESYSTEM_DISK` stays `local` for the S3 answer as well:
  * `@strutvane/files` adds the s3 disk and switches it (`node strut add files`).
  */
-function storage(options: ProjectOptions): EnvSection {
+function storage(options: ProjectOptions, code: string): EnvSection {
   return {
     title: 'Cache, files and sessions',
     vars: [
       { key: 'CACHE_STORE', value: cacheStore(options) },
       { key: 'QUEUE_CONNECTION', value: queueConnection(options) },
       { key: 'FILESYSTEM_DISK', value: 'local' },
+      // The example keeps the skeleton's `<name>_session` (production has its own host).
+      {
+        key: 'SESSION_COOKIE',
+        value: `${sqlIdentifier(options.name)}_${code}_session`,
+        localOnly: true,
+        comment:
+          'Session cookie name: with this project’s own code, so projects on localhost never share a session.',
+      },
     ],
   }
 }
@@ -425,7 +438,7 @@ function mail(options: ProjectOptions): EnvSection {
   }
 }
 
-function docker(options: ProjectOptions): EnvSection | undefined {
+function docker(options: ProjectOptions, code: string): EnvSection | undefined {
   if (!options.docker) return undefined
   return {
     title: 'Docker (local only)',
@@ -435,7 +448,7 @@ function docker(options: ProjectOptions): EnvSection | undefined {
         // This project's own Docker name (issue #20): a random code, written once, so two
         // projects named alike (or a new one at a moved project's old path) never share
         // containers or data. The example keeps the plain name; setup writes .env.
-        value: newComposeName(options.name),
+        value: newComposeName(options.name, code),
         example: composeProjectName(options.name),
         comment:
           'Docker name of this project: the folder name plus a random code, so same-named projects never share containers. Keep it when you move the folder (your data is under it).',

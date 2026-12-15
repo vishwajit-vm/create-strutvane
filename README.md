@@ -63,6 +63,8 @@ Progress is saved after every step. If one fails, it explains why in plain words
 | `.devcontainer/` | Only with `--dev-container` (ADR-0021) |
 | `docker/compose.yaml` | Docker mode only, git-ignored (ADR-0006): every port on 127.0.0.1 |
 
+**Several projects on one computer (Docker mode).** Each new project gets its own Docker name (`COMPOSE_PROJECT_NAME` in `.env`: the name plus a random code, kept when you move the folder) and its own session cookie name, so same-named projects never share containers, data or a sign-in. Ports can move: when another program holds a port at `node strut services:up`, `npm run dev` or `npm start`, the project moves to the next free one, saves it in `.env` (`APP_PORT`, `APP_URL`, `FORWARD_*_PORT`) and prints the new address, so check the printed URL after a start. `node strut services:destroy` removes only this project's Docker data; `node strut services:rename` gives an older project with a plain name its own name, keeping its data.
+
 `/up` is built in and answers `{"status":"ok"}`. The API is served under `/api`, like Laravel (the skeleton's `apiPrefix` in `bootstrap/app.ts`; `@strutvane/auth` answers under `/api/auth`). Tests use Vitest.
 
 ## Packages and the catalogue
