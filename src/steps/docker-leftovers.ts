@@ -75,25 +75,29 @@ export interface Leftovers {
 }
 
 /**
- * Are two folders the same on this computer? Real paths when both exist (links, 8.3 names), and
- * without case on Windows and macOS, whose file systems ignore it by default.
+ * Are two folders the same on this computer? Each side becomes its real path on its own (links,
+ * 8.3 names; the real path has the case on disk). Both exist: compared exactly. Otherwise without
+ * case on Windows and macOS, whose file systems ignore it by default.
  */
 export function sameFolder(
   a: string,
   b: string,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  const real = (path: string) => {
+  const clean = (path: string) => path.replace(/[\\/]+$/, '')
+  const real = (path: string): { path: string; real: boolean } => {
     try {
-      return realpathSync.native(path)
+      return { path: clean(realpathSync.native(path)), real: true }
     } catch {
-      return resolve(path)
+      return { path: clean(resolve(path)), real: false }
     }
   }
-  const clean = (path: string) => real(path).replace(/[\\/]+$/, '')
+  const left = real(a)
+  const right = real(b)
+  if (left.real && right.real) return left.path === right.path
   return platform === 'win32' || platform === 'darwin'
-    ? clean(a).toLowerCase() === clean(b).toLowerCase()
-    : clean(a) === clean(b)
+    ? left.path.toLowerCase() === right.path.toLowerCase()
+    : left.path === right.path
 }
 
 /** Is this leftover someone else's for sure (a container runs, or was made in another folder)? */

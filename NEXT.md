@@ -43,7 +43,8 @@ Issue #20: several Strutvane projects on one computer in Docker mode. Branch off
   `{ name, folder: realpath, generated: true }` whenever the name is claimed (new .env, `-2`
   rename, removal); `hasOwnCode` (a shape test) removed.
 - [x] N8: an invalid legacy name points at `node strut services:rename --yes`.
-- [ ] N7 (sameFolder exact compare), re-vendor from the final skeleton, forwarding test
+- [x] N7: sameFolder resolves each side on its own; exact when both are real paths.
+- [ ] Re-vendor from the final skeleton, forwarding test
   (`down` without -v), gate, PR body.
 
 ## Next

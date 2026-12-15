@@ -24,6 +24,7 @@ import {
   LEFTOVER_CHECK_FILE,
   MAX_NAME_ATTEMPTS,
   removalCommands,
+  sameFolder,
 } from '../src/steps/docker-leftovers.ts'
 import { COMPOSE_VOLUME_KEYS, renderCompose } from '../src/templates/compose.ts'
 import {
@@ -229,6 +230,14 @@ describe('finding leftovers: exact names only', () => {
     const found = await findLeftovers(runner(engine), 'acme', join(here, 'acme'))
     expect(found?.running).toEqual(['acme-app-1'])
     expect(found?.folders).toEqual([join(here, 'other')])
+  })
+
+  it('folders: exact when both exist; without case only on Windows and macOS when one does not', () => {
+    const here = tempFolder('cs-same-')
+    expect(sameFolder(here, `${here}/`)).toBe(true)
+    expect(sameFolder(join(here, 'Gone'), join(here, 'gone'), 'win32')).toBe(true)
+    expect(sameFolder(join(here, 'Gone'), join(here, 'gone'), 'darwin')).toBe(true)
+    expect(sameFolder(join(here, 'Gone'), join(here, 'gone'), 'linux')).toBe(false)
   })
 
   it('a docker listing it cannot read is "unknown", never "nothing there"', async () => {
