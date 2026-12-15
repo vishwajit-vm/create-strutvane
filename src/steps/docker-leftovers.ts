@@ -40,7 +40,7 @@ import { CANCEL, type Choice } from '../prompter.ts'
 import { lastLines } from '../spawn.ts'
 import { COMPOSE_VOLUME_KEYS } from '../templates/compose.ts'
 import { composeName, composeNameProblem } from './compose.ts'
-import { readEnvFile, writeEnvFile } from './env-io.ts'
+import { envValue, readEnvFile, writeEnvFile } from './env-io.ts'
 import { failed, type StepContext, type StepOutcome } from './types.ts'
 
 /**
@@ -271,8 +271,44 @@ export function markNameUnclaimed(directory: string): void {
   writeFileSync(path, LEFTOVER_CHECK_TEXT)
 }
 
-/** The name is claimed: remove the marker, so the check never runs for this project again. */
+/**
+ * The record of which folder this project's Docker name belongs to (git-ignored machine state,
+ * path parts inside the project). The app's `strut.js` reads it: a start from another folder
+ * (a copy, `cp -r shop shop-v2`, carries `.env` and this file along) is asked whether it was
+ * moved or copied before it touches the data, and a delete needs the name typed unless the name
+ * was generated for this very folder. Shared with strutvane-skeleton (`NAME_RECORD`).
+ */
+export const NAME_RECORD_FILE: readonly string[] = Object.freeze([
+  '.strutvane',
+  'local',
+  'docker-name.json',
+])
+
+/**
+ * Record that `name` was generated for this folder (its real path).
+ *
+ * @example
+ * writeNameRecord('C:/code/my-app', 'my-app-3fa91c')
+ */
+export function writeNameRecord(directory: string, name: string): void {
+  let folder = resolve(directory)
+  try {
+    folder = realpathSync.native(directory)
+  } catch {
+    // Keep the resolved path: the folder exists (setup runs in it), so this is only a fallback.
+  }
+  const path = join(directory, ...NAME_RECORD_FILE)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, `${JSON.stringify({ name, folder, generated: true }, null, 2)}\n`)
+}
+
+/**
+ * The name is claimed: record it for this folder (it was generated: a new `.env`), and remove
+ * the marker, so the check never runs for this project again.
+ */
 function markNameClaimed(directory: string): void {
+  const name = envValue(directory, 'COMPOSE_PROJECT_NAME')
+  if (name !== undefined && name !== '') writeNameRecord(directory, name)
   rmSync(join(directory, ...LEFTOVER_CHECK_FILE), { force: true })
 }
 
@@ -294,7 +330,7 @@ export async function claimComposeName(context: StepContext): Promise<StepOutcom
     return failed(
       'command-failed',
       problem,
-      'Fix COMPOSE_PROJECT_NAME in .env, then run: npm run setup',
+      'Give the project a valid name of its own, keeping its data: node strut services:rename --yes, then run: npm run setup',
     )
   }
   if (!existsSync(join(context.directory, ...LEFTOVER_CHECK_FILE))) return undefined

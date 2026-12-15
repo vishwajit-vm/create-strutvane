@@ -73,18 +73,6 @@ export function newComposeName(
 }
 
 /**
- * Is this a name the installer could have made for a new project (`<name>-<6 hex>`)? A plain name
- * (`shop`, from an older installer or typed by hand) may be shared by several folders.
- *
- * @example
- * hasOwnCode('shop-3fa91c') // true
- * hasOwnCode('shop') // false
- */
-export function hasOwnCode(project: string): boolean {
-  return /-[0-9a-f]{6}$/.test(project)
-}
-
-/**
  * The PostgreSQL role names in Docker mode: `<id>_owner` owns the tables (migrations), `<id>_app`
  * only reads and writes rows (the app and the tests), so row-level security applies to the app.
  *

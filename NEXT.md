@@ -38,6 +38,14 @@ Issue #20: several Strutvane projects on one computer in Docker mode. Branch off
 - [x] Gate at 05b4550 (slot runner): exit 0. 693 passed / 8 skipped (35 files, 2 skipped); coverage 93.88 / 87.42 / 94.93 / 94.76; build OK.
 - [x] Real-Docker re-proof (hub `_work/_acc1215mp/proof2-4.log`, acceptance file section "Review fixes, second round"). findLeftovers read the real JSON listing: running, plus another folder.
 
+## Second review (2026-12-15, session 4)
+- [x] N1/N5 (installer half): `writeNameRecord` writes `.strutvane/local/docker-name.json`
+  `{ name, folder: realpath, generated: true }` whenever the name is claimed (new .env, `-2`
+  rename, removal); `hasOwnCode` (a shape test) removed.
+- [x] N8: an invalid legacy name points at `node strut services:rename --yes`.
+- [ ] N7 (sameFolder exact compare), re-vendor from the final skeleton, forwarding test
+  (`down` without -v), gate, PR body.
+
 ## Next
 - After the skeleton PR merges: re-vendor from skeleton `main` (`npm run vendor:skeleton -- --ref
   <main sha>`), gate again.

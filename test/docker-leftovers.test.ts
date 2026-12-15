@@ -7,7 +7,7 @@
  * Docker is faked by a tiny in-memory engine that answers `ps`, `volume ls`, `network ls` and the
  * removals exactly as the real filters do (label filter: whole value; name filter: substring).
  */
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { parseEnv } from '../src/env-file.ts'
@@ -361,6 +361,12 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
     expect(result.projectOfUp()).toBe(N)
     expect(result.output()).not.toMatch(/Docker data named/)
     expect(result.marker()).toBe(false)
+    // strut.js reads this: the name was generated for exactly this folder.
+    expect(
+      JSON.parse(
+        readFileSync(join(result.directory, '.strutvane', 'local', 'docker-name.json'), 'utf8'),
+      ),
+    ).toEqual({ name: N, folder: realpathSync.native(result.directory), generated: true })
   })
 
   it('interactive "Remove it" (never the default) shows exactly what goes first, then removes only that', async () => {
@@ -587,5 +593,27 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
     expect(result.code).toBe(0)
     expect(result.marker()).toBe(false)
     expect(result.world.calls.map(describeCall)).not.toContain('docker volume')
+  })
+})
+
+describe('an invalid Docker name stops setup with the fix that keeps the data', () => {
+  it('points at services:rename, never at hand-editing', async () => {
+    const cwd = tempFolder('cs-leftovers-')
+    const first = await create(fakeEngine([]), ['--yes'], {}, cwd)
+    expect(first.code).toBe(0)
+    const env = readFileSync(join(first.directory, '.env'), 'utf8')
+    writeFileSync(
+      join(first.directory, '.env'),
+      env.replace(/^COMPOSE_PROJECT_NAME=.*$/m, 'COMPOSE_PROJECT_NAME=old_name'),
+    )
+    const world = fakePrograms({ docker: (spec) => fakeEngine([]).answer(spec) })
+    const again = fakeEnvironment({
+      cwd,
+      argv: ['--resume', first.directory, '--yes'],
+      spawn: world.spawn,
+    })
+    await main(again.environment)
+    expect(again.output()).toContain('COMPOSE_PROJECT_NAME in .env is "old_name"')
+    expect(again.output()).toContain('node strut services:rename --yes')
   })
 })

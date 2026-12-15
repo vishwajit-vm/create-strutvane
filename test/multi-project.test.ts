@@ -14,12 +14,7 @@ import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { parseEnv } from '../src/env-file.ts'
 import { readyLines } from '../src/finish.ts'
-import {
-  COMPOSE_NAME_PATTERN,
-  composeProjectName,
-  hasOwnCode,
-  newComposeName,
-} from '../src/names.ts'
+import { COMPOSE_NAME_PATTERN, composeProjectName, newComposeName } from '../src/names.ts'
 import { resolveOptions } from '../src/options.ts'
 import { IMAGE_VOLUMES, IMAGES, renderCompose } from '../src/templates/compose.ts'
 import { renderProject } from '../src/templates/project.ts'
@@ -37,7 +32,6 @@ describe('a new project gets a Docker name of its own', () => {
     expect(names.size).toBe(20)
     for (const name of names) {
       expect(name).toMatch(/^shop-[0-9a-f]{6}$/)
-      expect(hasOwnCode(name)).toBe(true)
     }
     expect(newComposeName('shop', 'c0ffee')).toBe('shop-c0ffee')
   })
@@ -55,7 +49,6 @@ describe('a new project gets a Docker name of its own', () => {
     }
     expect(composeProjectName('Acme.Portal')).toBe('acme-portal')
     expect(composeProjectName('my_app')).toBe('my-app')
-    expect(hasOwnCode('shop')).toBe(false)
   })
 
   it('.env holds the unique name, .env.example the plain one (setup writes .env per computer)', () => {
