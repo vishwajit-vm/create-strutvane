@@ -32,7 +32,7 @@ import { basename, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { parseEnv } from '../src/env-file.ts'
 import { resolveNpmCli } from '../src/npm-cli.ts'
 import { AUTH_RANGE, FRAMEWORK_VERSION } from '../src/version.ts'
@@ -141,8 +141,14 @@ afterAll(() => {
 describe.skipIf(!ENABLED)(
   'sign-in features from the installer are live on the real packages (STRUT_AUTH_TARBALL or STRUT_E2E_REGISTRY=1)',
   () => {
-    const root = tempFolder('cs-auth-features-')
-    const directory = join(root, 'acme-auth')
+    // Made in beforeAll, not while collecting: when the suite is skipped no hook runs, so a folder
+    // made here would never be removed.
+    let root = ''
+    let directory = ''
+    beforeAll(() => {
+      root = tempFolder('cs-auth-features-')
+      directory = join(root, 'acme-auth')
+    })
     let env: NodeJS.ProcessEnv = {}
 
     it('creates an API app with sign-in on the real framework and auth', () => {

@@ -4,8 +4,9 @@
  * the developer runs (XAMPP, WAMP, MAMP, Laragon, Postgres.app, a cloud database). The installer
  * itself runs WITHOUT Docker, pointed at them by host and port, exactly like a user would.
  *
- * Isolation: unique container names (`s13own-<kind>-<pid>-<random>`), ports chosen by Docker on
- * 127.0.0.1, everything removed in afterAll. Skipped unless Docker runs Linux containers here.
+ * Isolation: unique container names (`cs-own-<kind>-<pid>-<random>`), ports chosen by Docker on
+ * 127.0.0.1, everything removed in afterAll with its volumes (`docker rm -fv`), also when the run
+ * is interrupted (test/support/docker-hygiene.ts). Skipped unless Docker runs Linux containers here.
  * The drivers (mysql2, pg) are installed from the npm registry, like a real first run.
  *
  * Setup only CHECKS your own server (`node strut migrate:status --json`): it never creates a
@@ -21,13 +22,25 @@ import { parseEnv } from '../src/env-file.ts'
 import { linuxDockerWorks } from './helpers/docker.ts'
 import { tempFolder } from './helpers/fakes.ts'
 import { localPackages } from './helpers/local-packages.ts'
+import {
+  containerLabels,
+  removeContainerSync,
+  sweepStaleContainers,
+  trackContainer,
+} from './support/docker-hygiene.ts'
 
 const CLI = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
 const dockerWorks = linuxDockerWorks()
 const suffix = `${process.pid.toString(36)}-${Math.random().toString(36).slice(2, 6)}`
-const containers: string[] = []
+const containers: { name: string; untrack: () => void }[] = []
 // The Strutvane packages are local stand-ins (not on npm yet); the drivers come from the registry.
-const PACKAGES = localPackages()
+// Made on first use, not at import: without Docker the whole file is skipped and no hook runs,
+// so a folder made at import would never be removed.
+let packages: string | undefined
+const localPackagesOnce = (): string => {
+  packages ??= localPackages()
+  return packages
+}
 
 const ROOT_PASSWORD = 'Root-Pass-4711'
 const PG_PASSWORD = 'Pg-Super-4711'
@@ -47,11 +60,13 @@ function startServer(
   env: Record<string, string>,
   port: number,
 ): { name: string; port: number } {
-  const name = `s13own-${kind}-${suffix}`
-  containers.push(name)
+  const name = `cs-own-${kind}-${suffix}`
+  // Tracked before `docker run`: a run that times out half-way may still have created it.
+  containers.push({ name, untrack: trackContainer(name) })
   docker([
     'run',
     '-d',
+    ...containerLabels(),
     '--name',
     name,
     '-p',
@@ -85,7 +100,7 @@ function cleanEnvironment(extra: Record<string, string>): NodeJS.ProcessEnv {
   for (const [key, value] of Object.entries(process.env)) {
     if (!/^(npm_|GIT_|CI$|STRUT_)/i.test(key)) env[key] = value
   }
-  return { ...env, STRUT_LOCAL_PACKAGES: PACKAGES, ...extra }
+  return { ...env, STRUT_LOCAL_PACKAGES: localPackagesOnce(), ...extra }
 }
 
 /** Run the real installer without Docker against a server; returns code, output and the .env. */
@@ -93,7 +108,7 @@ function install(
   name: string,
   flags: string[],
   env: Record<string, string> = {},
-  root = tempFolder('s13own-'),
+  root = tempFolder('cs-own-'),
 ) {
   const result = spawnSync(
     process.execPath,
@@ -136,8 +151,10 @@ function install(
 }
 
 afterAll(() => {
-  for (const name of containers)
-    spawnSync('docker', ['rm', '-f', '-v', name], { encoding: 'utf8', timeout: 120_000 })
+  for (const { name, untrack } of containers.splice(0)) {
+    removeContainerSync(name)
+    untrack()
+  }
 }, 180_000)
 
 describe.runIf(dockerWorks)(
@@ -147,7 +164,9 @@ describe.runIf(dockerWorks)(
     let mariadb: { name: string; port: number }
     let postgres: { name: string; port: number }
 
-    beforeAll(() => {
+    beforeAll(async () => {
+      // Containers of an earlier run of this suite that was killed before its cleanup.
+      await sweepStaleContainers()
       mysql = startServer('mysql', 'mysql:8.4', { MYSQL_ROOT_PASSWORD: ROOT_PASSWORD }, 3306)
       mariadb = startServer(
         'mariadb',

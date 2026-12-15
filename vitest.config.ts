@@ -10,11 +10,14 @@ import { sharedConfig } from './vitest.shared.ts'
 // - src/cli.ts only wires main() to the real process; it is run as a child process by the
 //   end-to-end tests, which coverage cannot see.
 // - test/fixtures holds the stand-in framework the end-to-end apps install; it is not a suite.
+// - run-hygiene gives every run its own temp root (TMPDIR/TMP/TEMP point at it), removes it at
+//   the end and fails the run if a test left anything there (test/support/run-hygiene.ts).
 export default mergeConfig(
   sharedConfig,
   defineConfig({
     test: {
       exclude: [...configDefaults.exclude, 'test/fixtures/**', '**/*.perf.test.ts'],
+      globalSetup: ['test/support/run-hygiene.ts'],
       testTimeout: 120_000,
       hookTimeout: 300_000,
       fileParallelism: false,

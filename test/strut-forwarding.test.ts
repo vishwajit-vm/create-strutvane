@@ -27,7 +27,7 @@ let fakeDocker = ''
 let log = ''
 
 beforeAll(async () => {
-  const root = tempFolder('s13-fwd-')
+  const root = tempFolder('cs-fwd-')
   const options = resolveOptions({ name: 'fwd-app', docker: true, database: 'sqlite' }, root)
   directory = options.directory
   await writeProjectFiles(directory, renderProject(options))
