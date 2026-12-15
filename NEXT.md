@@ -46,7 +46,7 @@ Issue #20: several Strutvane projects on one computer in Docker mode. Branch off
 - [x] N7: sameFolder resolves each side on its own; exact when both are real paths.
 - [x] Re-vendored from skeleton 675f42c8bc8df2e4aa684bebcbe6bc2706e77574; the forwarding test
   writes the record and expects `down` without -v.
-- [ ] Gate once (slot runner), PR body.
+- [x] Gate (head 3c6cb9c, slot runner): `npm ci` + `npm run ci` exit 0: 695 passed / 8 skipped, coverage 93.99 / 87.58 / 94.93 / 94.84. PR body updated.
 
 ## Next
 - After the skeleton PR merges: re-vendor from skeleton `main` (`npm run vendor:skeleton -- --ref
