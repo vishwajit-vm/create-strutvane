@@ -4,9 +4,10 @@
  *
  * @module
  */
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { afterAll } from 'vitest'
 import type { InstallerEnvironment } from '../../src/main.ts'
 import { CANCEL, type Cancel, type Prompter } from '../../src/prompter.ts'
 import { plainReporter } from '../../src/reporter.ts'
@@ -235,9 +236,30 @@ export function describeCall(spec: CommandSpec): string {
   return `${spec.command} ${first}`.trim()
 }
 
-/** A fresh temporary folder. */
-export function tempFolder(prefix = 's13-'): string {
-  return mkdtempSync(join(tmpdir(), prefix))
+/** Every folder {@link tempFolder} made in this test file, removed after the file's last test. */
+const madeFolders: string[] = []
+
+// Registered when a test file first imports this module, so it belongs to that file and runs
+// after the file's own afterAll hooks (which stop servers and containers that use the folders).
+// Without it, every run left dozens of `cs-*` folders (with generated apps) in the temp folder.
+afterAll(() => {
+  for (const folder of madeFolders.splice(0)) {
+    try {
+      rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+    } catch {
+      // Still locked (Windows): the run's global teardown removes its whole temp root anyway.
+    }
+  }
+}, 120_000)
+
+/**
+ * A fresh temporary folder, removed automatically after the test file (no cleanup needed in the
+ * test). Prefixes start with `cs-`, this repo's temp prefix (see test/support/run-hygiene.ts).
+ */
+export function tempFolder(prefix = 'cs-'): string {
+  const folder = mkdtempSync(join(tmpdir(), prefix))
+  madeFolders.push(folder)
+  return folder
 }
 
 /** The npm-cli.js path the fake environment pretends to have. */

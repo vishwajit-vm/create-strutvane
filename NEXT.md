@@ -1,37 +1,28 @@
-# fix/0.5.2-stale-volumes: create-strutvane 0.5.2 (2026-12-14)
+# fix/test-cleanup: the test suite leaves nothing behind (2026-12-15)
 
-Branch off `origin/main` 52fe455 (0.5.1). Fixes the lead's Docker-mode run in a folder that had
-held an earlier `my-app` (I-04, I-05, I-06). Changeset `stale-docker-data.md` (patch),
-`changeset version` run (0.5.2), package-lock root version lines 3 and 9 bumped. PR to `main`,
-not merged. Proof with real Docker: hub `packages/_work/_acceptance/ACCEPTANCE-2026-12-14-installer-052.md`.
+Branch off `origin/main` 3340c9c. Test-only change (test/** and vitest.config.ts), so no
+changeset. Why: on the lead's computer the suite had left thousands of `cs-*`/`s13*` folders in
+%TEMP% and Docker volumes from removed database containers.
 
-## Done (tests in brackets)
-- **I-04 leftover Docker data** (`src/steps/docker-leftovers.ts`): every NEW `.env` in Docker
-  mode (create, fresh clone, restored `.env`) writes `.strutvane/local/docker-name-unclaimed`;
-  the database step, after the Docker checks and before the first `up`, lists containers/volumes/
-  networks under `COMPOSE_PROJECT_NAME` (label exact match + exact `<name>_<volume key>` names).
-  Terminal: note with exactly what would be deleted, then remove (default) / rename / stop.
-  `--yes`/CI: never deletes; next free `<name>-N` written to `.env` (`.env.example` keeps the
-  plain name) + the `docker volume rm …` line. Marker removed once claimed, so own volumes never
-  count later (`test/docker-leftovers.test.ts`).
-- **I-04/I-06 minimum versions** (`src/steps/installed-versions.ts`, `MINIMUM_VERSIONS` in
-  `src/version.ts`: framework 0.5.4, auth 0.5.2, ui/designs 0.5.0): after npm, the core train is
-  probed (`node -e` in the app container, or node_modules on disk); older → `npm install
-  <pkg>@^<min>` (rewrites package.json + lockfile), re-probe, else fail naming the volume/folder.
-  Only registry ranges that admit the minimum are checked (file: copies and pins are left alone).
-  (`test/install-versions.test.ts`)
-- **I-05 re-verify done steps** (`Step.stillDone`, `runner.ts`): install (packages present and not
-  stale) and migrate (`migrate:status --json` with an empty `ran` list → run again; unreadable
-  status keeps the record) are checked on resumed runs once their needs are done.
-- Found in the proof: Ready box claimed "the one you typed" after migrate re-ran with a one-time
-  password → fixed in `main.ts` (+ STRUT_ADMIN_PASSWORD handed over when migrate was done).
-
-## Not done / next
-- Raise `MINIMUM_VERSIONS` with every installer release (comment in version.ts says so).
-- The interactive clack prompt was not driven in a real terminal (scripted-prompter tests + a
-  real-Docker run of the remove path only).
-- No skeleton change needed: strut.js already reads `COMPOSE_PROJECT_NAME` from `.env`.
+## Done
+- `test/support/run-hygiene.ts` (first `globalSetup`): each run gets its own temp root
+  (`cs-run-XXXXXX`), `TMPDIR`/`TMP`/`TEMP` point at it before workers start, teardown removes it
+  and FAILS the run if a test left anything inside (CI-checkable guard). Roots of killed runs are
+  swept by the next run (owner pid gone). `onProcessExit()` = sync last-resort cleanup on exit and
+  SIGINT/SIGTERM/SIGHUP. Tests: `test/run-hygiene.test.ts`.
+- `test/support/docker-hygiene.ts`: `docker rm -fv`, labels `strutvane.test.suite=create-strutvane`
+  + `strutvane.test.pid`, `trackContainer`, `sweepStaleContainers` (only this suite's label, only
+  dead pids). Tests: `test/docker-hygiene.test.ts`.
+- `test/helpers/fakes.ts` `tempFolder()` registers every folder and removes it in a file-level
+  `afterAll` (default prefix `cs-`, was `s13-`).
+- `docker.e2e.test.ts`: compose projects `down -v` also on interrupt; production container
+  `rm -fv` + label + tracked; built image removed also on interrupt; start-up sweep.
+- `own-server.e2e.test.ts`: containers labelled, tracked, `rm -fv`, start-up sweep.
+- All test names/prefixes moved from `s13-`/`s13own-` to `cs-`/`cs-own-` (one repo prefix).
 
 ## How to verify
-`npm ci && npm run ci`; then the proof steps in the acceptance file (pack, create twice, remove
-the node_modules volume, `npm run setup`).
+`npm ci && npm run ci` — must exit 0; afterwards `ls $TEMP | grep '^cs-'` shows nothing new, and
+no container labelled `strutvane.test.suite=create-strutvane` remains.
+
+## Not done / next
+- The same guard lives in the other repos as a hand-synced copy; strutvane-tooling could own it.

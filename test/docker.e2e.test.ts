@@ -4,9 +4,12 @@
  * container, and `node strut` on the host forwards into it. The Strutvane packages are local
  * stand-ins (`STRUT_LOCAL_PACKAGES`), copied into the project, so the container sees them.
  *
- * Isolation: every run uses a unique Compose project name (`s13-<kind>-<random>`), and cleanup
- * removes exactly that project's containers and volumes. Other stacks on this machine are never
- * touched (the names cannot collide, and nothing here lists or stops other projects).
+ * Isolation: every run uses a unique Compose project name (`cs-<kind>-<random>`), and cleanup
+ * removes exactly that project's containers and volumes (`compose down -v`), also when the run is
+ * interrupted (an exit task, test/support/run-hygiene.ts). The production-image test removes its
+ * container with its volumes (`docker rm -fv`) and its image. Other stacks on this machine are
+ * never touched (the names cannot collide, and nothing here lists or stops other projects; the
+ * start-up sweep only removes containers labelled as this suite's whose run is gone).
  *
  * MySQL and PostgreSQL download their drivers (mysql2, pg) inside the container, so those two
  * also need the npm registry.
@@ -16,11 +19,18 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { parseEnv } from '../src/env-file.ts'
 import { linuxDockerWorks } from './helpers/docker.ts'
 import { tempFolder } from './helpers/fakes.ts'
 import { localPackages } from './helpers/local-packages.ts'
+import {
+  containerLabels,
+  removeContainerSync,
+  sweepStaleContainers,
+  trackContainer,
+} from './support/docker-hygiene.ts'
+import { onProcessExit } from './support/run-hygiene.ts'
 
 const PACKAGES = localPackages()
 
@@ -28,32 +38,53 @@ const CLI = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
 const dockerWorks = linuxDockerWorks()
 
 /** Projects created here, removed in afterAll (only these). */
-const created: { project: string; directory: string }[] = []
+const created: { project: string; directory: string; untrack: () => void }[] = []
 const children: ChildProcess[] = []
+
+beforeAll(async () => {
+  // Containers of an earlier run of this suite that was killed before its cleanup.
+  if (dockerWorks) await sweepStaleContainers()
+}, 180_000)
 
 afterAll(() => {
   for (const child of children) child.kill()
-  for (const { project, directory } of created) {
-    const composeFile = join(directory, 'docker', 'compose.yaml')
-    const args = existsSync(composeFile)
-      ? [
-          'compose',
-          '-p',
-          project,
-          '--env-file',
-          join(directory, '.env'),
-          '-f',
-          composeFile,
-          'down',
-          '-v',
-          '--remove-orphans',
-          '--timeout',
-          '2',
-        ]
-      : ['compose', '-p', project, 'down', '-v', '--remove-orphans', '--timeout', '2']
-    spawnSync('docker', args, { encoding: 'utf8', timeout: 120_000 })
+  for (const { project, directory, untrack } of created.splice(0)) {
+    composeDown(project, directory)
+    untrack()
   }
 }, 180_000)
+
+/**
+ * `docker compose down -v` for one project of this file: its containers, volumes and network.
+ * The installer gives the Compose project its own name (`COMPOSE_PROJECT_NAME` in `.env`, the
+ * folder name plus a random suffix), so that name is used when the `.env` exists; `-p <folder
+ * name>` alone matched nothing, and every Docker-mode run left its stack running.
+ */
+function composeDown(folderName: string, directory: string): void {
+  const composeFile = join(directory, 'docker', 'compose.yaml')
+  const envFile = join(directory, '.env')
+  const project =
+    (existsSync(envFile)
+      ? parseEnv(readFileSync(envFile, 'utf8')).get('COMPOSE_PROJECT_NAME')
+      : undefined) ?? folderName
+  const args = existsSync(composeFile)
+    ? [
+        'compose',
+        '-p',
+        project,
+        '--env-file',
+        join(directory, '.env'),
+        '-f',
+        composeFile,
+        'down',
+        '-v',
+        '--remove-orphans',
+        '--timeout',
+        '2',
+      ]
+    : ['compose', '-p', project, 'down', '-v', '--remove-orphans', '--timeout', '2']
+  spawnSync('docker', args, { encoding: 'utf8', timeout: 120_000 })
+}
 
 /** A clean environment without the test runner's npm variables or git identity. */
 function cleanEnvironment(): NodeJS.ProcessEnv {
@@ -66,13 +97,18 @@ function cleanEnvironment(): NodeJS.ProcessEnv {
 
 /** Create a project in Docker mode and register it for cleanup. */
 function createProject(kind: string, flags: string[]) {
-  const root = tempFolder(`s13-${kind}-`)
+  const root = tempFolder(`cs-${kind}-`)
   // The process id makes names from two test runs at the same time impossible to collide (the
   // random part keeps two projects of one run apart). Ports are not fixed: each run's installer
   // picks free ones and moves away from any taken at `compose up` (see database.ts).
-  const project = `s13-${kind}-${process.pid.toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+  const project = `cs-${kind}-${process.pid.toString(36)}-${Math.random().toString(36).slice(2, 6)}`
   const directory = join(root, project)
-  created.push({ project, directory })
+  // Registered before the installer runs: it may start containers and then fail or time out.
+  created.push({
+    project,
+    directory,
+    untrack: onProcessExit(() => composeDown(project, directory)),
+  })
   const result = spawnSync(
     process.execPath,
     [CLI, project, '--yes', '--docker', '--no-git', '--testing', 'none', ...flags],
@@ -265,14 +301,23 @@ describe.skipIf(!dockerWorks)('real Docker mode (everything in containers)', () 
 })
 
 /** Images and containers this file builds for the production image test (removed in afterAll). */
-const images: string[] = []
-const productionContainers: string[] = []
+const images: { image: string; untrack: () => void }[] = []
+const productionContainers: { name: string; untrack: () => void }[] = []
 afterAll(() => {
-  for (const name of productionContainers)
-    spawnSync('docker', ['rm', '-f', name], { encoding: 'utf8', timeout: 60_000 })
-  for (const image of images)
-    spawnSync('docker', ['rmi', '-f', image], { encoding: 'utf8', timeout: 60_000 })
+  for (const { name, untrack } of productionContainers.splice(0)) {
+    removeContainerSync(name)
+    untrack()
+  }
+  for (const { image, untrack } of images.splice(0)) {
+    removeImage(image)
+    untrack()
+  }
 }, 120_000)
+
+/** Remove an image this file built; never fails. */
+function removeImage(image: string): void {
+  spawnSync('docker', ['rmi', '-f', image], { encoding: 'utf8', timeout: 60_000 })
+}
 
 /** Run docker, failing the test with its output when it fails. */
 function dockerOk(args: string[], timeout = 300_000): string {
@@ -287,8 +332,8 @@ function dockerOk(args: string[], timeout = 300_000): string {
 // waited 10 s for SIGKILL on `docker stop`, and gave the app user write access to its own code.
 describe.skipIf(!dockerWorks)('the generated production image (ADR-0021)', () => {
   it('runs as non-root, holds no .env or secret, passes its HEALTHCHECK, survives --read-only and stops cleanly on SIGTERM', async () => {
-    const root = tempFolder('s13-prod-')
-    const name = `s13-prod-${process.pid.toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+    const root = tempFolder('cs-prod-')
+    const name = `cs-prod-${process.pid.toString(36)}-${Math.random().toString(36).slice(2, 6)}`
     const install = spawnSync(
       process.execPath,
       [
@@ -338,7 +383,7 @@ describe.skipIf(!dockerWorks)('the generated production image (ADR-0021)', () =>
     )
     const secrets = parseEnv(readFileSync(join(directory, '.env'), 'utf8'))
     const image = `${name}:audit`
-    images.push(image)
+    images.push({ image, untrack: onProcessExit(() => removeImage(image)) })
     dockerOk(['build', '-t', image, directory], 600_000)
 
     // No layer holds .env, and no secret value from .env appears anywhere in the image.
@@ -349,6 +394,7 @@ describe.skipIf(!dockerWorks)('the generated production image (ADR-0021)', () =>
     const scan = dockerOk([
       'run',
       '--rm',
+      ...containerLabels(),
       '--entrypoint',
       'sh',
       image,
@@ -362,6 +408,7 @@ describe.skipIf(!dockerWorks)('the generated production image (ADR-0021)', () =>
       dockerOk([
         'run',
         '--rm',
+        ...containerLabels(),
         '--entrypoint',
         'sh',
         image,
@@ -372,10 +419,11 @@ describe.skipIf(!dockerWorks)('the generated production image (ADR-0021)', () =>
 
     // Run it like a host would: settings as environment variables, the port published by us.
     const container = `${name}-run`
-    productionContainers.push(container)
+    productionContainers.push({ name: container, untrack: trackContainer(container) })
     dockerOk([
       'run',
       '-d',
+      ...containerLabels(),
       '--read-only',
       '--name',
       container,
