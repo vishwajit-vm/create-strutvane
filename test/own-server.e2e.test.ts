@@ -34,7 +34,13 @@ const dockerWorks = linuxDockerWorks()
 const suffix = `${process.pid.toString(36)}-${Math.random().toString(36).slice(2, 6)}`
 const containers: { name: string; untrack: () => void }[] = []
 // The Strutvane packages are local stand-ins (not on npm yet); the drivers come from the registry.
-const PACKAGES = localPackages()
+// Made on first use, not at import: without Docker the whole file is skipped and no hook runs,
+// so a folder made at import would never be removed.
+let packages: string | undefined
+const localPackagesOnce = (): string => {
+  packages ??= localPackages()
+  return packages
+}
 
 const ROOT_PASSWORD = 'Root-Pass-4711'
 const PG_PASSWORD = 'Pg-Super-4711'
@@ -94,7 +100,7 @@ function cleanEnvironment(extra: Record<string, string>): NodeJS.ProcessEnv {
   for (const [key, value] of Object.entries(process.env)) {
     if (!/^(npm_|GIT_|CI$|STRUT_)/i.test(key)) env[key] = value
   }
-  return { ...env, STRUT_LOCAL_PACKAGES: PACKAGES, ...extra }
+  return { ...env, STRUT_LOCAL_PACKAGES: localPackagesOnce(), ...extra }
 }
 
 /** Run the real installer without Docker against a server; returns code, output and the .env. */
