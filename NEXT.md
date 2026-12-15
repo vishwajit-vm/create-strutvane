@@ -33,7 +33,7 @@ Issue #20: several Strutvane projects on one computer in Docker mode. Branch off
   `.env.example` keeps `<slug>_session`); README paragraph on several projects and port moves;
   leftovers parse `docker ps` as JSON per field. (No XSRF cookie name setting exists in the
   skeleton, so nothing to change there.)
-- [x] Re-vendored from skeleton `fix/multi-project-docker` b628c5aee1930a02dc467acfca967ee70a023f71;
+- [x] Re-vendored from skeleton `fix/multi-project-docker` 0b22f3e98eb707e0d7eb6a061b5850274ecff093;
   strut-forwarding fake prints JSON fields; CHANGELOG 0.5.3 text updated (no new version).
 - [ ] Gate once (slot runner); real-Docker proof of the risky paths.
 

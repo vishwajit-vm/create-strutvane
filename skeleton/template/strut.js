@@ -544,7 +544,7 @@ const ENV_LOCK_STALE_MS = 30_000
 /**
  * Set keys in .env in place (other lines, comments and line endings kept), through a temporary
  * file and a rename, so an interrupted write never leaves half a .env.
- * - Two `node strut` runs (two terminals moving ports) never overwrite each other's change: the
+ * - Two strut.js runs (two terminals moving ports) never overwrite each other's change: the
  *   read and the rename happen under an exclusive lock file (`.env.lock`, made with 'wx').
  * - A symlinked .env stays a link: the file it points to is written.
  * - Values are written as they are (no `$&` / `$1` expansion).
@@ -574,7 +574,7 @@ function setEnvValues(changes) {
       if (age > ENV_LOCK_STALE_MS) rmSync(lock, { force: true })
       else if (attempt >= 40) {
         stop(
-          `.env is being changed by another node strut right now (${lock}). Run the command again; if no other node strut is running, delete that file first.`,
+          `.env is being changed by another strut.js run right now (${lock}). Run the command again; if no other one is running, delete that file first.`,
         )
       } else pause(50)
     }
