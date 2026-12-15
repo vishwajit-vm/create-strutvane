@@ -26,7 +26,7 @@ import { connectionProblem, grantSql } from '../src/steps/own-server-check.ts'
 import { retryHint } from '../src/steps/types.ts'
 import { suggestProjectName } from '../src/validate-name.ts'
 import { writeProjectFiles } from '../src/write-files.ts'
-import { fakeEnvironment, scriptedPrompter, tempFolder } from './helpers/fakes.ts'
+import { CUSTOM_ANSWERS, fakeEnvironment, scriptedPrompter, tempFolder } from './helpers/fakes.ts'
 import { fakePrograms, type ProgramOverrides, statusEnvelope } from './helpers/programs.ts'
 
 const DB_PASSWORD = 'Own-Pass-4711' // trufflehog:ignore (fake test password)
@@ -198,7 +198,7 @@ describe('B-14: a login without rights gets the GRANT, never "report the bug"', 
 
 describe('B-15: own-server messages', () => {
   it('without a terminal there is no Retry to choose: the hint names npm run setup', async () => {
-    expect(retryHint({ prompter: undefined }, 'Run it')).toBe('Run it, then run: npm run setup')
+    expect(retryHint({}, 'Run it')).toBe('Run it, then run: npm run setup')
     expect(retryHint({ prompter: scriptedPrompter({}).prompter }, 'Run it')).toBe(
       'Run it, then choose Retry. Later: npm run setup.',
     )
@@ -350,6 +350,32 @@ describe('B-22: create in the current folder with "."', () => {
     expect(result.output()).toMatch(/Every day:\s+npm run dev/)
     expect(result.output()).toContain('Done. Next: npm run dev')
     expect(result.output()).not.toMatch(/cd shop/)
+  })
+
+  it('typed at the prompt: the folder name is the answer, so defaults built from it are right', async () => {
+    const here = folder('shop')
+    const { prompter } = scriptedPrompter({
+      ...CUSTOM_ANSWERS,
+      name: '.',
+      review: 'create',
+      dev: false,
+    })
+    const result = await run(
+      ['--db', 'sqlite', '--no-git'],
+      {},
+      {
+        cwd: here,
+        interactiveTerminal: true,
+        prompter,
+      },
+    )
+    expect(result.code).toBe(0)
+    expect(JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).name).toBe('shop')
+    // The admin's default address comes from the folder's name, never from ".".
+    expect(parseEnv(readFileSync(join(here, '.env'), 'utf8')).get('SEED_ADMIN_EMAIL')).toBe(
+      'admin@shop.test',
+    )
+    expect(existsSync(join(here, 'shop'))).toBe(false)
   })
 
   it('a folder holding only .git is empty enough (a repository made first)', async () => {

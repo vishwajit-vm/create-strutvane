@@ -109,7 +109,8 @@ describe('Recommended mode (the default)', () => {
     expect(question?.availabilityProblem({ auth: 'none', previewCatalogue: true })).toMatch(
       /isn't available yet/,
     )
-    expect(question?.settle({ auth: 'none' })).toEqual({ auth: 'email' })
+    // A project made with it earlier keeps it on resume (settle only moves off missing packages).
+    expect(question?.settle({ auth: 'none' })).toEqual({ auth: 'none' })
     expect(question?.unreleased?.({})).toEqual(['--sign-in none'])
   })
 

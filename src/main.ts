@@ -195,7 +195,13 @@ async function create(parsed: ParsedArgs, environment: InstallerEnvironment): Pr
   const reporter = environment.reporter(interactive)
   reporter.intro(`Strutvane ${VERSION}: new project`)
 
-  let answers: Answers = parsed.answers
+  // "." is the current folder (acceptance B-22): the project takes the folder's own name and is
+  // created in its parent, decided before any question so every default built from the name is
+  // right. A name typed at the prompt does the same through `currentFolder`.
+  let here = isCurrentFolder(parsed.answers.name)
+  let answers: Answers = here
+    ? { ...parsed.answers, name: projectTarget('.', environment.cwd).name }
+    : parsed.answers
   // Question 14's default: Docker mode only when Docker is installed AND running (Docker is never
   // required). Probed once, only when the answer is not given already.
   if (answers.docker === undefined && answers.database !== 'sqlite')
@@ -205,6 +211,9 @@ async function create(parsed: ParsedArgs, environment: InstallerEnvironment): Pr
       const context = {
         cwd: environment.cwd,
         targetProblem: (name: string) => nameTargetProblem(name, environment.cwd),
+        currentFolder: (typed: boolean) => {
+          here = typed
+        },
       }
       answers = await review(
         await askMissing(answers, environment.prompter, context),
@@ -228,12 +237,10 @@ async function create(parsed: ParsedArgs, environment: InstallerEnvironment): Pr
   }
   // Defaults that need a package that is not released yet move to an available choice (#3).
   answers = settleAnswers(connectionProblem)
-  // "." is the current folder: its own name, created in its parent (acceptance B-22).
-  const target = projectTarget(answers.name ?? '', environment.cwd)
-  answers = { ...answers, name: target.name }
+  const parent = here ? projectTarget('.', environment.cwd).parent : environment.cwd
   let options: ProjectOptions
   try {
-    options = resolveOptions(answers, target.parent)
+    options = resolveOptions(answers, parent)
   } catch (error) {
     if (!(error instanceof OptionsError)) throw error
     reporter.error(listProblems('These choices do not work together:', error.problems))

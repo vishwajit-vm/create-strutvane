@@ -14,6 +14,7 @@
  *
  * @module
  */
+import { basename } from 'node:path'
 import {
   type Catalogue,
   type CatalogueEntry,
@@ -97,6 +98,13 @@ export interface QuestionContext {
   readonly targetProblem: (name: string) => string | undefined
   /** The package index for question 22 (the installer's own by default; tests pass their own). */
   readonly catalogue?: Catalogue
+  /**
+   * Told whether the typed name is `.` (create in the current folder, acceptance B-22). The name
+   * question then stores the folder's own name, so every default built from the name (database,
+   * admin address) is right, and the caller places the project in that folder. Without it, `.`
+   * is not accepted.
+   */
+  readonly currentFolder?: (here: boolean) => void
 }
 
 /** How a question is set from the command line. */
@@ -352,7 +360,9 @@ function select<K extends AnswerKey>(id: K, spec: SelectSpec<Value<K> & string>)
       return chosen === undefined ? undefined : choiceProblem(chosen, answers)
     },
     settle: (answers) => {
-      if (choiceProblem(effective(answers), answers) === undefined) return answers
+      // Only a missing package moves an answer: a `notYet` choice is refused when given, but a
+      // project made with it earlier (strutvane.json, resume) keeps it, never silently changed.
+      if (allAvailable(effective(answers).packages, answers)) return answers
       const first = available(answers)[0]
       return first === undefined ? answers : put(answers, id, first.value)
     },
@@ -995,14 +1005,18 @@ const nameQuestion: Question = {
     const value = await prompter.text({
       id: 'name',
       message: 'What is the name of your project?',
-      placeholder: 'my-app (or . for this folder)',
+      placeholder: context.currentFolder === undefined ? 'my-app' : 'my-app (or . for this folder)',
       // "." creates the project in the current folder (acceptance B-22); the target check then
       // judges that folder's own name and contents.
       validate: (raw) =>
-        (isCurrentFolder(raw) ? undefined : validateProjectName(raw.trim())[0]) ??
-        context.targetProblem(raw.trim()),
+        (isCurrentFolder(raw) && context.currentFolder !== undefined
+          ? undefined
+          : validateProjectName(raw.trim())[0]) ?? context.targetProblem(raw.trim()),
     })
-    return { ...answers, name: answerOrThrow(value).trim() }
+    const typed = answerOrThrow(value).trim()
+    const here = isCurrentFolder(typed) && context.currentFolder !== undefined
+    context.currentFolder?.(here)
+    return { ...answers, name: here ? basename(context.cwd) : typed }
   },
   describe: (answers) => answers.name ?? '',
   read: (raw, problems) => {
@@ -1137,7 +1151,7 @@ export const QUESTIONS: readonly Question[] = [
     title: 'Sign-in',
     recommended: true,
     flag: 'sign-in',
-    help: 'Email + password, email link only, or no sign-in',
+    help: 'Email + password, or email link only (no sign-in is not available yet)',
     message: 'How do people sign in?',
     // Both sign-in modes bring @strutvane/auth. "No sign-in" is not offered yet (acceptance B-20):
     // the blueprint (§2.1, question 5) keeps the API deny-by-default with API tokens, but nothing
