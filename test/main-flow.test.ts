@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkNodeVersion, main } from '../src/main.ts'
+import { uniqueComposeName } from '../src/names.ts'
 import { CANCEL } from '../src/prompter.ts'
 import {
   describeCall,
@@ -63,12 +64,13 @@ describe('CI mode (--yes and flags)', () => {
       'git commit',
     ])
     for (const call of world.calls) expect(call.command).not.toMatch(/\.(cmd|bat|ps1)$/i)
-    // Compose is always scoped to this project; npm runs in the container, as the app user.
+    // Compose is always scoped to this project (its own name: folder plus a code for its path,
+    // issue #20); npm runs in the container, as the app user.
     const up = world.calls.find((call) => call.args.includes('up'))
     expect(up?.args).toEqual([
       'compose',
       '-p',
-      'acme',
+      uniqueComposeName('acme', join(cwd, 'acme')),
       '--env-file',
       '.env',
       '-f',

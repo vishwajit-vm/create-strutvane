@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseEnv } from '../src/env-file.ts'
 import { type InstallerEnvironment, main } from '../src/main.ts'
+import { uniqueComposeName } from '../src/names.ts'
 import { resolveOptions } from '../src/options.ts'
 import { CANCEL } from '../src/prompter.ts'
 import type { CommandSpec } from '../src/spawn.ts'
@@ -78,10 +79,24 @@ function fakeEngine(initial: readonly DockerObject[], failing: readonly string[]
 }
 
 /** The leftovers of the lead's run: an earlier `acme` with its containers already gone. */
-const ACME_LEFTOVERS: readonly DockerObject[] = [
-  { kind: 'volume', name: 'acme_node-modules', project: 'acme' },
-  { kind: 'volume', name: 'acme_db-data', project: 'acme' },
-]
+const ACME_LEFTOVERS: readonly DockerObject[] = leftoversOf('acme')
+
+/** The same leftovers under another Docker name. */
+function leftoversOf(name: string): DockerObject[] {
+  return [
+    { kind: 'volume', name: `${name}_node-modules`, project: name },
+    { kind: 'volume', name: `${name}_db-data`, project: name },
+  ]
+}
+
+/**
+ * The Docker name a new `acme` in `cwd` gets (issue #20: folder name plus a code for its path),
+ * so a test can leave an earlier project's data under exactly that name: the same folder used
+ * again is the only way two projects share one now.
+ */
+function nameIn(cwd: string): string {
+  return uniqueComposeName('acme', join(cwd, 'acme'))
+}
 
 /** A `run` for the pure functions, backed by an engine. */
 function runner(engine: ReturnType<typeof fakeEngine>) {
@@ -96,8 +111,8 @@ async function create(
   engine: ReturnType<typeof fakeEngine>,
   argv: readonly string[] = ['--yes'],
   extra: Partial<InstallerEnvironment> = {},
+  cwd = tempFolder('cs-leftovers-'),
 ) {
-  const cwd = tempFolder('cs-leftovers-')
   const world = fakePrograms({ docker: (spec) => engine.answer(spec) })
   const run = fakeEnvironment({ cwd, argv: ['acme', ...argv], spawn: world.spawn, ...extra })
   const code = await main(run.environment)
@@ -209,34 +224,38 @@ describe('a free numbered name', () => {
 })
 
 describe('a new project never adopts an earlier project’s Docker data (I-04)', () => {
-  it('--yes: deletes nothing, takes acme-2 everywhere, says what was found and how to remove it', async () => {
-    const engine = fakeEngine(ACME_LEFTOVERS)
-    const result = await create(engine)
+  it('--yes: deletes nothing, takes <name>-2 everywhere, says what was found and how to remove it', async () => {
+    const cwd = tempFolder('cs-leftovers-')
+    const N = nameIn(cwd)
+    const engine = fakeEngine(leftoversOf(N))
+    const result = await create(engine, ['--yes'], {}, cwd)
     expect(result.code).toBe(0)
     expect(result.removals()).toEqual([]) // never deletes without a person saying so
     expect(engine.objects).toHaveLength(2)
-    expect(result.env().get('COMPOSE_PROJECT_NAME')).toBe('acme-2')
+    expect(result.env().get('COMPOSE_PROJECT_NAME')).toBe(`${N}-2`)
     // The committed template keeps the plain name; only this computer's .env moves.
     expect(result.env('.env.example').get('COMPOSE_PROJECT_NAME')).toBe('acme')
-    expect(result.projectOfUp()).toBe('acme-2')
+    expect(result.projectOfUp()).toBe(`${N}-2`)
     // Every compose call after the check uses the new name (install, migrate, ports).
     const composeCalls = result.world.calls.filter(
       (call) => call.args[0] === 'compose' && call.args[1] === '-p',
     )
     expect(composeCalls.length).toBeGreaterThan(3)
-    for (const call of composeCalls) expect(call.args[2]).toBe('acme-2')
+    for (const call of composeCalls) expect(call.args[2]).toBe(`${N}-2`)
     const output = result.output()
-    expect(output).toMatch(
-      /Leftover Docker data from an earlier project named acme was found \(volumes: acme_db-data, acme_node-modules\)/,
+    expect(output).toContain(
+      `Leftover Docker data from an earlier project named ${N} was found (volumes: ${N}_db-data, ${N}_node-modules)`,
     )
-    expect(output).toMatch(/uses the Docker name acme-2 instead \(COMPOSE_PROJECT_NAME in .env\)/)
-    expect(output).toMatch(/docker volume rm acme_db-data acme_node-modules/)
+    expect(output).toContain(`uses the Docker name ${N}-2 instead (COMPOSE_PROJECT_NAME in .env)`)
+    expect(output).toContain(`docker volume rm ${N}_db-data ${N}_node-modules`)
     expect(result.marker()).toBe(false) // claimed: never checked again
   })
 
-  it('npm run setup on the project afterwards does not check again and keeps acme-2', async () => {
-    const engine = fakeEngine(ACME_LEFTOVERS)
-    const first = await create(engine)
+  it('npm run setup on the project afterwards does not check again and keeps <name>-2', async () => {
+    const cwd = tempFolder('cs-leftovers-')
+    const N = nameIn(cwd)
+    const engine = fakeEngine(leftoversOf(N))
+    const first = await create(engine, ['--yes'], {}, cwd)
     expect(first.code).toBe(0)
     const world = fakePrograms({ docker: (spec) => engine.answer(spec) })
     const again = fakeEnvironment({
@@ -249,7 +268,7 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
     expect(names).not.toContain('docker ps')
     expect(names).not.toContain('docker volume')
     const up = world.calls.find((call) => call.args.includes('up'))
-    expect(up?.args[2]).toBe('acme-2')
+    expect(up?.args[2]).toBe(`${N}-2`)
   })
 
   it('its own volumes never count as leftovers: a failed first start is retried under the same name', async () => {
@@ -257,11 +276,12 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
     const engine = fakeEngine([])
     let ups = 0
     const cwd = tempFolder('cs-leftovers-')
+    const N = nameIn(cwd)
     const world = fakePrograms({
       docker: (spec) => {
         if (spec.args.includes('up')) {
           ups += 1
-          engine.objects.push({ kind: 'volume', name: 'acme_db-data', project: 'acme' })
+          engine.objects.push({ kind: 'volume', name: `${N}_db-data`, project: N })
           if (ups === 1) return { code: 1, output: 'container acme-db-1 is unhealthy' }
         }
         return engine.answer(spec)
@@ -276,25 +296,29 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
     })
     expect(await main(resumed.environment)).toBe(0)
     const env = parseEnv(readFileSync(join(cwd, 'acme', '.env'), 'utf8'))
-    expect(env.get('COMPOSE_PROJECT_NAME')).toBe('acme')
+    expect(env.get('COMPOSE_PROJECT_NAME')).toBe(N)
     expect(resumed.output()).not.toMatch(/Leftover Docker data/)
   })
 
-  it('nothing left under the name: no question, no change, the plain name', async () => {
+  it('nothing left under the name: no question, no change, the folder’s own name', async () => {
+    const cwd = tempFolder('cs-leftovers-')
+    const N = nameIn(cwd)
     const engine = fakeEngine([{ kind: 'volume', name: 'other_db-data', project: 'other' }])
-    const result = await create(engine)
+    const result = await create(engine, ['--yes'], {}, cwd)
     expect(result.code).toBe(0)
-    expect(result.env().get('COMPOSE_PROJECT_NAME')).toBe('acme')
-    expect(result.projectOfUp()).toBe('acme')
+    expect(result.env().get('COMPOSE_PROJECT_NAME')).toBe(N)
+    expect(result.projectOfUp()).toBe(N)
     expect(result.output()).not.toMatch(/Leftover/)
     expect(result.marker()).toBe(false)
   })
 
   it('interactive "Remove it" (the default) shows exactly what goes first, then removes only that', async () => {
+    const cwd = tempFolder('cs-leftovers-')
+    const N = nameIn(cwd)
     const engine = fakeEngine([
-      ...ACME_LEFTOVERS,
-      { kind: 'container', name: 'acme-db-1', project: 'acme' },
-      { kind: 'network', name: 'acme_default', project: 'acme' },
+      ...leftoversOf(N),
+      { kind: 'container', name: `${N}-db-1`, project: N },
+      { kind: 'network', name: `${N}_default`, project: N },
       { kind: 'volume', name: 'other_db-data', project: 'other' },
     ])
     const scripted = scriptedPrompter({
@@ -303,44 +327,56 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
       leftovers: 'remove',
       dev: false,
     })
-    const result = await create(engine, ['--git'], {
-      interactiveTerminal: true,
-      prompter: scripted.prompter,
-    })
+    const result = await create(
+      engine,
+      ['--git'],
+      {
+        interactiveTerminal: true,
+        prompter: scripted.prompter,
+      },
+      cwd,
+    )
     expect(result.code).toBe(0)
     expect(scripted.initials['leftovers']).toBe('remove')
     const note = scripted.notes.find((entry) => entry.title.includes('Leftover Docker data'))
-    expect(note?.lines.join('\n')).toMatch(/volumes: acme_db-data, acme_node-modules/)
-    expect(note?.lines.join('\n')).toMatch(/docker volume rm acme_db-data acme_node-modules/)
-    expect(note?.lines.join('\n')).toMatch(/docker rm -f acme-db-1/)
+    expect(note?.lines.join('\n')).toContain(`volumes: ${N}_db-data, ${N}_node-modules`)
+    expect(note?.lines.join('\n')).toContain(`docker volume rm ${N}_db-data ${N}_node-modules`)
+    expect(note?.lines.join('\n')).toContain(`docker rm -f ${N}-db-1`)
     // The list was on screen before the question was asked.
     expect(scripted.notes.indexOf(note ?? { title: '', lines: [] })).toBeGreaterThanOrEqual(0)
     expect(result.removals().map((call) => call.args)).toEqual([
-      ['rm', '-f', 'acme-db-1'],
-      ['volume', 'rm', 'acme_db-data', 'acme_node-modules'],
-      ['network', 'rm', 'acme_default'],
+      ['rm', '-f', `${N}-db-1`],
+      ['volume', 'rm', `${N}_db-data`, `${N}_node-modules`],
+      ['network', 'rm', `${N}_default`],
     ])
     expect(engine.objects).toEqual([{ kind: 'volume', name: 'other_db-data', project: 'other' }])
-    expect(result.env().get('COMPOSE_PROJECT_NAME')).toBe('acme')
-    expect(result.projectOfUp()).toBe('acme')
+    expect(result.env().get('COMPOSE_PROJECT_NAME')).toBe(N)
+    expect(result.projectOfUp()).toBe(N)
     expect(result.output()).toMatch(/Removed the leftover Docker data of the earlier project/)
   })
 
   it('interactive "Use a different project name" keeps the data and takes the next free name', async () => {
-    const engine = fakeEngine(ACME_LEFTOVERS)
-    const result = await create(engine, ['--git'], {
-      interactiveTerminal: true,
-      prompter: scriptedPrompter({
-        ...RECOMMENDED_ANSWERS,
-        review: 'create',
-        leftovers: 'rename',
-        dev: false,
-      }).prompter,
-    })
+    const cwd = tempFolder('cs-leftovers-')
+    const N = nameIn(cwd)
+    const engine = fakeEngine(leftoversOf(N))
+    const result = await create(
+      engine,
+      ['--git'],
+      {
+        interactiveTerminal: true,
+        prompter: scriptedPrompter({
+          ...RECOMMENDED_ANSWERS,
+          review: 'create',
+          leftovers: 'rename',
+          dev: false,
+        }).prompter,
+      },
+      cwd,
+    )
     expect(result.code).toBe(0)
     expect(result.removals()).toEqual([])
-    expect(result.env().get('COMPOSE_PROJECT_NAME')).toBe('acme-2')
-    expect(result.projectOfUp()).toBe('acme-2')
+    expect(result.env().get('COMPOSE_PROJECT_NAME')).toBe(`${N}-2`)
+    expect(result.projectOfUp()).toBe(`${N}-2`)
   })
 
   it.each([
@@ -349,39 +385,53 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
   ] as const)(
     'interactive %s: nothing deleted, nothing started, setup unfinished (exit 2)',
     async (_label, choice) => {
-      const engine = fakeEngine(ACME_LEFTOVERS)
-      const result = await create(engine, ['--git'], {
-        interactiveTerminal: true,
-        prompter: scriptedPrompter({
-          ...RECOMMENDED_ANSWERS,
-          review: 'create',
-          leftovers: choice,
-          dev: false,
-        }).prompter,
-      })
+      const cwd = tempFolder('cs-leftovers-')
+      const N = nameIn(cwd)
+      const engine = fakeEngine(leftoversOf(N))
+      const result = await create(
+        engine,
+        ['--git'],
+        {
+          interactiveTerminal: true,
+          prompter: scriptedPrompter({
+            ...RECOMMENDED_ANSWERS,
+            review: 'create',
+            leftovers: choice,
+            dev: false,
+          }).prompter,
+        },
+        cwd,
+      )
       expect(result.code).toBe(2)
       expect(result.removals()).toEqual([])
       expect(result.projectOfUp()).toBeUndefined()
-      expect(result.output()).toMatch(
-        /Stopped: leftover Docker data from an earlier project named acme/,
+      expect(result.output()).toContain(
+        `Stopped: leftover Docker data from an earlier project named ${N}`,
       )
-      expect(result.output()).toMatch(/docker volume rm acme_db-data acme_node-modules/)
+      expect(result.output()).toContain(`docker volume rm ${N}_db-data ${N}_node-modules`)
       expect(result.marker()).toBe(true) // the next npm run setup asks again
     },
   )
 
   it('a removal Docker refuses fails the step (fail closed) and keeps the question for Retry', async () => {
-    const engine = fakeEngine(ACME_LEFTOVERS, ['volume'])
-    const result = await create(engine, ['--git'], {
-      interactiveTerminal: true,
-      prompter: scriptedPrompter({
-        ...RECOMMENDED_ANSWERS,
-        review: 'create',
-        leftovers: 'remove',
-        'recover:database': 'stop',
-        dev: false,
-      }).prompter,
-    })
+    const cwd = tempFolder('cs-leftovers-')
+    const N = nameIn(cwd)
+    const engine = fakeEngine(leftoversOf(N), ['volume'])
+    const result = await create(
+      engine,
+      ['--git'],
+      {
+        interactiveTerminal: true,
+        prompter: scriptedPrompter({
+          ...RECOMMENDED_ANSWERS,
+          review: 'create',
+          leftovers: 'remove',
+          'recover:database': 'stop',
+          dev: false,
+        }).prompter,
+      },
+      cwd,
+    )
     expect(result.code).toBe(2)
     expect(result.output()).toMatch(/The leftover Docker data could not be removed/)
     expect(result.projectOfUp()).toBeUndefined()
@@ -405,11 +455,13 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
   })
 
   it('a restored .env (fresh clone, or deleted) claims its name again: new secrets cannot open old data', async () => {
+    const cwd = tempFolder('cs-leftovers-')
+    const N = nameIn(cwd)
     const engine = fakeEngine([])
-    const first = await create(engine)
+    const first = await create(engine, ['--yes'], {}, cwd)
     expect(first.code).toBe(0)
     // The project's own volumes exist now; .env is lost (a fresh clone has none either).
-    engine.objects.push(...ACME_LEFTOVERS)
+    engine.objects.push(...leftoversOf(N))
     rmSync(join(first.directory, '.env'))
     const world = fakePrograms({ docker: (spec) => engine.answer(spec) })
     const again = fakeEnvironment({
@@ -421,7 +473,7 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
     expect(again.output()).toMatch(/Restored local files: .*\.env/)
     expect(
       parseEnv(readFileSync(join(first.directory, '.env'), 'utf8')).get('COMPOSE_PROJECT_NAME'),
-    ).toBe('acme-2')
+    ).toBe(`${N}-2`)
   })
 
   it('without Docker there is no check and no marker', async () => {
