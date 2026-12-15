@@ -1,3 +1,32 @@
+# fix/multi-project-docker: create-strutvane 0.5.3 (2026-12-15)
+
+Issue #20: several Strutvane projects on one computer in Docker mode. Branch off `origin/main`
+3340c9c (0.5.2). PR to `main`, not merged. Proof with real Docker: hub
+`packages/_work/_acceptance/ACCEPTANCE-2026-12-15-multi-project.md` (three projects, all passed).
+
+## Done
+- `names.ts` `folderCode` / `uniqueComposeName`: a new `.env` gets `<folder>-<6 hex of the path>`;
+  `.env.example` keeps the plain name; existing `.env` names are kept (`compose.ts`,
+  `docker-leftovers.ts`, `installed-versions.ts` fall back to the unique name).
+- `templates/compose.ts` `IMAGE_VOLUMES`: every image VOLUME has a named volume (checked against
+  the real images on 2026-12-15: only mysql `/var/lib/mysql` and postgres `/var/lib/postgresql`
+  declare one; redis 8-alpine, mailpit, meilisearch and node declare none).
+- `finish.ts`: Docker mode + log viewer → `LOG_VIEWER_TOKEN` line; + inspector → gate line.
+- Skeleton re-vendored from strutvane-skeleton `fix/multi-project-docker` 0e67797 (strut.js
+  multi-project runtime + skeleton#16); the fake framework fixture gained `schemaMigrationStatus`,
+  `freshMigrations`, `MigrationError`, `sql`, `grammar.dialect`, `run`.
+- Tests: `test/multi-project.test.ts`; docker-leftovers, main-flow, strut-forwarding and
+  docker.e2e follow the unique name (docker.e2e reads it from the app's `.env` for exec/cleanup).
+- Changeset `several-projects-docker.md`, version 0.5.3.
+
+## Next
+- After the skeleton PR merges: re-vendor from skeleton `main` (`npm run vendor:skeleton -- --ref
+  <main sha>`), gate again.
+
+## How to verify
+`npm ci && npm run ci`; the proof steps in the acceptance file (pack, create three projects, dev,
+second dev, held ports, services:destroy).
+
 # fix/0.5.2-stale-volumes: create-strutvane 0.5.2 (2026-12-14)
 
 Branch off `origin/main` 52fe455 (0.5.1). Fixes the lead's Docker-mode run in a folder that had
