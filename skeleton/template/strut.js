@@ -233,16 +233,36 @@ function folderHash(folder) {
 let ownProjectChecked = ''
 
 /**
+ * Containers recorded for another folder than this one (`com.docker.compose.project.working_dir`).
+ * Containers without that label (made by hand) count as this project's.
+ */
+function foreignContainers(containers) {
+  return containers.filter(
+    (container) => container.folder !== '' && !samePath(container.folder, COMPOSE_FOLDER),
+  )
+}
+
+/**
+ * Is that folder still a Docker-mode project (its compose file is there)? When it is gone, the
+ * containers can only be this project's from before it was moved or renamed: nobody else can lose
+ * anything when this project takes them back (they are recreated for this folder).
+ */
+function folderStillThere(folder) {
+  return existsSync(join(folder, 'compose.yaml'))
+}
+
+/**
  * The project's Docker name, refusing one that another project folder's containers already use
  * (issue #20). Two folders with the same Docker name (two copies named "shop", or a project made
  * before names were unique) would share containers: `node strut migrate` here would run in the
  * other project's container, and `services:up` would recreate it with this folder's files.
+ * Containers of a folder that no longer exists (this project, moved) are taken back instead.
  */
 function ownProject(containers) {
   const project = projectName()
   if (ownProjectChecked === project && containers === undefined) return project
-  const others = (containers ?? projectContainers(project)).filter(
-    (container) => container.folder !== '' && !samePath(container.folder, COMPOSE_FOLDER),
+  const others = foreignContainers(containers ?? projectContainers(project)).filter((container) =>
+    folderStillThere(container.folder),
   )
   if (others.length > 0) {
     const folder = dirname(others[0].folder)
@@ -266,6 +286,13 @@ function requireRunning(service) {
   const project = projectName()
   const containers = projectContainers(project)
   ownProject(containers)
+  const moved = foreignContainers(containers)
+  if (moved.length > 0) {
+    // They still mount the old folder: a command run there would not see this folder's files.
+    stop(
+      `This project's containers were made in ${dirname(moved[0].folder)}, which no longer exists (the project was moved or renamed). Recreate them for this folder (your database is kept): node strut services:up`,
+    )
+  }
   const running = containers.some(
     (container) => container.service === service && container.state === 'running',
   )
@@ -494,8 +521,17 @@ async function ensureServices() {
     (entry) => runningService(entry.service) && !publishes(entry.service, entry.port),
   )
   const missing = services.filter((service) => !runningService(service))
-  if (!changed && !stale && missing.length === 0) return false
-  const up = ['up', '-d', '--wait', '--wait-timeout', '180']
+  // Containers made for this project's old folder (moved or renamed) still mount that folder:
+  // recreate them all, once, for this one. Named volumes (the database) are kept.
+  const moved = foreignContainers(containers).length > 0
+  if (moved) {
+    process.stderr.write(
+      `This project's containers were made in ${dirname(foreignContainers(containers)[0].folder)}, which no longer exists: recreating them for this folder (volumes and the database are kept).\n`,
+    )
+  }
+  if (!changed && !stale && !moved && missing.length === 0) return false
+  const base = ['up', '-d', '--wait', '--wait-timeout', '180']
+  const up = moved ? [...base, '--force-recreate'] : base
   for (let attempt = 1; ; attempt += 1) {
     let result = await composeShown(up)
     if (result.status === 0) {
@@ -518,7 +554,7 @@ async function ensureServices() {
         ),
       ]
       if (unbound.length === 0) return true
-      result = await composeShown([...up, '--no-deps', '--force-recreate', ...unbound])
+      result = await composeShown([...base, '--no-deps', '--force-recreate', ...unbound])
       if (result.status === 0) return true
     }
     const taken = takenPortsIn(result.output)
@@ -778,6 +814,36 @@ function listed(dockerArgs) {
   return lines(result.stdout)
 }
 
+/** Docker's name for an anonymous volume: 64 hex digits. */
+const ANONYMOUS_VOLUME = /^[0-9a-f]{64}$/
+
+/**
+ * The named volumes docker/compose.yaml declares (`<project>_db-data`, ...) that exist, even
+ * without Compose's labels (made by an older Compose, or by hand). Exact names only. Empty when
+ * the compose file cannot be read: the labelled ones are still found.
+ */
+function declaredVolumes() {
+  if (!existsSync(join(COMPOSE_FOLDER, 'compose.yaml'))) return []
+  const result = compose(['config', '--format', 'json'], { capture: true })
+  let names = []
+  try {
+    const config = JSON.parse(String(result.stdout))
+    // An external volume is not the project's own: it is never removed.
+    names = Object.values(config.volumes ?? {})
+      .filter((volume) => volume?.external !== true)
+      .map((volume) => volume?.name)
+      .filter((name) => typeof name === 'string' && name !== '')
+  } catch {
+    return []
+  }
+  if (names.length === 0) return []
+  // `volume inspect` prints the ones that exist (and fails for the rest, which is fine here).
+  const found = new Set(
+    lines(docker(['volume', 'inspect', '--format', goTemplate('[[.Name]]'), ...names]).stdout),
+  )
+  return names.filter((name) => found.has(name))
+}
+
 /**
  * Everything Docker holds for this project: its containers, every volume they mount (named and
  * anonymous), every volume and network labelled with its Docker name. Exact matches only: the
@@ -786,6 +852,9 @@ function listed(dockerArgs) {
 function projectObjects(project, containers) {
   const label = `label=${PROJECT_LABEL}=${project}`
   const names = containers.map((container) => container.name)
+  // A mounted volume is this project's when it is anonymous (Docker's 64-hex name: it belongs to
+  // the container) or carries this project's prefix. Never another project's named volume, even
+  // if someone mounted one by hand.
   const mounted =
     names.length === 0
       ? []
@@ -794,13 +863,14 @@ function projectObjects(project, containers) {
           '--format',
           goTemplate('[[range .Mounts]][[if eq .Type "volume"]][[.Name]][["\\n"]][[end]][[end]]'),
           ...names,
-        ])
+        ]).filter((volume) => ANONYMOUS_VOLUME.test(volume) || volume.startsWith(`${project}_`))
   return {
     containers: [...names].sort(),
     volumes: [
       ...new Set([
         ...listed(['volume', 'ls', '--filter', label, '--format', goTemplate('[[.Name]]')]),
         ...mounted,
+        ...declaredVolumes(),
       ]),
     ].sort(),
     networks: listed(['network', 'ls', '--filter', label, '--format', goTemplate('[[.Name]]')]),
