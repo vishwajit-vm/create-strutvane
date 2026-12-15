@@ -19,6 +19,20 @@ Issue #20: several Strutvane projects on one computer in Docker mode. Branch off
   docker.e2e follow the unique name (docker.e2e reads it from the app's `.env` for exec/cleanup).
 - Changeset `several-projects-docker.md`, version 0.5.3.
 
+## Review fixes (2026-12-15, session 3; the version stays 0.5.3, CHANGELOG text updated at the end)
+- [x] 1: `newComposeName` = name + `randomBytes(3)` hex, written once into `.env`
+  (`compose.ts` `composeName` writes one when `.env` has none; no path-derived name anywhere).
+  Leftovers read each container's state and `working_dir` (JSON per field): running containers
+  or containers made in another folder are another project's: only Rename (default) / Stop, and
+  that folder is named; volumes only: "may belong to a project that was moved", Rename default,
+  Remove offered; never `rm -f`. Test file pins the random code with `vi.mock`.
+- [x] 5 (installer half): `COMPOSE_NAME_PATTERN` `^[a-z0-9][a-z0-9-]*$`; `composeProjectName`
+  never yields `_` or a leading `-`; `claimComposeName` stops with a clear message on a bad name.
+- [ ] 7 (installer half done: `sameFolder` realpath + case-insensitive on win32/darwin).
+- [ ] 8: SESSION_COOKIE with the code, README line about port moves.
+- [ ] Re-vendor from the final skeleton head (multi-project.test markers for folderHash change),
+  CHANGELOG 0.5.3 text, gate once (slot runner).
+
 ## Next
 - After the skeleton PR merges: re-vendor from skeleton `main` (`npm run vendor:skeleton -- --ref
   <main sha>`), gate again.

@@ -15,9 +15,13 @@
  * this project's own volumes are never taken for leftovers on a later `npm run setup`. Projects
  * made by an older installer have no marker and are never checked.
  *
- * What happens when something is found:
- * - interactive: the list is shown, then "Remove it" (the default), "Use a different project
- *   name" or "Stop";
+ * What happens when something is found (the default is never to delete):
+ * - containers that run, or that were made in another folder (`com.docker.compose.project.
+ *   working_dir`): they are another project's, live or moved. Interactive: that folder is named,
+ *   and only "Use a different project name" (the default) or "Stop" are offered;
+ * - only volumes (no container says whose they are): they may belong to a project that was moved.
+ *   Interactive: "Use a different project name" (the default), "Remove it" or "Stop";
+ * - stopped containers made in this very folder (a deleted project's): the same three choices;
  * - `--yes`, CI or no terminal: nothing is deleted. The project gets the first free name
  *   `<name>-2`, `<name>-3`, … in `.env` (`COMPOSE_PROJECT_NAME`, which the installer and `strut.js`
  *   pass as `docker compose -p` on every call), and the output says what was found and how to
@@ -29,14 +33,14 @@
  *
  * @module
  */
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { setEnvValue } from '../env-file.ts'
-import { uniqueComposeName } from '../names.ts'
 import { CANCEL, type Choice } from '../prompter.ts'
 import { lastLines } from '../spawn.ts'
 import { COMPOSE_VOLUME_KEYS } from '../templates/compose.ts'
-import { envValue, readEnvFile, writeEnvFile } from './env-io.ts'
+import { composeName, composeNameProblem } from './compose.ts'
+import { readEnvFile, writeEnvFile } from './env-io.ts'
 import { failed, type StepContext, type StepOutcome } from './types.ts'
 
 /**
@@ -64,6 +68,37 @@ export interface Leftovers {
   readonly containers: readonly string[]
   readonly volumes: readonly string[]
   readonly networks: readonly string[]
+  /** Containers that run (or restart, or are paused): never removed by the installer. */
+  readonly running?: readonly string[]
+  /** The project folders other than this one that the containers were made in. */
+  readonly folders?: readonly string[]
+}
+
+/**
+ * Are two folders the same on this computer? Real paths when both exist (links, 8.3 names), and
+ * without case on Windows and macOS, whose file systems ignore it by default.
+ */
+export function sameFolder(
+  a: string,
+  b: string,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  const real = (path: string) => {
+    try {
+      return realpathSync.native(path)
+    } catch {
+      return resolve(path)
+    }
+  }
+  const clean = (path: string) => real(path).replace(/[\\/]+$/, '')
+  return platform === 'win32' || platform === 'darwin'
+    ? clean(a).toLowerCase() === clean(b).toLowerCase()
+    : clean(a) === clean(b)
+}
+
+/** Is this leftover someone else's for sure (a container runs, or was made in another folder)? */
+function belongsElsewhere(found: Leftovers): boolean {
+  return (found.running?.length ?? 0) > 0 || (found.folders?.length ?? 0) > 0
 }
 
 /** Runs one docker command for this project (logged); tests fake it. */
@@ -92,28 +127,72 @@ function names(output: string): string[] {
   ].sort()
 }
 
+/** One container: name, state and the folder Compose ran in (JSON per field: no splitting on tabs). */
+const CONTAINER_FORMAT = `[{{json .Names}},{{json .State}},{{json (.Label "${PROJECT_LABEL}.working_dir")}}]`
+
+/** The containers in `docker ps` output (one JSON array per line); `undefined` if unreadable. */
+function parseContainers(
+  output: string,
+): { name: string; state: string; folder: string }[] | undefined {
+  const rows: { name: string; state: string; folder: string }[] = []
+  for (const line of output.split(/\r?\n/)) {
+    if (line.trim() === '') continue
+    try {
+      const [name, state, folder] = JSON.parse(line) as unknown[]
+      if (typeof name !== 'string' || name === '') return undefined
+      rows.push({
+        name,
+        state: typeof state === 'string' ? state : '',
+        folder: typeof folder === 'string' ? folder : '',
+      })
+    } catch {
+      return undefined
+    }
+  }
+  return rows
+}
+
 /**
- * List the containers, volumes and networks Docker holds under `project`. `undefined` when Docker
- * did not answer (the caller reports it: never guess "nothing there").
+ * List the containers, volumes and networks Docker holds under `project`, with which containers
+ * run and which other project folders they were made in (`directory` is this project's folder).
+ * `undefined` when Docker did not answer (the caller reports it: never guess "nothing there").
  *
  * @example
- * await findLeftovers(run, 'my-app') // { containers: [], volumes: ['my-app_db-data', 'my-app_node-modules'], networks: [] }
+ * await findLeftovers(run, 'my-app', 'C:/code/my-app') // { containers: [], volumes: ['my-app_db-data'], networks: [], running: [], folders: [] }
  */
 export async function findLeftovers(
   run: DockerRun,
   project: string,
+  directory?: string,
 ): Promise<Leftovers | undefined> {
   const label = `label=${PROJECT_LABEL}=${project}`
-  const containers = await run(['ps', '-a', '--filter', label, '--format', '{{.Names}}'])
+  const containers = await run(['ps', '-a', '--filter', label, '--format', CONTAINER_FORMAT])
   const labelled = await run(['volume', 'ls', '--filter', label, '--format', '{{.Name}}'])
   // Exact names too: a volume whose labels were lost (created by hand, or by an old tool) would
   // still be mounted by `compose up`, with only a warning.
   const named = await run(['volume', 'ls', '--filter', `name=${project}_`, '--format', '{{.Name}}'])
   const networks = await run(['network', 'ls', '--filter', label, '--format', '{{.Name}}'])
   if ([containers, labelled, named, networks].some((result) => result.code !== 0)) return undefined
+  const rows = parseContainers(containers.output)
+  if (rows === undefined) return undefined
   const expected = new Set(COMPOSE_VOLUME_KEYS.map((key) => `${project}_${key}`))
+  const ownDocker = directory === undefined ? undefined : join(directory, 'docker')
   return {
-    containers: names(containers.output),
+    containers: [...new Set(rows.map((row) => row.name))].sort(),
+    running: rows
+      .filter((row) => ['running', 'restarting', 'paused'].includes(row.state))
+      .map((row) => row.name)
+      .sort(),
+    folders: [
+      ...new Set(
+        rows
+          .filter(
+            (row) =>
+              row.folder !== '' && (ownDocker === undefined || !sameFolder(row.folder, ownDocker)),
+          )
+          .map((row) => dirname(row.folder)),
+      ),
+    ].sort(),
     volumes: [
       ...new Set([
         ...names(labelled.output),
@@ -135,20 +214,23 @@ export function describeLeftovers(found: Leftovers): string[] {
     ...(found.volumes.length > 0 ? [`volumes: ${found.volumes.join(', ')}`] : []),
     ...(found.containers.length > 0 ? [`containers: ${found.containers.join(', ')}`] : []),
     ...(found.networks.length > 0 ? [`networks: ${found.networks.join(', ')}`] : []),
+    ...((found.running?.length ?? 0) > 0 ? [`running: ${found.running?.join(', ')}`] : []),
+    ...((found.folders?.length ?? 0) > 0 ? [`made in: ${found.folders?.join(', ')}`] : []),
   ]
 }
 
 /**
  * The docker commands that delete exactly these leftovers (printed, and run on "Remove it").
- * Containers first: a volume in use by a container cannot be removed.
+ * Containers first: a volume in use by a container cannot be removed. Never `rm -f`: a container
+ * that runs is someone's, and Docker refuses to remove it.
  *
  * @example
  * removalCommands({ containers: ['my-app-db-1'], volumes: ['my-app_db-data'], networks: [] })
- * // [['rm', '-f', 'my-app-db-1'], ['volume', 'rm', 'my-app_db-data']]
+ * // [['rm', 'my-app-db-1'], ['volume', 'rm', 'my-app_db-data']]
  */
 export function removalCommands(found: Leftovers): string[][] {
   return [
-    ...(found.containers.length > 0 ? [['rm', '-f', ...found.containers]] : []),
+    ...(found.containers.length > 0 ? [['rm', ...found.containers]] : []),
     ...(found.volumes.length > 0 ? [['volume', 'rm', ...found.volumes]] : []),
     ...(found.networks.length > 0 ? [['network', 'rm', ...found.networks]] : []),
   ]
@@ -207,6 +289,14 @@ type Choice3 = 'remove' | 'rename' | 'stop'
  * if (blocked !== undefined) return blocked
  */
 export async function claimComposeName(context: StepContext): Promise<StepOutcome | undefined> {
+  const problem = composeNameProblem(composeName(context))
+  if (problem !== undefined) {
+    return failed(
+      'command-failed',
+      problem,
+      'Fix COMPOSE_PROJECT_NAME in .env, then run: npm run setup',
+    )
+  }
   if (!existsSync(join(context.directory, ...LEFTOVER_CHECK_FILE))) return undefined
   const run: DockerRun = (args) =>
     context.spawn({
@@ -215,10 +305,8 @@ export async function claimComposeName(context: StepContext): Promise<StepOutcom
       cwd: context.directory,
       logFile: context.logFile,
     })
-  const project =
-    envValue(context.directory, 'COMPOSE_PROJECT_NAME') ??
-    uniqueComposeName(context.options.name, context.directory)
-  const found = await findLeftovers(run, project)
+  const project = composeName(context)
+  const found = await findLeftovers(run, project, context.directory)
   if (found === undefined) return dockerSilent(context)
   if (!hasLeftovers(found)) {
     markNameClaimed(context.directory)
@@ -229,10 +317,11 @@ export async function claimComposeName(context: StepContext): Promise<StepOutcom
   if (choice === 'stop') {
     return {
       status: 'skipped',
-      reason: `Stopped: leftover Docker data from an earlier project named ${project} (${listed.join('; ')}). Nothing was deleted. Remove it (${printable(found)}) or set another COMPOSE_PROJECT_NAME in .env, then run: npm run setup`,
+      reason: `Stopped: Docker already holds data named ${project} (${listed.join('; ')}). Nothing was deleted. Set another COMPOSE_PROJECT_NAME in .env${belongsElsewhere(found) ? '' : ` (or, if no project uses that data: ${printable(found)})`}, then run: npm run setup`,
     }
   }
-  if (choice === 'remove') return removeAndClaim(context, run, project, found)
+  if (choice === 'remove' && !belongsElsewhere(found))
+    return removeAndClaim(context, run, project, found)
   const fresh = await freeProjectName(run, project)
   if (fresh === undefined) {
     return failed(
@@ -248,7 +337,9 @@ export async function claimComposeName(context: StepContext): Promise<StepOutcom
   )
   markNameClaimed(context.directory)
   context.reporter.warn(
-    `Leftover Docker data from an earlier project named ${project} was found (${listed.join('; ')}). It was left untouched: this project uses the Docker name ${fresh} instead (COMPOSE_PROJECT_NAME in .env). To delete the old data: ${printable(found)}`,
+    belongsElsewhere(found)
+      ? `Docker data named ${project} belongs to another project (${listed.join('; ')}). It was left untouched: this project uses the Docker name ${fresh} instead (COMPOSE_PROJECT_NAME in .env).`
+      : `Docker data named ${project} was found (${listed.join('; ')}); it may belong to a project that was moved. It was left untouched: this project uses the Docker name ${fresh} instead (COMPOSE_PROJECT_NAME in .env). If it is not used: ${printable(found)}`,
   )
   return undefined
 }
@@ -261,8 +352,9 @@ function printable(found: Leftovers): string {
 }
 
 /**
- * Interactive: show exactly what would be deleted, then ask (Remove is the default). Without a
- * terminal: rename, never delete.
+ * Interactive: show what was found and whose it may be, then ask; "Use a different project name"
+ * is always the default, and "Remove it" is only offered when no container says the data is
+ * another project's. Without a terminal: rename, never delete.
  */
 async function chooseWhatToDo(
   context: StepContext,
@@ -272,26 +364,47 @@ async function chooseWhatToDo(
 ): Promise<Choice3> {
   const prompter = context.prompter
   if (prompter === undefined) return 'rename'
-  prompter.note(`Leftover Docker data named ${project}`, [
-    `An earlier project named ${project} left this in Docker:`,
-    ...listed.map((line) => `  ${line}`),
-    '"Remove it" deletes exactly these (its database data too), with:',
-    ...removalCommands(found).map((args) => `  docker ${args.join(' ')}`),
-  ])
-  const options: readonly Choice<Choice3>[] = [
-    { value: 'remove', label: 'Remove it', hint: 'deletes the items listed above' },
-    {
-      value: 'rename',
-      label: 'Use a different project name',
-      hint: `keeps the old data; this project gets ${project}-2 or the next free name`,
-    },
-    { value: 'stop', label: 'Stop', hint: 'change nothing; setup stays unfinished' },
-  ]
+  const elsewhere = belongsElsewhere(found)
+  const folders = found.folders ?? []
+  prompter.note(
+    `Docker data named ${project}`,
+    elsewhere
+      ? [
+          `Another project uses the Docker name ${project}${folders.length > 0 ? ` (made in ${folders.join(', ')})` : ''}:`,
+          ...listed.map((line) => `  ${line}`),
+          'It is not removed. This project gets a name of its own.',
+        ]
+      : [
+          `Docker holds data named ${project}. It may belong to a project that was moved (which still uses it):`,
+          ...listed.map((line) => `  ${line}`),
+          'Remove it only if you know it is not used. "Remove it" deletes exactly these (database data too), with:',
+          ...removalCommands(found).map((args) => `  docker ${args.join(' ')}`),
+        ],
+  )
+  const rename: Choice<Choice3> = {
+    value: 'rename',
+    label: 'Use a different project name',
+    hint: `keeps that data; this project gets ${project}-2 or the next free name`,
+  }
+  const stop: Choice<Choice3> = {
+    value: 'stop',
+    label: 'Stop',
+    hint: 'change nothing; setup stays unfinished',
+  }
+  const options: readonly Choice<Choice3>[] = elsewhere
+    ? [rename, stop]
+    : [
+        rename,
+        { value: 'remove', label: 'Remove it', hint: 'deletes the items listed above' },
+        stop,
+      ]
   const answer = await prompter.select({
     id: 'leftovers',
-    message: `Leftover Docker data from an earlier project named ${project} was found (${found.volumes.length > 0 ? `volumes ${found.volumes.join(', ')}` : `containers ${found.containers.join(', ')}`}). Remove it, use a different project name, or stop?`,
+    message: elsewhere
+      ? `Another project uses the Docker name ${project}. Use a different name for this project, or stop?`
+      : `Docker data named ${project} was found (${found.volumes.length > 0 ? `volumes ${found.volumes.join(', ')}` : `containers ${found.containers.join(', ')}`}); it may belong to a moved project. Use a different project name, remove it, or stop?`,
     options,
-    initialValue: 'remove',
+    initialValue: 'rename',
   })
   return answer === CANCEL ? 'stop' : answer
 }
@@ -315,7 +428,7 @@ async function removeAndClaim(
       )
     }
   }
-  const after = await findLeftovers(run, project)
+  const after = await findLeftovers(run, project, context.directory)
   if (after === undefined) return dockerSilent(context)
   if (hasLeftovers(after)) {
     return failed(

@@ -6,7 +6,7 @@
 
 - 98bb044: Several Strutvane projects on one computer in Docker mode (issue #20):
   
-  - a new project's Docker name (`COMPOSE_PROJECT_NAME` in `.env`) is its folder name plus a short code for the folder's path, so two folders called `shop` never share containers, volumes or a network; existing projects keep the name in their `.env`;
+  - a new project's Docker name (`COMPOSE_PROJECT_NAME` in `.env`) is its folder name plus a random six-digit code, written once, so two projects called `shop` never share containers, volumes or a network, not even a new one made where a moved project used to be; existing projects keep the name in their `.env`;
   - the generated app's `strut.js` (skeleton) checks every published port at `services:up`, `npm run dev` and `npm start`, moves a taken one to a free port (saved in `.env`, printed) and never shows Docker's raw "port is already allocated"; a second `npm run dev` of the same project replaces only the dev server (no container restarts) and the old terminal says so; Docker's "What's next" hints are off; containers of another folder under the same name are refused;
   - new `node strut services:destroy [--yes]`: lists and removes exactly this project's containers, volumes and network, after asking;
   - the compose file mounts a named volume at every path its images declare (no anonymous volumes);

@@ -9,10 +9,10 @@
  */
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parseEnv } from '../src/env-file.ts'
 import { type InstallerEnvironment, main } from '../src/main.ts'
-import { uniqueComposeName } from '../src/names.ts'
+import { newComposeName } from '../src/names.ts'
 import { resolveOptions } from '../src/options.ts'
 import { CANCEL } from '../src/prompter.ts'
 import type { CommandSpec } from '../src/spawn.ts'
@@ -36,11 +36,22 @@ import {
 } from './helpers/fakes.ts'
 import { fakePrograms } from './helpers/programs.ts'
 
+// A new project's Docker name has a random code (issue #20). Pinned here, so a test can leave
+// data under exactly the name the next project gets: a reused name is what this check is for.
+vi.mock('../src/names.ts', async (load) => {
+  const actual = await load<typeof import('../src/names.ts')>()
+  return { ...actual, newComposeName: (name: string) => actual.newComposeName(name, 'c0ffee') }
+})
+
 /** One Docker object: its kind, name and `com.docker.compose.project` label (if any). */
 interface DockerObject {
   readonly kind: 'container' | 'volume' | 'network'
   readonly name: string
   readonly project?: string
+  /** Containers: Docker's state (default "exited"). */
+  readonly state?: string
+  /** Containers: the folder Compose ran in (`com.docker.compose.project.working_dir`). */
+  readonly folder?: string
 }
 
 /** A fake engine: answers the leftover queries and removals; everything else falls through. */
@@ -57,10 +68,22 @@ function fakeEngine(initial: readonly DockerObject[], failing: readonly string[]
         if (filter.startsWith('name=')) return object.name.includes(filter.slice(5))
         return true
       })
+      if (kind === 'container')
+        return {
+          output: matches
+            .map(
+              (object) =>
+                `${JSON.stringify([object.name, object.state ?? 'exited', object.folder ?? ''])}\n`,
+            )
+            .join(''),
+        }
       return { output: matches.map((object) => `${object.name}\n`).join('') }
     }
     const remove = (kind: DockerObject['kind'], names: readonly string[]) => {
       if (failing.includes(kind)) return { code: 1, output: `Error: ${kind} is in use` }
+      // Like Docker: a running container is not removed without -f.
+      if (objects.some((object) => names.includes(object.name) && object.state === 'running'))
+        return { code: 1, output: 'Error: cannot remove a running container' }
       for (const name of names) {
         const index = objects.findIndex((object) => object.kind === kind && object.name === name)
         if (index !== -1) objects.splice(index, 1)
@@ -70,7 +93,7 @@ function fakeEngine(initial: readonly DockerObject[], failing: readonly string[]
     if (first === 'ps') return list('container')
     if (first === 'volume' && second === 'ls') return list('volume')
     if (first === 'network' && second === 'ls') return list('network')
-    if (first === 'rm' && second === '-f') return remove('container', rest)
+    if (first === 'rm') return remove('container', [second ?? '', ...rest])
     if (first === 'volume' && second === 'rm') return remove('volume', rest)
     if (first === 'network' && second === 'rm') return remove('network', rest)
     return undefined
@@ -89,13 +112,9 @@ function leftoversOf(name: string): DockerObject[] {
   ]
 }
 
-/**
- * The Docker name a new `acme` in `cwd` gets (issue #20: folder name plus a code for its path),
- * so a test can leave an earlier project's data under exactly that name: the same folder used
- * again is the only way two projects share one now.
- */
-function nameIn(cwd: string): string {
-  return uniqueComposeName('acme', join(cwd, 'acme'))
+/** The Docker name a new `acme` gets here (the random code is pinned above). */
+function nameIn(_cwd: string): string {
+  return newComposeName('acme')
 }
 
 /** A `run` for the pure functions, backed by an engine. */
@@ -132,7 +151,7 @@ async function create(
     removals: () =>
       world.calls.filter(
         (call) =>
-          (call.args[0] === 'rm' && call.args[1] === '-f') ||
+          call.args[0] === 'rm' ||
           ((call.args[0] === 'volume' || call.args[0] === 'network') && call.args[1] === 'rm'),
       ),
   }
@@ -154,6 +173,8 @@ describe('finding leftovers: exact names only', () => {
       containers: ['my-db-1'],
       volumes: ['my_db-data', 'my_node-modules'],
       networks: ['my_default'],
+      running: [],
+      folders: [],
     })
     expect(describeLeftovers(found ?? { containers: [], volumes: [], networks: [] })).toEqual([
       'volumes: my_db-data, my_node-modules',
@@ -181,11 +202,41 @@ describe('finding leftovers: exact names only', () => {
         networks: ['acme_default'],
       }),
     ).toEqual([
-      ['rm', '-f', 'acme-db-1'],
+      ['rm', 'acme-db-1'],
       ['volume', 'rm', 'acme_db-data'],
       ['network', 'rm', 'acme_default'],
     ])
     expect(removalCommands({ containers: [], volumes: [], networks: [] })).toEqual([])
+  })
+
+  it('says which containers run and which other folders they were made in', async () => {
+    const here = tempFolder('cs-leftovers-')
+    const engine = fakeEngine([
+      {
+        kind: 'container',
+        name: 'acme-app-1',
+        project: 'acme',
+        state: 'running',
+        folder: join(here, 'other', 'docker'),
+      },
+      {
+        kind: 'container',
+        name: 'acme-db-1',
+        project: 'acme',
+        folder: join(here, 'acme', 'docker'),
+      },
+    ])
+    const found = await findLeftovers(runner(engine), 'acme', join(here, 'acme'))
+    expect(found?.running).toEqual(['acme-app-1'])
+    expect(found?.folders).toEqual([join(here, 'other')])
+  })
+
+  it('a docker listing it cannot read is "unknown", never "nothing there"', async () => {
+    const found = await findLeftovers(
+      async (args) => ({ code: 0, output: args[0] === 'ps' ? 'acme-db-1\texited\n' : '' }),
+      'acme',
+    )
+    expect(found).toBeUndefined()
   })
 
   it('every volume a generated compose file declares is one the check looks for', () => {
@@ -244,7 +295,7 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
     for (const call of composeCalls) expect(call.args[2]).toBe(`${N}-2`)
     const output = result.output()
     expect(output).toContain(
-      `Leftover Docker data from an earlier project named ${N} was found (volumes: ${N}_db-data, ${N}_node-modules)`,
+      `Docker data named ${N} was found (volumes: ${N}_db-data, ${N}_node-modules); it may belong to a project that was moved.`,
     )
     expect(output).toContain(`uses the Docker name ${N}-2 instead (COMPOSE_PROJECT_NAME in .env)`)
     expect(output).toContain(`docker volume rm ${N}_db-data ${N}_node-modules`)
@@ -297,7 +348,7 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
     expect(await main(resumed.environment)).toBe(0)
     const env = parseEnv(readFileSync(join(cwd, 'acme', '.env'), 'utf8'))
     expect(env.get('COMPOSE_PROJECT_NAME')).toBe(N)
-    expect(resumed.output()).not.toMatch(/Leftover Docker data/)
+    expect(resumed.output()).not.toMatch(/Docker data named/)
   })
 
   it('nothing left under the name: no question, no change, the folder’s own name', async () => {
@@ -308,16 +359,17 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
     expect(result.code).toBe(0)
     expect(result.env().get('COMPOSE_PROJECT_NAME')).toBe(N)
     expect(result.projectOfUp()).toBe(N)
-    expect(result.output()).not.toMatch(/Leftover/)
+    expect(result.output()).not.toMatch(/Docker data named/)
     expect(result.marker()).toBe(false)
   })
 
-  it('interactive "Remove it" (the default) shows exactly what goes first, then removes only that', async () => {
+  it('interactive "Remove it" (never the default) shows exactly what goes first, then removes only that', async () => {
     const cwd = tempFolder('cs-leftovers-')
     const N = nameIn(cwd)
     const engine = fakeEngine([
       ...leftoversOf(N),
-      { kind: 'container', name: `${N}-db-1`, project: N },
+      // A stopped container made in this very folder: a deleted project's, nobody else's.
+      { kind: 'container', name: `${N}-db-1`, project: N, folder: join(cwd, 'acme', 'docker') },
       { kind: 'network', name: `${N}_default`, project: N },
       { kind: 'volume', name: 'other_db-data', project: 'other' },
     ])
@@ -337,15 +389,14 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
       cwd,
     )
     expect(result.code).toBe(0)
-    expect(scripted.initials['leftovers']).toBe('remove')
-    const note = scripted.notes.find((entry) => entry.title.includes('Leftover Docker data'))
+    expect(scripted.initials['leftovers']).toBe('rename')
+    const note = scripted.notes.find((entry) => entry.title.includes('Docker data named'))
+    expect(note?.lines.join('\n')).toContain('may belong to a project that was moved')
     expect(note?.lines.join('\n')).toContain(`volumes: ${N}_db-data, ${N}_node-modules`)
     expect(note?.lines.join('\n')).toContain(`docker volume rm ${N}_db-data ${N}_node-modules`)
-    expect(note?.lines.join('\n')).toContain(`docker rm -f ${N}-db-1`)
-    // The list was on screen before the question was asked.
-    expect(scripted.notes.indexOf(note ?? { title: '', lines: [] })).toBeGreaterThanOrEqual(0)
+    expect(note?.lines.join('\n')).toContain(`docker rm ${N}-db-1`)
     expect(result.removals().map((call) => call.args)).toEqual([
-      ['rm', '-f', `${N}-db-1`],
+      ['rm', `${N}-db-1`],
       ['volume', 'rm', `${N}_db-data`, `${N}_node-modules`],
       ['network', 'rm', `${N}_default`],
     ])
@@ -354,6 +405,58 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
     expect(result.projectOfUp()).toBe(N)
     expect(result.output()).toMatch(/Removed the leftover Docker data of the earlier project/)
   })
+
+  it.each([
+    ['a running container', { state: 'running' }],
+    ['a container made in another folder', { folder: 'OTHER' }],
+  ] as const)(
+    '%s: another project’s, never removed; "Remove it" is not even offered, and that folder is named',
+    async (_label, container) => {
+      const cwd = tempFolder('cs-leftovers-')
+      const N = nameIn(cwd)
+      const other = join(cwd, 'moved', 'acme')
+      const engine = fakeEngine([
+        ...leftoversOf(N),
+        {
+          kind: 'container',
+          name: `${N}-db-1`,
+          project: N,
+          ...('state' in container ? container : {}),
+          folder: 'folder' in container ? join(other, 'docker') : join(cwd, 'acme', 'docker'),
+        },
+      ])
+      // Interactive: only Rename (the default) and Stop; Stop deletes nothing.
+      const scripted = scriptedPrompter({
+        ...RECOMMENDED_ANSWERS,
+        review: 'create',
+        leftovers: 'stop',
+        dev: false,
+      })
+      const stopped = await create(
+        engine,
+        ['--git'],
+        { interactiveTerminal: true, prompter: scripted.prompter },
+        cwd,
+      )
+      expect(stopped.code).toBe(2)
+      expect(stopped.removals()).toEqual([])
+      const question = scripted.prompts.find((prompt) => prompt.id === 'leftovers')
+      expect(question?.message).toBe(
+        `Another project uses the Docker name ${N}. Use a different name for this project, or stop?`,
+      )
+      expect(scripted.initials['leftovers']).toBe('rename')
+      const note = scripted.notes.find((entry) => entry.title.includes('Docker data named'))
+      expect(note?.lines.join('\n')).toContain(`Another project uses the Docker name ${N}`)
+      if ('folder' in container) expect(note?.lines.join('\n')).toContain(`made in ${other}`)
+      // --yes: renamed, nothing removed, said whose it is.
+      const yes = await create(engine, ['--yes'], {}, tempFolder('cs-leftovers-'))
+      expect(yes.code).toBe(0)
+      expect(yes.removals()).toEqual([])
+      expect(yes.env().get('COMPOSE_PROJECT_NAME')).toBe(`${N}-2`)
+      expect(yes.output()).toContain(`Docker data named ${N} belongs to another project`)
+      expect(engine.objects).toHaveLength(3)
+    },
+  )
 
   it('interactive "Use a different project name" keeps the data and takes the next free name', async () => {
     const cwd = tempFolder('cs-leftovers-')
@@ -405,9 +508,7 @@ describe('a new project never adopts an earlier project’s Docker data (I-04)',
       expect(result.code).toBe(2)
       expect(result.removals()).toEqual([])
       expect(result.projectOfUp()).toBeUndefined()
-      expect(result.output()).toContain(
-        `Stopped: leftover Docker data from an earlier project named ${N}`,
-      )
+      expect(result.output()).toContain(`Stopped: Docker already holds data named ${N}`)
       expect(result.output()).toContain(`docker volume rm ${N}_db-data ${N}_node-modules`)
       expect(result.marker()).toBe(true) // the next npm run setup asks again
     },

@@ -370,7 +370,7 @@ function readme(skeleton: string, options: ProjectOptions): string {
         'the database, so it asks first. On Windows, keep the project inside WSL2 for fast file watching.',
         '',
         'Several projects can run at once: each has its own Docker name (`COMPOSE_PROJECT_NAME` in `.env`,',
-        'the folder name plus a code for its path), and `services:up` / `npm run dev` move a port another',
+        'the folder name plus a random code), and `services:up` / `npm run dev` move a port another',
         'program took to a free one (saved in `.env` and printed). `services:destroy` removes only this',
         "project's Docker data, never another project's; `npm run setup` then starts again from scratch.",
       ].join('\n')

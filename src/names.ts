@@ -6,8 +6,7 @@
  *
  * @module
  */
-import { createHash } from 'node:crypto'
-import { resolve } from 'node:path'
+import { randomBytes } from 'node:crypto'
 
 /**
  * `my-app` → `my_app`: safe as a database or user name everywhere. MySQL user names are limited to
@@ -37,51 +36,52 @@ export function testDatabaseName(name: string): string {
 }
 
 /**
- * The Docker Compose project name (`-p`): lowercase letters, digits, `-` and `_` only.
- * One name per app keeps two apps' containers and volumes apart.
+ * The plain Docker Compose project name for an app (`.env.example`): lowercase letters, digits and
+ * `-` only (`_` becomes `-`, leading dashes go), so it always matches {@link COMPOSE_NAME_PATTERN}.
  *
  * @example
  * composeProjectName('acme.portal') // 'acme-portal'
  */
 export function composeProjectName(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9_-]/g, '-')
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '-')
+      .replace(/^-+/, '') || 'app'
+  )
 }
 
-/**
- * A short, stable code for a project folder: the first 6 hex digits of the SHA-256 of its
- * absolute path (lower-cased on Windows, where paths ignore case). The app's `strut.js` uses the
- * same rule when it suggests a name (strutvane-skeleton `folderHash`).
- *
- * @example
- * folderCode('/home/ana/work/shop', 'linux') // six hex digits, the same on every run
- */
-export function folderCode(
-  directory: string,
-  platform: NodeJS.Platform = process.platform,
-): string {
-  const path = platform === 'win32' ? resolve(directory).toLowerCase() : resolve(directory)
-  return createHash('sha256').update(path).digest('hex').slice(0, 6)
-}
+/** Docker's rule for a Compose project name, kept stricter: no `_`, never a leading `-`. */
+export const COMPOSE_NAME_PATTERN: RegExp = /^[a-z0-9][a-z0-9-]*$/
 
 /**
- * The Docker Compose project name a NEW project gets (create-strutvane issue #20): the folder
- * name plus {@link folderCode}, so two projects with the same folder name in different places
- * (`~/a/shop`, `~/b/shop`) never share containers, volumes or a network, even when both run.
- *
- * Why the path and not a random code: the same folder gets the same name again (a deleted `.env`
- * restored by setup finds its own volumes), and the name says which folder it belongs to. It is
- * written into `.env` once; moving the folder later keeps the stored name (and its data).
- * Projects made by an older installer keep the plain name stored in their `.env`.
+ * A NEW project's Docker Compose name (create-strutvane issue #20): the folder name plus six
+ * random hex digits, written into `.env` once. Two projects never share containers, volumes or a
+ * network, even with the same folder name, and even when a new project is made at the path an
+ * older (moved) project used: a name derived from the path would point it at that project's data.
+ * Moving the folder keeps the stored name (and its data); a restored `.env` gets a new name.
  *
  * @example
- * uniqueComposeName('Shop', '/home/ana/work/shop') // 'shop-' + six hex digits
+ * newComposeName('Shop') // 'shop-' + six random hex digits, like 'shop-3fa91c'
  */
-export function uniqueComposeName(
+export function newComposeName(
   name: string,
-  directory: string,
-  platform: NodeJS.Platform = process.platform,
+  code: string = randomBytes(3).toString('hex'),
 ): string {
-  return `${composeProjectName(name)}-${folderCode(directory, platform)}`
+  const base = composeProjectName(name).replace(/^-+/, '').replace(/-+$/, '') || 'app'
+  return `${base}-${code}`
+}
+
+/**
+ * Is this a name the installer could have made for a new project (`<name>-<6 hex>`)? A plain name
+ * (`shop`, from an older installer or typed by hand) may be shared by several folders.
+ *
+ * @example
+ * hasOwnCode('shop-3fa91c') // true
+ * hasOwnCode('shop') // false
+ */
+export function hasOwnCode(project: string): boolean {
+  return /-[0-9a-f]{6}$/.test(project)
 }
 
 /**

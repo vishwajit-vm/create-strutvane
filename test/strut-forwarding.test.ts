@@ -94,7 +94,7 @@ describe('strut.js in Docker mode', () => {
     // The fake is a .cjs file; strut.js runs .js/.mjs/.cjs test doubles with node.
     const result = strut(['migrate', '--seed', 'title:string(120)'])
     expect(result.code, result.output).toBe(0)
-    // The project's own Docker name (folder name plus a code for its path, issue #20), from .env.
+    // The project's own Docker name (folder name plus a random code, issue #20), from .env.
     const name = /^COMPOSE_PROJECT_NAME=(.*)$/m.exec(
       readFileSync(join(directory, '.env'), 'utf8'),
     )?.[1]

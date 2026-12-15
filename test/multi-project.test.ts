@@ -1,20 +1,25 @@
 /**
  * Several Strutvane projects on one computer in Docker mode (issue #20).
  *
- * - A new project's Docker name is its folder name plus a code for the folder's path, so two
- *   projects named alike in different folders never share containers, volumes or a network.
+ * - A new project's Docker name is its folder name plus a random code, written once into .env, so
+ *   two projects named alike never share containers, volumes or a network (not even a new one
+ *   made at a moved project's old path).
  * - The generated compose file leaves no anonymous volume behind: every VOLUME its images declare
  *   has a named volume mounted.
  * - The vendored strut.js carries the runtime half (port checks, services:destroy, no Docker
  *   hints); the skeleton's own tests cover its behaviour.
  */
-import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { parseEnv } from '../src/env-file.ts'
 import { readyLines } from '../src/finish.ts'
-import { composeProjectName, folderCode, uniqueComposeName } from '../src/names.ts'
+import {
+  COMPOSE_NAME_PATTERN,
+  composeProjectName,
+  hasOwnCode,
+  newComposeName,
+} from '../src/names.ts'
 import { resolveOptions } from '../src/options.ts'
 import { IMAGE_VOLUMES, IMAGES, renderCompose } from '../src/templates/compose.ts'
 import { renderProject } from '../src/templates/project.ts'
@@ -26,54 +31,39 @@ const options = (extra: Parameters<typeof resolveOptions>[0] = {}, cwd = '/code'
 const envOf = (files: { path: string; content: string }[], path = '.env') =>
   parseEnv(files.find((file) => file.path === path)?.content ?? '')
 
-/** Docker's rule for a Compose project name. */
-const COMPOSE_NAME = /^[a-z0-9][a-z0-9_-]*$/
-
 describe('a new project gets a Docker name of its own', () => {
-  it('folder name plus the first 6 hex digits of the SHA-256 of the absolute path', () => {
-    const folder = resolve('/work/a/shop')
-    const expected = createHash('sha256').update(folder).digest('hex').slice(0, 6)
-    expect(folderCode(folder, 'linux')).toBe(expected)
-    expect(uniqueComposeName('shop', folder, 'linux')).toBe(`shop-${expected}`)
+  it('the folder name plus six random hex digits, different every time', () => {
+    const names = new Set(Array.from({ length: 20 }, () => newComposeName('shop')))
+    expect(names.size).toBe(20)
+    for (const name of names) {
+      expect(name).toMatch(/^shop-[0-9a-f]{6}$/)
+      expect(hasOwnCode(name)).toBe(true)
+    }
+    expect(newComposeName('shop', 'c0ffee')).toBe('shop-c0ffee')
   })
 
-  it('two folders named alike get different names; the same folder always the same one', () => {
-    const a = uniqueComposeName('shop', resolve('/work/a/shop'))
-    const b = uniqueComposeName('shop', resolve('/work/b/shop'))
-    expect(a).not.toBe(b)
-    expect(uniqueComposeName('shop', resolve('/work/a/shop'))).toBe(a)
-    for (const name of [a, b]) expect(name).toMatch(COMPOSE_NAME)
+  it('never from the path: a new project at a moved project’s old path gets another name', () => {
+    const first = envOf(renderProject(options({}, resolve('/work/a')))).get('COMPOSE_PROJECT_NAME')
+    const again = envOf(renderProject(options({}, resolve('/work/a')))).get('COMPOSE_PROJECT_NAME')
+    expect(first).not.toBe(again)
   })
 
-  it('Windows paths ignore case, so C:\\Work\\shop and c:\\work\\shop are one folder', () => {
-    expect(uniqueComposeName('shop', 'C:\\Work\\Shop', 'win32')).toBe(
-      uniqueComposeName('shop', 'c:\\work\\shop', 'win32'),
-    )
-  })
-
-  it('a name with characters Docker refuses is cleaned first', () => {
-    expect(uniqueComposeName('Acme.Portal', resolve('/x/acme.portal'))).toMatch(
-      /^acme-portal-[0-9a-f]{6}$/,
-    )
+  it('only lowercase letters, digits and "-", never "_" or a leading "-"', () => {
+    for (const name of ['Acme.Portal', 'my_app', '-dash', '__x__', '___', 'ÄÖÜ', '9lives']) {
+      expect(composeProjectName(name), name).toMatch(COMPOSE_NAME_PATTERN)
+      expect(newComposeName(name), name).toMatch(COMPOSE_NAME_PATTERN)
+    }
+    expect(composeProjectName('Acme.Portal')).toBe('acme-portal')
+    expect(composeProjectName('my_app')).toBe('my-app')
+    expect(hasOwnCode('shop')).toBe(false)
   })
 
   it('.env holds the unique name, .env.example the plain one (setup writes .env per computer)', () => {
-    const a = options({}, resolve('/work/a'))
-    const b = options({}, resolve('/work/b'))
-    const envA = envOf(renderProject(a)).get('COMPOSE_PROJECT_NAME')
-    const envB = envOf(renderProject(b)).get('COMPOSE_PROJECT_NAME')
-    expect(envA).toBe(uniqueComposeName('shop', a.directory))
-    expect(envB).toBe(uniqueComposeName('shop', b.directory))
-    expect(envA).not.toBe(envB)
-    expect(envOf(renderProject(a), '.env.example').get('COMPOSE_PROJECT_NAME')).toBe(
+    const files = renderProject(options({}, resolve('/work/a')))
+    expect(envOf(files).get('COMPOSE_PROJECT_NAME')).toMatch(/^shop-[0-9a-f]{6}$/)
+    expect(envOf(files, '.env.example').get('COMPOSE_PROJECT_NAME')).toBe(
       composeProjectName('shop'),
     )
-  })
-
-  it('a restored .env (fresh clone, deleted .env) gets the same name back, so its data is found', () => {
-    const first = envOf(renderProject(options({}, resolve('/work/a'))))
-    const again = envOf(renderProject(options({}, resolve('/work/a'))))
-    expect(again.get('COMPOSE_PROJECT_NAME')).toBe(first.get('COMPOSE_PROJECT_NAME'))
   })
 
   it('without Docker there is no Docker name at all', () => {

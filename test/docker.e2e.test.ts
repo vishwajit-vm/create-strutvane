@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { parseEnv } from '../src/env-file.ts'
-import { uniqueComposeName } from '../src/names.ts'
+import { composeProjectName } from '../src/names.ts'
 import { linuxDockerWorks } from './helpers/docker.ts'
 import { tempFolder } from './helpers/fakes.ts'
 import { localPackages } from './helpers/local-packages.ts'
@@ -34,14 +34,14 @@ const children: ChildProcess[] = []
 
 /**
  * The Docker name of a created project: the one its .env holds (issue #20: the folder name plus a
- * code for its path), else the one the installer would have written.
+ * random code), else the plain name (a project whose .env was never written).
  */
 function composeProject(entry: { project: string; directory: string }): string {
   const file = join(entry.directory, '.env')
   const stored = existsSync(file)
     ? parseEnv(readFileSync(file, 'utf8')).get('COMPOSE_PROJECT_NAME')
     : undefined
-  return stored ?? uniqueComposeName(entry.project, entry.directory)
+  return stored ?? composeProjectName(entry.project)
 }
 
 afterAll(() => {
