@@ -35,7 +35,8 @@ Issue #20: several Strutvane projects on one computer in Docker mode. Branch off
   skeleton, so nothing to change there.)
 - [x] Re-vendored from skeleton `fix/multi-project-docker` 031e0577954cc0d18f0ac4ad1ca54fb34cef8c63;
   strut-forwarding fake prints JSON fields; CHANGELOG 0.5.3 text updated (no new version).
-- [ ] Gate once (slot runner); real-Docker proof of the risky paths.
+- [x] Gate at 05b4550 (slot runner): exit 0. 693 passed / 8 skipped (35 files, 2 skipped); coverage 93.88 / 87.42 / 94.93 / 94.76; build OK.
+- [x] Real-Docker re-proof (hub `_work/_acc1215mp/proof2-4.log`, acceptance file section "Review fixes, second round"). findLeftovers read the real JSON listing: running, plus another folder.
 
 ## Next
 - After the skeleton PR merges: re-vendor from skeleton `main` (`npm run vendor:skeleton -- --ref
