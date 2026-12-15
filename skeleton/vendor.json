@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/vishwajit-vm/strutvane-skeleton",
-  "ref": "9010c510deeae88846ea00dea5b95ae2daa611e3",
-  "commit": "9010c510deeae88846ea00dea5b95ae2daa611e3",
+  "ref": "675f42c8bc8df2e4aa684bebcbe6bc2706e77574",
+  "commit": "675f42c8bc8df2e4aa684bebcbe6bc2706e77574",
   "files": [
     {
       "path": "LICENSE",
@@ -11,7 +11,7 @@
     {
       "path": "skeleton.json",
       "stored": "skeleton.json",
-      "blob": "571255adc0423b363c1a25cc7f307ea044102a5d"
+      "blob": "3332960fc883949770f11b0707a5db00af9ec00c"
     },
     {
       "path": "src/manifest.ts",
@@ -96,7 +96,7 @@
     {
       "path": "template/README.md",
       "stored": "template/README.md",
-      "blob": "b52c6a21d93bd9df3c0cb2fef913672d165611ba"
+      "blob": "3c58549d6e5d5adcab79d5a766cd498df46087a1"
     },
     {
       "path": "template/.gitignore",
@@ -111,12 +111,17 @@
     {
       "path": "template/tests/feature/health.test.ts",
       "stored": "template/_tests/feature/health._test.ts",
-      "blob": "a3b8af7b1adf640a3247dbd4ff4d7ffe5df53b5b"
+      "blob": "ccc493cc9712b8d91518b612d87d74b2c207d418"
+    },
+    {
+      "path": "template/tests/support/test-database-guard.ts",
+      "stored": "template/_tests/support/test-database-guard.ts",
+      "blob": "750768cb614eccc2fb73160a2d21999ccd47f8ac"
     },
     {
       "path": "template/tests/support/test-database.ts",
       "stored": "template/_tests/support/test-database.ts",
-      "blob": "9b8c0ce3f949b1fc2ddda9aa9011d05cd75c3789"
+      "blob": "91d6b08f5efc91fa55b73d9cf26e00aaf5e0e32d"
     },
     {
       "path": "template/tests/unit/health.controller.test.ts",
@@ -336,7 +341,7 @@
     {
       "path": "template/strut.js",
       "stored": "template/strut.js",
-      "blob": "df0259ae97a064c966e54d30647ee2ce732b609c"
+      "blob": "0e1058619addc0dabef583a5828e319745040237"
     },
     {
       "path": "template/tsconfig.json",

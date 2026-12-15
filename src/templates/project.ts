@@ -362,11 +362,17 @@ function readme(skeleton: string, options: ProjectOptions): string {
         'node strut npm install x    npm inside the container (also: node strut npx ..., node strut node ...)',
         'node strut services:down    stop the containers (your data stays); services:up starts them',
         "node strut services:logs    follow the containers' logs; db:shell opens the database shell",
+        "node strut services:destroy remove this project's containers, volumes and network (asks first)",
         '```',
         '',
         'Arguments are passed as they are (no shell in between) and the exit code comes back to you.',
         '`docker/compose.yaml` is local only and git-ignored (ADR-0006). `services:down --volumes` deletes',
         'the database, so it asks first. On Windows, keep the project inside WSL2 for fast file watching.',
+        '',
+        'Several projects can run at once: each has its own Docker name (`COMPOSE_PROJECT_NAME` in `.env`,',
+        'the folder name plus a random code), and `services:up` / `npm run dev` move a port another',
+        'program took to a free one (saved in `.env` and printed). `services:destroy` removes only this',
+        "project's Docker data, never another project's; `npm run setup` then starts again from scratch.",
       ].join('\n')
     : ''
   const base = skeleton.endsWith('\n') ? skeleton : `${skeleton}\n`

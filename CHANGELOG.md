@@ -1,5 +1,23 @@
 # create-strutvane
 
+## 0.5.3
+
+### Patch Changes
+
+- 98bb044: Several Strutvane projects on one computer in Docker mode (issue #20):
+
+  - a new project's Docker name (`COMPOSE_PROJECT_NAME` in `.env`) is its folder name plus a random six-digit code, written once, so two projects called `shop` never share containers, volumes or a network, not even a new one made where a moved project used to be; the session cookie name carries the same code, so projects on `localhost` never share a sign-in; existing projects keep the name in their `.env`; names must be lowercase letters, digits and `-`;
+  - leftover Docker data under a new project's name is never deleted by default: setup reads each container's state and project folder, and data that a running container or another folder uses is never offered for removal (the project takes a new name instead); volumes alone are described as possibly belonging to a moved project; containers are never force-removed;
+  - the generated app's `strut.js` (skeleton) checks every published port at `services:up`, `npm run dev` and `npm start`, moves a taken one to a free port (saved in `.env`, printed) and never shows Docker's raw "port is already allocated"; a second `npm run dev` of the same project replaces only the dev server (no container restarts) and the old terminal says so; when a command's container is stopped underneath it, a line says so; Docker's "What's next" hints are off;
+  - setup records which folder the Docker name was generated for (`.strutvane/local/docker-name.json`, git-ignored); a copied folder (`cp -r`) is refused before it touches the original's data, and a moved one is confirmed once (a question in a terminal, or `--adopt-moved`);
+  - containers under the same name from another folder are refused; a folder this computer cannot check (another system's path, a drive or share that is not connected, strut.js inside a container, Docker on another machine) is refused until `--adopt-moved`; a moved project's containers are never taken over without that confirmation;
+  - new `node strut services:destroy [--yes]`: lists and removes exactly this project's containers, volumes and network, after asking; volumes the compose file marks external or names itself, and volumes of another project, are kept (`services:down --volumes` keeps the same ones); unless the name was generated for this folder, the name must be typed;
+  - new `node strut services:rename [--yes]`: gives a project its own name, copying its data first (refused while it runs; only volumes it created are removed if a step fails); an invalid name in `.env` points here;
+  - `.env` updates from `strut.js` are locked against a second run, keep a symlinked `.env` a link, and never leave a temporary copy behind;
+  - the compose file mounts a named volume at every path its images declare (no anonymous volumes);
+  - the Ready box tells Docker users how the log viewer (`LOG_VIEWER_TOKEN`) and the inspector (a gate) open;
+  - the vendored skeleton also brings skeleton#16 (a half-migrated test database is rebuilt instead of failing every `npm test`).
+
 ## 0.5.2
 
 ### Patch Changes

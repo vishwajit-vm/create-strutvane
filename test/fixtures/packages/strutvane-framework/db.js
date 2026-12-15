@@ -230,6 +230,7 @@ export async function connect(settings, { database = settings.database } = {}) {
         exec: async (sql, params) => void (await connection.query(sql, params)),
         column: async (sql, params) =>
           (await connection.query(sql, params))[0].map((row) => String(Object.values(row)[0])),
+        rows: async (sql, params) => (await connection.query(sql, params))[0],
         close: async () => connection.end(),
       }
     }
@@ -254,6 +255,7 @@ export async function connect(settings, { database = settings.database } = {}) {
       exec: async (sql, params) => void (await client.query(sql, params)),
       column: async (sql, params) =>
         (await client.query(sql, params)).rows.map((row) => String(Object.values(row)[0])),
+      rows: async (sql, params) => (await client.query(sql, params)).rows,
       close: async () => client.end(),
     }
   }
