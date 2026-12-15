@@ -30,6 +30,13 @@ export const PREFIX = 'cs-'
 /** The file inside a run root that names the process owning it. */
 export const OWNER_FILE = '.owner-pid'
 
+/**
+ * Caches that tools keep in the temp folder on purpose, not leaks: Node's module compile cache,
+ * which TypeScript's `tsc` (Vitest's type-check run) and other CLIs enable in `os.tmpdir()`.
+ * They are removed with the root like everything else; only the guard ignores them.
+ */
+export const TOOL_CACHES: ReadonlySet<string> = new Set(['node-compile-cache'])
+
 /** A root without an owner file this old (ms) is abandoned (killed between create and write). */
 const ORPHAN_AGE_MS = 24 * 60 * 60 * 1000
 
@@ -102,14 +109,15 @@ function isStale(root: string, alive: (pid: number) => boolean, now: number): bo
 }
 
 /**
- * What a run root still holds, apart from its owner file: anything listed is a leak.
+ * What a run root still holds, apart from its owner file and {@link TOOL_CACHES}: anything listed
+ * is a leak.
  *
  * @example
  * leftovers(root) // ['sv-health-app-x1y2z3']
  */
 export function leftovers(root: string): string[] {
   try {
-    return readdirSync(root).filter((name) => name !== OWNER_FILE)
+    return readdirSync(root).filter((name) => name !== OWNER_FILE && !TOOL_CACHES.has(name))
   } catch {
     return []
   }

@@ -71,8 +71,9 @@ describe('run hygiene (the global setup that keeps test runs from leaving temp f
     expect(leftovers(missing)).toEqual([])
   })
 
-  test('leftovers ignores the owner file', () => {
+  test('leftovers ignores the owner file and tool caches such as node-compile-cache', () => {
     const dir = root(base(), 'r', '1')
+    mkdirSync(join(dir, 'node-compile-cache'))
     expect(leftovers(dir)).toEqual([])
     writeFileSync(join(dir, 'leak.txt'), 'x')
     expect(leftovers(dir)).toEqual(['leak.txt'])
