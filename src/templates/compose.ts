@@ -60,6 +60,24 @@ export const IMAGES: Readonly<{
   meilisearch: 'getmeili/meilisearch:v1.16',
 } as const)
 
+/**
+ * The `VOLUME` paths each pinned image declares (`docker image inspect` / `docker buildx
+ * imagetools inspect`, 2026-12-14). A container of such an image gets an ANONYMOUS volume at that
+ * path unless the compose file mounts a named one there, and `docker compose down` (without `-v`)
+ * leaves anonymous volumes behind for ever (issue #20: hundreds piled up on one computer). So the
+ * generated compose file mounts a named volume at every path listed here; a test checks it for
+ * every option combination. Re-check this list whenever {@link IMAGES} changes.
+ */
+export const IMAGE_VOLUMES: Readonly<Record<keyof typeof IMAGES, readonly string[]>> =
+  Object.freeze({
+    node: [],
+    mysql: ['/var/lib/mysql'],
+    postgres: ['/var/lib/postgresql'],
+    mailpit: [],
+    redis: [],
+    meilisearch: [],
+  })
+
 /** The extra service containers an app's add-ons need in Docker mode (acceptance D-11). */
 export interface ServiceContainers {
   /** `@strutvane/redis` is picked: a `redis` service, `REDIS_HOST=redis`. */

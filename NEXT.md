@@ -1,3 +1,72 @@
+# fix/multi-project-docker: create-strutvane 0.5.3 (2026-12-15)
+
+Issue #20: several Strutvane projects on one computer in Docker mode. Branch off `origin/main`
+3340c9c (0.5.2). PR to `main`, not merged. Proof with real Docker: hub
+`packages/_work/_acceptance/ACCEPTANCE-2026-12-15-multi-project.md` (three projects, all passed).
+
+## Done
+- `names.ts` `folderCode` / `uniqueComposeName`: a new `.env` gets `<folder>-<6 hex of the path>`;
+  `.env.example` keeps the plain name; existing `.env` names are kept (`compose.ts`,
+  `docker-leftovers.ts`, `installed-versions.ts` fall back to the unique name).
+- `templates/compose.ts` `IMAGE_VOLUMES`: every image VOLUME has a named volume (checked against
+  the real images on 2026-12-15: only mysql `/var/lib/mysql` and postgres `/var/lib/postgresql`
+  declare one; redis 8-alpine, mailpit, meilisearch and node declare none).
+- `finish.ts`: Docker mode + log viewer → `LOG_VIEWER_TOKEN` line; + inspector → gate line.
+- Skeleton re-vendored from strutvane-skeleton `fix/multi-project-docker` 0e67797 (strut.js
+  multi-project runtime + skeleton#16); the fake framework fixture gained `schemaMigrationStatus`,
+  `freshMigrations`, `MigrationError`, `sql`, `grammar.dialect`, `run`.
+- Tests: `test/multi-project.test.ts`; docker-leftovers, main-flow, strut-forwarding and
+  docker.e2e follow the unique name (docker.e2e reads it from the app's `.env` for exec/cleanup).
+- Changeset `several-projects-docker.md`, version 0.5.3.
+
+## Review fixes (2026-12-15, session 3; the version stays 0.5.3, CHANGELOG text updated at the end)
+- [x] 1: `newComposeName` = name + `randomBytes(3)` hex, written once into `.env`
+  (`compose.ts` `composeName` writes one when `.env` has none; no path-derived name anywhere).
+  Leftovers read each container's state and `working_dir` (JSON per field): running containers
+  or containers made in another folder are another project's: only Rename (default) / Stop, and
+  that folder is named; volumes only: "may belong to a project that was moved", Rename default,
+  Remove offered; never `rm -f`. Test file pins the random code with `vi.mock`.
+- [x] 5 (installer half): `COMPOSE_NAME_PATTERN` `^[a-z0-9][a-z0-9-]*$`; `composeProjectName`
+  never yields `_` or a leading `-`; `claimComposeName` stops with a clear message on a bad name.
+- [x] 7 (installer half): `sameFolder` realpath + case-insensitive on win32/darwin.
+- [x] 8: `SESSION_COOKIE=<slug>_<code>_session` in `.env` (the same code as the Docker name;
+  `.env.example` keeps `<slug>_session`); README paragraph on several projects and port moves;
+  leftovers parse `docker ps` as JSON per field. (No XSRF cookie name setting exists in the
+  skeleton, so nothing to change there.)
+- [x] Re-vendored from skeleton `fix/multi-project-docker` 031e0577954cc0d18f0ac4ad1ca54fb34cef8c63;
+  strut-forwarding fake prints JSON fields; CHANGELOG 0.5.3 text updated (no new version).
+- [x] Gate at 05b4550 (slot runner): exit 0. 693 passed / 8 skipped (35 files, 2 skipped); coverage 93.88 / 87.42 / 94.93 / 94.76; build OK.
+- [x] Real-Docker re-proof (hub `_work/_acc1215mp/proof2-4.log`, acceptance file section "Review fixes, second round"). findLeftovers read the real JSON listing: running, plus another folder.
+
+## Second review (2026-12-15, session 4)
+- [x] N1/N5 (installer half): `writeNameRecord` writes `.strutvane/local/docker-name.json`
+  `{ name, folder: realpath, generated: true }` whenever the name is claimed (new .env, `-2`
+  rename, removal); `hasOwnCode` (a shape test) removed.
+- [x] N8: an invalid legacy name points at `node strut services:rename --yes`.
+- [x] N7: sameFolder resolves each side on its own; exact when both are real paths.
+- [x] Re-vendored from skeleton 675f42c8bc8df2e4aa684bebcbe6bc2706e77574; the forwarding test
+  writes the record and expects `down` without -v.
+- [x] Gate (head 3c6cb9c, slot runner): `npm ci` + `npm run ci` exit 0: 695 passed / 8 skipped, coverage 93.99 / 87.58 / 94.93 / 94.84. PR body updated.
+
+## Third review (2026-12-19, session 5; skeleton strut.js only)
+- [x] Re-vendored from skeleton `fix/multi-project-docker` d6ea900ced58389b9562e3b9f27d87f6c45857ab
+  (324e40a): M1 the recorded folder judged like a container folder (unknown refused until
+  `--adopt-moved`, adoption writes generated: false), L1 a record from another system or in git
+  is refused as machine-local (`git rm --cached`), L2 a record without an absolute folder counts as
+  missing, L3 a fresh `.env` lock moved aside is put back, never deleted. `cmp` of
+  `skeleton/template/strut.js` and the skeleton's `template/strut.js`: identical. No installer
+  source or test change was needed. CHANGELOG 0.5.3 line extended (the version stays 0.5.3).
+- [x] Gate (head 324e40a, slot runner, once): `npm run ci` exit 0: 695 passed / 8 skipped
+  (35 files, 2 skipped), coverage 93.99 / 87.58 / 94.93 / 94.84, build OK. PR body updated.
+
+## Next
+- After the skeleton PR merges: re-vendor from skeleton `main` (`npm run vendor:skeleton -- --ref
+  <main sha>`), gate again.
+
+## How to verify
+`npm ci && npm run ci`; the proof steps in the acceptance file (pack, create three projects, dev,
+second dev, held ports, services:destroy).
+
 # fix/0.5.2-stale-volumes: create-strutvane 0.5.2 (2026-12-14)
 
 Branch off `origin/main` 52fe455 (0.5.1). Fixes the lead's Docker-mode run in a folder that had

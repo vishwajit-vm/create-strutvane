@@ -8,19 +8,38 @@ import { mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSy
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { resolveOptions } from '../src/options.ts'
+import { writeNameRecord } from '../src/steps/docker-leftovers.ts'
 import { renderProject } from '../src/templates/project.ts'
 import { VERSION } from '../src/version.ts'
 import { writeProjectFiles } from '../src/write-files.ts'
 import { tempFolder } from './helpers/fakes.ts'
 
-/** A fake docker: logs its arguments, answers `compose ps` from FAKE_RUNNING, exits 0. */
+/**
+ * A fake docker: logs its arguments; `docker ps` lists the services in FAKE_RUNNING as this
+ * project's running containers (in this folder's docker/, publishing nothing); `compose config`
+ * answers app + mailpit without published ports; `exec` exits with FAKE_EXIT. The port checks,
+ * the Docker-name guard and services:destroy are the skeleton's tests (strutvane-skeleton
+ * test/strut-multi-project.test.ts); this file checks the forwarding.
+ */
 const FAKE_DOCKER = `
 const { appendFileSync } = require('node:fs')
+const { join } = require('node:path')
 const args = process.argv.slice(2)
 appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + '\\n')
-if (args.includes('ps') && args.includes('--services')) process.stdout.write(process.env.FAKE_RUNNING ?? '')
+const running = (process.env.FAKE_RUNNING ?? '').split('\\n').filter(Boolean)
+if (args[0] === 'ps') {
+  const folder = join(process.cwd(), 'docker')
+  // Each field as JSON, like docker ps --format "{{json .Field}}\t...".
+  process.stdout.write(running.map((s) => ['fwd-' + s + '-1', s, 'running', folder, ''].map((field) => JSON.stringify(field)).join('\\t') + '\\n').join(''))
+}
+if (args[0] === 'compose' && args.includes('config')) process.stdout.write(JSON.stringify({ services: { app: {}, mailpit: {} } }))
 if (args.includes('exec')) process.exitCode = Number(process.env.FAKE_EXIT ?? 0)
 `
+
+/** The `docker compose ... <sub-command>` call that holds `word` (the -p / -f prefix is 7 words). */
+function composeCall(calls: string[][], word: string): string[] | undefined {
+  return calls.find((call) => call[0] === 'compose' && call.slice(7).includes(word))
+}
 
 let directory = ''
 let fakeDocker = ''
@@ -31,6 +50,9 @@ beforeAll(async () => {
   const options = resolveOptions({ name: 'fwd-app', docker: true, database: 'sqlite' }, root)
   directory = options.directory
   await writeProjectFiles(directory, renderProject(options))
+  // What setup writes when it claims the Docker name (strut.js reads it before deleting).
+  const name = /^COMPOSE_PROJECT_NAME=(.*)$/m.exec(readFileSync(join(directory, '.env'), 'utf8'))
+  writeNameRecord(directory, name?.[1] ?? '')
   fakeDocker = join(root, 'fake-docker.cjs')
   writeFileSync(fakeDocker, FAKE_DOCKER)
   log = join(root, 'docker.log')
@@ -77,10 +99,16 @@ describe('strut.js in Docker mode', () => {
     // The fake is a .cjs file; strut.js runs .js/.mjs/.cjs test doubles with node.
     const result = strut(['migrate', '--seed', 'title:string(120)'])
     expect(result.code, result.output).toBe(0)
-    const [ps, exec] = result.calls
-    expect(ps?.slice(0, 2)).toEqual(['compose', '-p'])
-    expect(ps?.[2]).toBe('fwd-app')
-    expect(ps?.slice(-4)).toEqual(['ps', '--status', 'running', '--services'])
+    // The project's own Docker name (folder name plus a random code, issue #20), from .env.
+    const name = /^COMPOSE_PROJECT_NAME=(.*)$/m.exec(
+      readFileSync(join(directory, '.env'), 'utf8'),
+    )?.[1]
+    expect(name).toMatch(/^fwd-app-[0-9a-f]{6}$/)
+    const [ps] = result.calls
+    expect(ps?.slice(0, 2)).toEqual(['ps', '-a'])
+    expect(ps).toContain(`label=com.docker.compose.project=${name}`)
+    const exec = composeCall(result.calls, 'exec')
+    expect(exec?.slice(0, 3)).toEqual(['compose', '-p', name])
     // Not a terminal here, so -T; arguments arrive untouched (no shell anywhere).
     expect(exec?.slice(-8)).toEqual([
       'exec',
@@ -95,23 +123,29 @@ describe('strut.js in Docker mode', () => {
   })
 
   it('says how to start the containers when the app container is not running', () => {
-    const result = strut(['dev'], { FAKE_RUNNING: 'mailpit\n' })
+    // `dev` starts what is missing itself (services:up's checks); other commands say how.
+    const result = strut(['migrate'], { FAKE_RUNNING: 'mailpit\n' })
     expect(result.code).toBe(1)
     expect(result.output).toContain(
       'The app container is not running. Start it with: node strut services:up',
     )
-    expect(result.calls).toHaveLength(1) // only the ps check, no exec
+    expect(composeCall(result.calls, 'exec')).toBeUndefined() // only the ps check, no exec
   })
 
   it('runs services:up / services:down on the host', () => {
-    expect(strut(['services:up']).calls[0]?.slice(-5)).toEqual([
+    // The app container is down: services:up starts it (running ones are left alone).
+    const up = strut(['services:up'], { FAKE_RUNNING: 'mailpit\n' })
+    expect(up.code, up.output).toBe(0)
+    expect(composeCall(up.calls, 'up')?.slice(-5)).toEqual([
       'up',
       '-d',
       '--wait',
       '--wait-timeout',
       '180',
     ])
-    expect(strut(['services:down']).calls[0]?.slice(-1)).toEqual(['down'])
+    // Everything runs already: nothing is started or recreated.
+    expect(composeCall(strut(['services:up']).calls, 'up')).toBeUndefined()
+    expect(composeCall(strut(['services:down']).calls, 'down')?.slice(-1)).toEqual(['down'])
   })
 
   it('services:down --volumes deletes data: refused without a terminal unless --force (#6)', () => {
@@ -119,14 +153,19 @@ describe('strut.js in Docker mode', () => {
     expect(refused.code).toBe(1)
     expect(refused.calls).toHaveLength(0)
     expect(refused.output).toContain('Add --force to confirm')
-    expect(strut(['services:down', '--volumes', '--force']).calls[0]?.slice(-2)).toEqual([
-      'down',
-      '-v',
-    ])
+    // Never `down -v` (it would also delete volumes the compose file shares): the containers go,
+    // then only this project's own volumes (the skeleton's tests cover which).
+    expect(
+      composeCall(strut(['services:down', '--volumes', '--force']).calls, 'down')?.slice(7),
+    ).toEqual(['down'])
   })
 
   it('services:logs and db:shell talk to the containers (db:shell reads the login inside)', () => {
-    expect(strut(['services:logs', 'db']).calls[0]?.slice(-3)).toEqual(['logs', '--follow', 'db'])
+    expect(composeCall(strut(['services:logs', 'db']).calls, 'logs')?.slice(-3)).toEqual([
+      'logs',
+      '--follow',
+      'db',
+    ])
     // This project is SQLite: there is no database container to open a shell in.
     const sqlite = strut(['db:shell'])
     expect(sqlite.code).toBe(1)
@@ -134,8 +173,8 @@ describe('strut.js in Docker mode', () => {
   })
 
   it('"node strut" alone and "help" both mean list (#13)', () => {
-    expect(strut([]).calls[1]?.slice(-3)).toEqual(['node', 'strut', 'list'])
-    expect(strut(['help']).calls[1]?.slice(-3)).toEqual(['node', 'strut', 'list'])
+    expect(composeCall(strut([]).calls, 'exec')?.slice(-3)).toEqual(['node', 'strut', 'list'])
+    expect(composeCall(strut(['help']).calls, 'exec')?.slice(-3)).toEqual(['node', 'strut', 'list'])
   })
 
   it('never forwards inside the container (STRUTVANE_IN_CONTAINER=1)', () => {
@@ -247,20 +286,20 @@ describe('Sail-style pass-throughs: node strut npm|npx|node|shell', () => {
       scripts: Record<string, string>
     }
     expect(manifest.scripts['dev']).toBe('node strut dev')
-    expect(strut(['dev']).calls[1]?.slice(-5)).toEqual(
+    expect(composeCall(strut(['dev']).calls, 'exec')?.slice(-5)).toEqual(
       ['exec', '-T', 'app', 'node', 'strut', 'dev'].slice(-5),
     )
   })
 
   it('Docker mode: npm, npx and node run inside the app container with their arguments verbatim', () => {
-    expect(strut(['npm', 'install', 'left-pad']).calls[1]?.slice(-5)).toEqual([
+    expect(composeCall(strut(['npm', 'install', 'left-pad']).calls, 'exec')?.slice(-5)).toEqual([
       '-T',
       'app',
       'npm',
       'install',
       'left-pad',
     ])
-    expect(strut(['npx', 'vitest', 'run']).calls[1]?.slice(-5)).toEqual([
+    expect(composeCall(strut(['npx', 'vitest', 'run']).calls, 'exec')?.slice(-5)).toEqual([
       '-T',
       'app',
       'npx',
@@ -268,7 +307,7 @@ describe('Sail-style pass-throughs: node strut npm|npx|node|shell', () => {
       'run',
     ])
     const tricky = strut(['node', '-e', 'x', ...TRICKY])
-    expect(tricky.calls[1]?.slice(-(TRICKY.length + 4))).toEqual([
+    expect(composeCall(tricky.calls, 'exec')?.slice(-(TRICKY.length + 4))).toEqual([
       'app',
       'node',
       '-e',
@@ -278,7 +317,7 @@ describe('Sail-style pass-throughs: node strut npm|npx|node|shell', () => {
   })
 
   it('Docker mode: shell opens bash, or sh when the image has no bash (a fixed script, no user input)', () => {
-    const exec = strut(['shell', 'ignored; rm -rf /']).calls[1] ?? []
+    const exec = composeCall(strut(['shell', 'ignored; rm -rf /']).calls, 'exec') ?? []
     expect(exec.slice(-4)).toEqual([
       'app',
       'sh',
