@@ -48,6 +48,17 @@ Issue #20: several Strutvane projects on one computer in Docker mode. Branch off
   writes the record and expects `down` without -v.
 - [x] Gate (head 3c6cb9c, slot runner): `npm ci` + `npm run ci` exit 0: 695 passed / 8 skipped, coverage 93.99 / 87.58 / 94.93 / 94.84. PR body updated.
 
+## Third review (2026-12-19, session 5; skeleton strut.js only)
+- [x] Re-vendored from skeleton `fix/multi-project-docker` d6ea900ced58389b9562e3b9f27d87f6c45857ab
+  (324e40a): M1 the recorded folder judged like a container folder (unknown refused until
+  `--adopt-moved`, adoption writes generated: false), L1 a record from another system or in git
+  is refused as machine-local (`git rm --cached`), L2 a record without an absolute folder counts as
+  missing, L3 a fresh `.env` lock moved aside is put back, never deleted. `cmp` of
+  `skeleton/template/strut.js` and the skeleton's `template/strut.js`: identical. No installer
+  source or test change was needed. CHANGELOG 0.5.3 line extended (the version stays 0.5.3).
+- [x] Gate (head 324e40a, slot runner, once): `npm run ci` exit 0: 695 passed / 8 skipped
+  (35 files, 2 skipped), coverage 93.99 / 87.58 / 94.93 / 94.84, build OK. PR body updated.
+
 ## Next
 - After the skeleton PR merges: re-vendor from skeleton `main` (`npm run vendor:skeleton -- --ref
   <main sha>`), gate again.
