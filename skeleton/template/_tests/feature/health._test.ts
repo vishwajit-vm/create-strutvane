@@ -8,12 +8,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import app from '../../bootstrap/app.ts'
 import { migrateTestDatabase } from '../support/test-database.ts'
 
+// 120 s: migrating an empty MySQL or PostgreSQL test database can take 20 s or more on a busy
+// machine, well past vitest's 10 s default for a hook. The installer writes a vitest.config.ts
+// only for apps with a UI, so an API-only app gets its longer timeout from here.
 beforeAll(async () => {
   process.env['APP_ENV'] = 'testing'
   process.env['APP_KEY'] = `base64:${randomBytes(32).toString('base64')}`
   await migrateTestDatabase()
   await app.boot()
-})
+}, 120_000)
 
 afterAll(async () => {
   await app.shutdown()

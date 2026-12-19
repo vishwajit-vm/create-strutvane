@@ -190,6 +190,34 @@ function addOnLines(options: ProjectOptions): string[] {
   if (names.length === 0) return []
   const lines = [`${'Add-ons'.padEnd(13)}${names.join(', ')} (installed by setup)`]
   if (options.cache === 'redis') lines.push(`${'Cache'.padEnd(13)}${redisCacheNote(options)}`)
+  if (options.docker) lines.push(...dockerAccessLines(options, names))
+  return lines
+}
+
+/**
+ * Docker mode: the log viewer and the inspector stay closed from your browser until you open
+ * them (issue #20). Both open on their own only for a loopback connection in local development,
+ * and Docker delivers a published port's requests from the container network's gateway, never
+ * from loopback; trusting that gateway would open them to the whole network after a one-word
+ * compose edit, so the add-ons refuse it on purpose. The box says the one thing to do instead,
+ * with the keys from each add-on's README (`LOG_VIEWER_TOKEN`; the inspector's gate and
+ * `INSPECTOR_ENABLED`).
+ *
+ * @example
+ * dockerAccessLines(options, ['@strutvane/log-viewer'])
+ * // ['Log viewer   http://localhost:3000/_strutvane/logs: in Docker it opens with a token ...']
+ */
+function dockerAccessLines(options: ProjectOptions, names: readonly string[]): string[] {
+  const appUrl = (parseEnv(readEnvFile(options.directory)).get('APP_URL') ?? '').replace(/\/+$/, '')
+  const lines: string[] = []
+  if (names.includes('@strutvane/log-viewer'))
+    lines.push(
+      `${'Log viewer'.padEnd(13)}${appUrl}/_strutvane/logs: in Docker it opens with a token. Set LOG_VIEWER_TOKEN in .env (16+ random characters), then sign in with it on that page.`,
+    )
+  if (names.includes('@strutvane/inspector'))
+    lines.push(
+      `${'Inspector'.padEnd(13)}off until INSPECTOR_ENABLED=true in .env. In Docker it opens only through a gate: bind permissionGate() from @strutvane/inspector/provider in app/providers/app.provider.ts and grant inspector.view (see its README).`,
+    )
   return lines
 }
 
