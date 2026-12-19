@@ -159,10 +159,30 @@ function projectName() {
  */
 const NAME_RECORD = join(root, '.strutvane', 'local', 'docker-name.json')
 
-/** The record, or undefined when there is none (or it cannot be read). */
+/**
+ * The record, or undefined when there is none, it cannot be read, or its folder is not a full
+ * path here (a relative one judges nothing; it is rewritten for this folder with generated: false).
+ */
 function nameRecord() {
   const record = readJson('.strutvane/local/docker-name.json')
-  return typeof record?.name === 'string' && typeof record?.folder === 'string' ? record : undefined
+  return typeof record?.name === 'string' &&
+    typeof record?.folder === 'string' &&
+    isAbsolute(record.folder)
+    ? record
+    : undefined
+}
+
+/**
+ * Does git track the name record? It is this computer's state (.strutvane/local/ is git-ignored);
+ * committed, every clone would carry a folder of the computer it was made on.
+ */
+function nameRecordInGit() {
+  const result = spawnSync(
+    'git',
+    ['ls-files', '--error-unmatch', '--', '.strutvane/local/docker-name.json'],
+    { cwd: root, stdio: 'ignore', windowsHide: true, timeout: 10_000 },
+  )
+  return result.status === 0
 }
 
 /** Record that this folder uses `name` (see NAME_RECORD). */
@@ -182,7 +202,7 @@ function writeNameRecord(name, generated) {
 function sharedNameReason(project) {
   const record = nameRecord()
   if (record === undefined || record.name !== project || record.generated !== true) {
-    return 'was not made for this project by create-strutvane or services:rename (it may be typed by hand, or from an older installer), so another project folder may use it too'
+    return 'was not made for this project by create-strutvane or services:rename (it may be typed by hand, from an older installer, or taken over from a moved folder), so another project folder may use it too'
   }
   if (!samePath(record.folder, root)) {
     return `was made for ${record.folder}, not this folder: this may be a copy of that project, which uses the same data`
@@ -195,8 +215,11 @@ function sharedNameReason(project) {
  * is that project moved, or a copy of it (`cp -r shop shop-v2` copies .env, so the copy would
  * open, migrate and later delete the original's database). Moved: the record follows (asked in a
  * terminal, or `--adopt-moved`). Copied, or the original folder still exists: refused, with the
- * fix (`services:rename` copies the data to a name of its own). Without a record (a project from
- * an older installer), this folder is recorded now, so later copies are noticed.
+ * fix (`services:rename` copies the data to a name of its own). A folder this computer cannot
+ * check (a drive that is not connected) is refused unless `--adopt-moved`, never asked. A move
+ * taken over is recorded with generated: false, so deletes from here still need the name typed.
+ * Without a record (a project from an older installer), this folder is recorded now, so later
+ * copies are noticed.
  */
 function checkCopied(project) {
   const record = nameRecord()
@@ -209,7 +232,10 @@ function checkCopied(project) {
     `If this is a copy, give it its own name first: node strut services:rename   (copies the data to a name of its own; the original keeps its own)`,
     'or set a new COMPOSE_PROJECT_NAME in .env and run: npm run setup   (an empty database)',
   ]
-  if (pathState(record.folder) !== 'gone') {
+  // Judged like a container's folder (folderState), except that Docker's own place does not
+  // matter here: the record is a path of this computer, written by this computer.
+  const where = hostFolderState(record.folder)
+  if (where === 'present') {
     stop(
       [
         `The Docker name "${project}" belongs to the project in ${record.folder}, which still exists: this folder is a copy of it. Nothing was started, so its data is untouched.`,
@@ -217,10 +243,39 @@ function checkCopied(project) {
       ].join('\n'),
     )
   }
+  const inGit = nameRecordInGit()
+  if (inGit || !nativePath(record.folder)) {
+    // Written on another computer or system (or committed and cloned): it says nothing about this
+    // one, so neither "moved" nor "copied" applies.
+    stop(
+      [
+        `.strutvane/local/docker-name.json says the Docker name "${project}" was set up in ${record.folder}, ${inGit ? 'and git tracks that file' : 'a path of another system'}. The file is machine-local: it must not be committed or copied between computers. Nothing was started.`,
+        ...(inGit
+          ? [
+              'Remove it from git (your copy stays): git rm --cached .strutvane/local/docker-name.json   then commit.',
+            ]
+          : []),
+        'Then delete that file and run the command again: this folder is recorded as its own (deletes still need the name typed).',
+        ...copyFix,
+      ].join('\n'),
+    )
+  }
+  if (where === 'unknown' && !adoptMoved) {
+    // A drive or share that is not connected looks like a missing folder: never a reason to take
+    // the name over, and never asked, like a container folder this computer cannot check.
+    stop(
+      [
+        `The Docker name "${project}" was set up for ${record.folder}, a folder this computer cannot check (a drive or share that is not connected, or strut.js running inside a container). Nothing was started.`,
+        'If that folder is connected again, this folder is a copy of it: give it its own name (below).',
+        'If the project was moved here: node strut services:up --adopt-moved',
+        ...copyFix,
+      ].join('\n'),
+    )
+  }
   let moved = adoptMoved
   if (!moved && interactive) {
     process.stdout.write(
-      `This project was set up in ${record.folder}, which no longer exists. Was it moved here (m), or is this a copy (c)? `,
+      `This project was set up in ${record.folder}, which no longer exists. The drive or share it was on may just be disconnected: answer c (copy) if so. Was it moved here (m), or is this a copy (c)? `,
     )
     moved = typedLine().toLowerCase().startsWith('m')
   }
@@ -233,7 +288,9 @@ function checkCopied(project) {
       ].join('\n'),
     )
   }
-  writeNameRecord(project, record.generated === true)
+  // Taken over, not generated here: what was told (a move) cannot be proved, so later deletes
+  // from this folder (services:destroy, services:down --volumes) still need the name typed.
+  writeNameRecord(project, false)
 }
 
 /**
@@ -487,13 +544,27 @@ function pathState(path) {
  * It checks the project folder itself, not docker/compose.yaml (`git clean -fdX` deletes that).
  */
 function folderState(folder) {
-  const native =
-    process.platform === 'win32'
-      ? /^([A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+)/.test(folder)
-      : folder.startsWith('/') && !folder.includes('\\')
-  if (!native || insideContainer() || !dockerIsLocal()) return 'unknown'
+  if (!nativePath(folder) || insideContainer() || !dockerIsLocal()) return 'unknown'
+  return hostFolderState(folder, [folder, dirname(folder)])
+}
+
+/** A full path in this computer's own form: a drive or share on Windows, `/...` elsewhere. */
+function nativePath(path) {
+  return process.platform === 'win32'
+    ? /^([A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+)/.test(path)
+    : path.startsWith('/') && !path.includes('\\')
+}
+
+/**
+ * A folder of this computer: 'present', 'gone' (its drive, share or mount is there, the folder is
+ * not) or 'unknown' (another system's path form, strut.js inside a container, a root that is not
+ * connected or mounted, or a check that errors). `paths` are the paths whose existence counts as
+ * the folder's (folderState also counts the parent of a container's docker/ folder).
+ */
+function hostFolderState(folder, paths = [folder]) {
+  if (!nativePath(folder) || insideContainer()) return 'unknown'
   if (!rootMounted(mountRoot(folder))) return 'unknown'
-  const states = [pathState(folder), pathState(dirname(folder))]
+  const states = paths.map(pathState)
   if (states.includes('present')) return 'present'
   return states.includes('unknown') ? 'unknown' : 'gone'
 }
@@ -666,6 +737,35 @@ async function nextFreePort(from, avoid) {
 const ENV_LOCK_STALE_MS = 30_000
 
 /**
+ * Put another run's fresh .env lock, moved aside as if it were stale, back in place. A hard link
+ * keeps the file, its age and its nonce, and fails with EEXIST when a third run has locked since:
+ * then the moved copy is dropped (its owner deletes only a lock holding its own nonce, so the new
+ * lock stays). Any other failure (a file held for a moment, a share refusing links) keeps the
+ * copy and tries again for a while; the lock of a run that may still be writing is never deleted.
+ * If it never works, nothing is changed and the message names the copy.
+ */
+function restoreEnvLock(aside, lock) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      linkSync(aside, lock)
+      rmSync(aside, { force: true }) // the second name of the same file: the lock stays
+      return
+    } catch (error) {
+      if (error?.code === 'EEXIST') {
+        rmSync(aside, { force: true })
+        return
+      }
+      if (attempt >= 20) {
+        stop(
+          `Another strut.js run's .env lock was moved aside to ${aside} and could not be put back (${error?.code ?? error?.message ?? error}). Nothing was changed. Wait until no other strut.js run is changing .env, then delete ${aside} and run the command again.`,
+        )
+      }
+      pause(50)
+    }
+  }
+}
+
+/**
  * Set keys in .env in place (other lines, comments and line endings kept), through a temporary
  * file and a rename, so an interrupted write never leaves half a .env.
  * - Two strut.js runs (two terminals moving ports) never overwrite each other's change: the
@@ -705,17 +805,16 @@ function setEnvValues(changes) {
         // Left by a killed run. Moved aside under a name of our own first, then checked again:
         // between the age check and the move another run may have cleared it and locked anew.
         const aside = `${lock}.${process.pid}.${randomBytes(4).toString('hex')}.stale`
+        let movedAside = false
         try {
           renameSync(lock, aside)
-          if (lockAge(aside) > ENV_LOCK_STALE_MS) rmSync(aside, { force: true })
-          else {
-            // A fresh lock of another run: put it back (only if nobody locked since) and wait.
-            try {
-              linkSync(aside, lock)
-            } catch {}
-            rmSync(aside, { force: true })
-          }
+          movedAside = true
         } catch {}
+        if (movedAside) {
+          if (lockAge(aside) > ENV_LOCK_STALE_MS) rmSync(aside, { force: true })
+          // A fresh lock of another run: put it back, then wait for that run.
+          else restoreEnvLock(aside, lock)
+        }
       } else if (attempt >= 40) {
         stop(
           `.env is being changed by another strut.js run right now (${lock}). Run the command again; if no other one is running, delete that file first.`,
