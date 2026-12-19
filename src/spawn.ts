@@ -55,6 +55,22 @@ export interface CommandResult {
 /** Runs one command. Injectable, so tests can fake every external program. */
 export type Spawner = (spec: CommandSpec) => Promise<CommandResult>
 
+/**
+ * Environment every program the installer starts gets, under the spec's own `env`.
+ *
+ * - `DOCKER_CLI_HINTS=false`: Docker's CLI prints "What's next" tips (and Docker AI "Ask Gordon"
+ *   prompts) after commands like `docker compose up`. They are advice for someone typing at a
+ *   terminal, not for the installer: they filled the setup log and the "last lines" shown with a
+ *   failure, pointing at commands the user never ran. Set for every program, not just `docker`,
+ *   because `node strut …` (the dev server, `services:*`) starts Docker itself and inherits it.
+ *
+ * @example
+ * nodeSpawner({ command: 'docker', args: ['compose', 'up'], cwd }) // runs with DOCKER_CLI_HINTS=false
+ */
+export const CHILD_ENV: Readonly<Record<string, string>> = Object.freeze({
+  DOCKER_CLI_HINTS: 'false',
+})
+
 /** Extensions that would need a shell on Windows. */
 const SHELL_ONLY = new Set(['.cmd', '.bat', '.ps1'])
 
@@ -155,7 +171,7 @@ export const nodeSpawner: Spawner = (spec) =>
     let output = ''
     const child = spawn(executable, [...spec.args], {
       cwd: spec.cwd,
-      env: { ...process.env, ...spec.env },
+      env: { ...process.env, ...CHILD_ENV, ...spec.env },
       shell: false, // explicit: see the module comment
       windowsHide: true, // no console window flashing up for each git/docker call on Windows
       // No input: stdin is the null device (immediate end of input, so nothing ever waits on a
