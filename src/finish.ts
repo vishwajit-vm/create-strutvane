@@ -13,6 +13,7 @@ import {
   DATABASE_LABELS,
   type Design,
   designInfo,
+  isEmail,
   otherDesign,
   type ProjectOptions,
 } from './options.ts'
@@ -142,9 +143,13 @@ export function readyLines(
     lines.push(
       `${'Mail inbox'.padEnd(13)}http://localhost:${env.get('FORWARD_MAILPIT_PORT') ?? '8025'}`,
     )
-  const email = env.get('SEED_ADMIN_EMAIL') ?? ''
+  // From .env, which the user may have edited since: only a plain address is printed (it lands
+  // in commands to paste), else the placeholder <email>.
+  const email = commandEmail(env.get('SEED_ADMIN_EMAIL') ?? '')
   if (options.auth === 'email') {
-    lines.push(`${'Admin'.padEnd(13)}${email}`)
+    lines.push(
+      `${'Admin'.padEnd(13)}${email === '<email>' ? 'SEED_ADMIN_EMAIL in .env (not a plain email address)' : email}`,
+    )
     for (const value of showOnce) {
       lines.push(
         `${value.label.padEnd(13)}${value.value}   (shown once; change it at first sign-in)`,
@@ -193,7 +198,22 @@ export function tokenLine(options: ProjectOptions, email: string): string | unde
   const why = options.teams
     ? '(printed once; --team binds it to one team, without it the token reaches no team data)'
     : '(printed once; send it as Authorization: Bearer <token>)'
-  return `${'API token'.padEnd(13)}node strut auth:token:create ${email} --name "CI"${team}   ${why}`
+  return `${'API token'.padEnd(13)}node strut auth:token:create ${commandEmail(email)} --name "CI"${team}   ${why}`
+}
+
+/**
+ * `email` as it may appear in a printed command: itself when it is a plain address
+ * (`isEmail`, the rule the installer writes it with), `<email>` otherwise, `''` when unset. The
+ * value comes from `.env`, which can change between runs (`--resume`), and a pasted command must
+ * never carry anything but the address.
+ *
+ * @example
+ * commandEmail('admin@acme.test') // 'admin@acme.test'
+ * commandEmail('a@b.test; rm x')  // '<email>'
+ */
+export function commandEmail(email: string): string {
+  if (email === '') return ''
+  return isEmail(email) ? email : '<email>'
 }
 
 /**
@@ -266,9 +286,9 @@ function passwordLine(
   if (options.adminPasswordMode === 'type' && typedUsed)
     return `${label}the one you typed (never saved in a file)`
   if (withheld)
-    return `${label}not printed (runs with --yes, in CI or without a terminal never print it). Set one with: node strut auth:user:password ${email}`
+    return `${label}not printed (runs with --yes, in CI or without a terminal never print it). Set one with: node strut auth:user:password ${commandEmail(email) || '<email>'}`
   // The admin existed already, or setup was resumed after the seed: nothing new to show.
-  return `${label}not shown here. Set one with: node strut auth:user:password ${email}`
+  return `${label}not shown here. Set one with: node strut auth:user:password ${commandEmail(email) || '<email>'}`
 }
 
 /**

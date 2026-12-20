@@ -252,3 +252,18 @@ describe('the database step reads the --json problem code', () => {
     }
   })
 })
+
+describe('the human report is the framework\'s own, not any line starting "error "', () => {
+  it('an app line starting "error " before the framework report does not win', () => {
+    const output = `seeding users\nerror while warming cache, skipped\n${ENV_INVALID_MIGRATE.output}`
+    expect(commandFailure(output, ENV_INVALID_MIGRATE.code)).toEqual(of(ENV_INVALID_MIGRATE))
+    const after = `${MIGRATION_FAILED_MIGRATE.output}`
+    expect(commandFailure(`error from a seeder log\n${after}`, 1)).toEqual(
+      of(MIGRATION_FAILED_MIGRATE),
+    )
+  })
+
+  it('with no hinted report, the last "error" line is used', () => {
+    expect(commandFailure('error first\nerror second\n', 1)).toMatchObject({ message: 'second' })
+  })
+})

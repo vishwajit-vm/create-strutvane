@@ -128,8 +128,17 @@ function envelopeReport(output: string): Report | undefined {
  */
 function humanReport(output: string): Report | undefined {
   const lines = output.replace(ANSI, '').split(/\r?\n/)
-  const start = lines.findIndex((line) => /^error\s+\S/.test(line))
-  if (start === -1) return undefined
+  const reports = lines.flatMap((line, index) =>
+    /^error\s+\S/.test(line) ? [reportAt(lines, index)] : [],
+  )
+  // The framework prints its report last, and always with a hint (`→` or `hint:`); an app's own
+  // code (a seeder, a migration) may print a line starting "error " earlier. So the last report
+  // in the framework's shape wins, else the last "error" line.
+  return reports.findLast((report) => report.hint !== undefined) ?? reports.at(-1)
+}
+
+/** The report whose `error …` line is `lines[start]`: its issues, then its hint. */
+function reportAt(lines: readonly string[], start: number): Report {
   const message = [lines[start]?.replace(/^error\s+/, '') ?? '']
   let hint: string | undefined
   for (const line of lines.slice(start + 1)) {

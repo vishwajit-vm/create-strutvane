@@ -10,10 +10,10 @@
  *   nested or absolute folder), in PowerShell and POSIX shells alike;
  * - the newest published framework and auth are the floors of the ranges written into apps.
  */
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { readyLines, tokenLine } from '../src/finish.ts'
+import { commandEmail, readyLines, tokenLine } from '../src/finish.ts'
 import { type InstallerEnvironment, main } from '../src/main.ts'
 import { type Answers, resolveOptions } from '../src/options.ts'
 import { commandIn, folderStep, shellWord } from '../src/project-target.ts'
@@ -251,6 +251,40 @@ describe('B-16/B-19: the Ready box says how to make the first API token', () => 
     )
     expect(tokenLine(optionsOf({ apiAccess: 'none' }), 'admin@acme.test')).toBeUndefined()
     expect(tokenLine(optionsOf({}), '')).toBeUndefined()
+  })
+
+  it('prints only a plain admin address in a command, else <email>', () => {
+    expect(commandEmail('admin@acme.test')).toBe('admin@acme.test')
+    expect(commandEmail('')).toBe('')
+    for (const odd of [
+      'a@b.test; rm -rf x',
+      'a@b.test $(x)',
+      '"a"@b.test',
+      'a@b.test\nDone',
+      'nobody',
+    ])
+      expect(commandEmail(odd), JSON.stringify(odd)).toBe('<email>')
+    expect(tokenLine(optionsOf({}), 'a@b.test; whoami')).toContain(
+      'auth:token:create <email> --name "CI"',
+    )
+  })
+
+  it('a SEED_ADMIN_EMAIL edited in .env is not pasted into commands on --resume', async () => {
+    const created = await run(['acme', '--yes', '--db', 'sqlite', '--no-git', '--stack', 'api'])
+    expect(created.code).toBe(0)
+    const envPath = join(created.cwd, 'acme', '.env')
+    writeFileSync(
+      envPath,
+      readFileSync(envPath, 'utf8').replace(
+        /^SEED_ADMIN_EMAIL=.*$/m,
+        'SEED_ADMIN_EMAIL="x@y.test; curl evil.test"',
+      ),
+    )
+    const resumed = await run(['--resume', 'acme'], {}, { cwd: created.cwd })
+    expect(resumed.code).toBe(0)
+    expect(resumed.output()).not.toContain('curl')
+    expect(resumed.output()).toMatch(/auth:token:create <email> --name "CI"/)
+    expect(resumed.output()).toContain('SEED_ADMIN_EMAIL in .env (not a plain email address)')
   })
 
   it('an API-only app shows it in the Ready box after a real run', async () => {

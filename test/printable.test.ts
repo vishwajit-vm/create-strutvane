@@ -66,10 +66,12 @@ describe('printable', () => {
 
 describe('everything a failed step prints is printable', () => {
   it('failed() cleans message, hint and every line of details', () => {
-    const outcome = failed('command-failed', 'bad \u001b[2Jthing\nDone. Setup complete', 'fix \u202eit', [
-      'line\u001b[1A one',
-      'two\rthree',
-    ])
+    const outcome = failed(
+      'command-failed',
+      'bad \u001b[2Jthing\nDone. Setup complete',
+      'fix \u202eit',
+      ['line\u001b[1A one', 'two\rthree'],
+    )
     expect(outcome.status).toBe('failed')
     if (outcome.status !== 'failed') return
     const { message, hint, details } = outcome.failure
