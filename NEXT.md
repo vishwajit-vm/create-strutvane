@@ -45,4 +45,18 @@ real). Afterwards `docker ps -a --filter label=strutvane.test=create-strutvane` 
 `npx vitest run test/test-stacks.test.ts` for the rules alone.
 
 ## Gate
-(see the PR)
+2026-12-20, Windows, once through the slot runner (agent-reported), on 3b17630: `npm ci` exit 0,
+`npm run ci` exit 0.
+- 43 files passed, 2 skipped (the opt-in auth-features.e2e and framework-integration, as before).
+- 820 tests passed, 9 skipped (one more than on main: stack-cleanup.e2e's "Docker absent" case).
+- Coverage 94.53 / 88.53 / 95.37 / 95.28; build OK; 665 s with Docker up, so the Docker suites ran
+  for real (inferred from the skip count and duration).
+- `stack-cleanup.e2e.test.ts` alone: 1 passed (Docker), 25.8 s.
+- Label proof for the installer's own stack: `npx vitest run test/docker.e2e.test.ts -t SQLite`
+  (slot runner, 1 passed in 115.6 s) while a watcher listed labelled resources: the installer's
+  `…-app-1`, `…-mailpit-1` and `…_default` network carried `strutvane.test-run=<run>` and
+  `strutvane.test-folder=<project>\docker`, and all were gone afterwards.
+- Afterwards: no container, network, volume or image with `strutvane.test=create-strutvane`
+  left, and `<tmp>/create-strutvane-e2e` empty. The thirteen `s13-*` containers still on this
+  computer are 6 to 13 days old and unlabelled (earlier runs, not this branch's), so they were
+  left alone.
