@@ -58,46 +58,91 @@ export function currentFolderProblem(cwd: string): string | undefined {
 }
 
 /**
- * The `cd` a summary prints before `npm run …`: the project folder relative to where the user
- * is, or nothing when they are in it already (created with `.`, or a teammate's `npm run setup`
- * in a clone whose folder has another name; acceptance B-23). Every target form gets a path that
- * works: a name (`cd acme`), `.` (nothing), `--resume` with a relative, nested or absolute folder
- * (relative to the user's folder, `../`-style when it is beside or above it), and a folder on
- * another Windows drive (that folder's absolute path, as `relative` gives no relative one).
- *
- * @example
- * cdCommand('C:/code/acme', 'C:/code')       // 'cd acme; '
- * cdCommand('C:/code/acme', 'C:/code/acme')  // ''
- * cdCommand('C:/code/apps/acme', 'C:/code')  // 'cd apps/acme; '
+ * How a printed command reaches the project folder from where the user is (acceptance B-23):
+ * - `here`: they are in it already (created with `.`, or a teammate's `npm run setup` in a clone
+ *   whose folder has another name): the command alone;
+ * - `cd`: `cd <folder>; ` first, the folder relative to where they are (`../`-style when it is
+ *   beside or above, absolute on another Windows drive), as ONE word in PowerShell, Git Bash and
+ *   POSIX shells ({@link shellWord});
+ * - `open`: the folder name holds a character no quoting keeps literal in every one of those
+ *   shells (a quote, a control or bidi character), so no runnable `cd` is printed at all: the
+ *   folder is named in JSON, to open by hand. A pasted command must never run anything else.
  */
-export function cdCommand(directory: string, cwd: string): string {
-  const path = relative(cwd, directory)
-  if (path === '') return ''
-  return `cd ${shellPath(path)}; `
-}
-
-/** Characters that make a path need quotes in PowerShell, cmd or a POSIX shell. */
-const NEEDS_QUOTES = /[\s'"`$;&|<>()!#*?[\]{}~,^%=]/
-/** Characters that double quotes do not keep literal in PowerShell or a POSIX shell. */
-const EXPANDS_IN_DOUBLE_QUOTES = /["`$!]/
+export type FolderStep =
+  | { readonly kind: 'here' }
+  | { readonly kind: 'cd'; readonly prefix: string; readonly quoted: boolean }
+  | { readonly kind: 'open'; readonly note: string }
 
 /**
- * A path as one shell word for the commands the installer prints (`cd <path>; npm run dev`):
- * forward slashes (Windows' `cd` takes them too, and a backslash is an escape in Git Bash, WSL
- * and macOS/Linux shells), bare when it is plain, in double quotes when it has spaces or other
- * separators, and in single quotes when double quotes would still expand something (`$`, a
- * backtick, `!`): PowerShell and POSIX shells both keep single-quoted text as it is.
+ * The {@link FolderStep} from `cwd` to `directory`.
  *
  * @example
- * shellPath('apps\\acme')        // 'apps/acme'
- * shellPath('dir with spaces')  // '"dir with spaces"'
- * shellPath('price$list')       // "'price$list'"
+ * folderStep('C:/code/acme', 'C:/code')       // { kind: 'cd', prefix: 'cd acme; ', quoted: false }
+ * folderStep('C:/code/acme', 'C:/code/acme')  // { kind: 'here' }
  */
-export function shellPath(path: string): string {
-  const slashed = path.replaceAll('\\', '/')
-  if (!NEEDS_QUOTES.test(slashed)) return slashed
-  if (EXPANDS_IN_DOUBLE_QUOTES.test(slashed) && !slashed.includes("'")) return `'${slashed}'`
-  // Double quotes. For a folder holding both a single quote and `$`, a backtick or `!` no quoting
-  // is literal in every shell (PowerShell writes `''`, POSIX `'\''`), so it is printed as it is.
-  return `"${slashed}"`
+export function folderStep(directory: string, cwd: string): FolderStep {
+  const path = relative(cwd, directory)
+  if (path === '') return { kind: 'here' }
+  const word = shellWord(path)
+  if (word === undefined) return { kind: 'open', note: `Open this folder first: ${jsonPath(path)}` }
+  return { kind: 'cd', prefix: `cd ${word}; `, quoted: word.startsWith("'") }
+}
+
+/**
+ * `command`, run in the project folder: `cd acme; npm run dev`, `npm run dev`, or (a folder no
+ * shell quoting keeps literal) `Open this folder first: "…", then run: npm run dev`. A quoted
+ * folder says which shells the line is for: single quotes work in PowerShell and Git Bash (and
+ * macOS/Linux shells), not in cmd.exe.
+ *
+ * @example
+ * commandIn('C:/code/my app', 'C:/code', 'npm run dev') // "cd 'my app'; npm run dev   (PowerShell or Git Bash)"
+ */
+export function commandIn(directory: string, cwd: string, command: string): string {
+  const step = folderStep(directory, cwd)
+  if (step.kind === 'here') return command
+  if (step.kind === 'open') return `${step.note}, then run: ${command}`
+  return `${step.prefix}${command}${step.quoted ? '   (PowerShell or Git Bash)' : ''}`
+}
+
+/** A path made only of characters no shell treats specially: printed bare. */
+const PLAIN = /^[\p{L}\p{N}._/:+,=@-]+$/u
+/**
+ * Characters no single quoting keeps literal in every shell the line is for: `'` and the
+ * typographic single quotes (PowerShell treats U+2018–U+201B as quotes), the typographic double
+ * quotes, C0/C1 controls (ESC, CR, LF…) and bidi controls (they reorder what the reader sees).
+ */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
+const UNQUOTABLE = /['\u2018-\u201e\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/
+
+/**
+ * A path as ONE shell word for PowerShell, Git Bash and POSIX shells, or `undefined` when no
+ * quoting is literal in all of them. Forward slashes (a backslash is an escape in POSIX shells;
+ * Windows takes `/`); bare when every character is plain; a leading `-` gets `./` so it is never
+ * an option; otherwise single quotes, which keep `$`, backticks, `!`, `;` and spaces literal in
+ * every one of those shells (double quotes do not).
+ *
+ * @example
+ * shellWord('apps\\acme')        // 'apps/acme'
+ * shellWord('dir with spaces')  // "'dir with spaces'"
+ * shellWord("it's $(x)")        // undefined
+ */
+export function shellWord(path: string): string | undefined {
+  let slashed = path.replaceAll('\\', '/')
+  if (UNQUOTABLE.test(slashed)) return undefined
+  if (slashed.startsWith('-')) slashed = `./${slashed}`
+  return PLAIN.test(slashed) ? slashed : `'${slashed}'`
+}
+
+/**
+ * A path in JSON (forward slashes), with C1, bidi and line-separator characters escaped too (JSON
+ * keeps those raw): how a folder no shell quoting keeps literal is named.
+ *
+ * @example
+ * jsonPath('C:\\code\\a"b') // '"C:/code/a\\"b"'
+ */
+export function jsonPath(path: string): string {
+  return JSON.stringify(path.replaceAll('\\', '/')).replace(
+    /[\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  )
 }

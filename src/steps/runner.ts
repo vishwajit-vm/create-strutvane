@@ -14,7 +14,7 @@
 
 import type { Answers, ProjectOptions } from '../options.ts'
 import { teamsNote } from '../options.ts'
-import { shellPath } from '../project-target.ts'
+import { jsonPath, shellWord } from '../project-target.ts'
 import type { Reporter } from '../reporter.ts'
 import { projectOptions, type SetupState, STEP_IDS, type StepId, withStep } from '../setup-state.ts'
 import { databaseStep } from './database.ts'
@@ -351,8 +351,20 @@ export function sameFailureMessage(
   return [
     `The same error happened again (${repeats} times in a row): nothing changed since the last try, so Retry alone will fail the same way.`,
     `Read the full log: ${logFile}`,
-    `Check the app${when}: cd ${shellPath(directory)}; node strut doctor`,
+    `Check the app${when}: ${doctorIn(directory)}`,
   ].join(' ')
+}
+
+/**
+ * `node strut doctor` in `directory` (absolute): after a `cd` that is one literal word in
+ * PowerShell, Git Bash and POSIX shells, or, for a folder name no quoting keeps literal, the
+ * folder in JSON to open by hand (project-target.ts `shellWord`).
+ */
+function doctorIn(directory: string): string {
+  const word = shellWord(directory)
+  return word === undefined
+    ? `open the folder ${jsonPath(directory)} and run node strut doctor there`
+    : `cd ${word}; node strut doctor`
 }
 
 /** Print the hint and the evidence under a failed step. */

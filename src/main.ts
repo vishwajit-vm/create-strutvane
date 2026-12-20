@@ -14,7 +14,7 @@ import { ArgsError, helpText, type ParsedArgs, parseCommandLine } from './args.t
 import { DOCKER_INFO_ARGS, runsWindowsContainers } from './docker-info.ts'
 import { envValueProblem } from './env-file.ts'
 import { EXIT, type ExitCode } from './exit-codes.ts'
-import { cdOf, readyLines, unfinishedLines } from './finish.ts'
+import { inProject, readyLines, unfinishedLines } from './finish.ts'
 import {
   type Answers,
   DATABASE_LABELS,
@@ -734,7 +734,7 @@ async function finish(
     })
     return EXIT.ok
   }
-  reporter.outro(`Done. Next: ${cdOf(options, settings.environment.cwd)}npm run dev`)
+  reporter.outro(`Done. Next: ${inProject(options, settings.environment.cwd, 'npm run dev')}`)
   return EXIT.ok
 }
 

@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest'
 import { readyLines, tokenLine } from '../src/finish.ts'
 import { type InstallerEnvironment, main } from '../src/main.ts'
 import { type Answers, resolveOptions } from '../src/options.ts'
-import { cdCommand, shellPath } from '../src/project-target.ts'
+import { commandIn, folderStep, shellWord } from '../src/project-target.ts'
 import { loadState } from '../src/setup-state.ts'
 import {
   EXIT_DATABASE,
@@ -269,32 +269,79 @@ describe('B-16/B-19: the Ready box says how to make the first API token', () => 
 
 describe('B-23: the printed cd works for every target form', () => {
   const code = join('C:', 'code')
+  const cd = (directory: string, cwd: string) => commandIn(directory, cwd, 'npm run dev')
 
   it('a name, a nested folder, a folder beside or above, and "." (nothing)', () => {
-    expect(cdCommand(join(code, 'acme'), code)).toBe('cd acme; ')
-    expect(cdCommand(join(code, 'apps', 'clients', 'acme'), code)).toBe('cd apps/clients/acme; ')
-    expect(cdCommand(join(code, 'acme'), join(code, 'other'))).toBe('cd ../acme; ')
-    expect(cdCommand(join(code, 'acme'), join(code, 'acme', 'app', 'models'))).toBe('cd ../..; ')
-    expect(cdCommand(join(code, 'acme'), join(code, 'acme'))).toBe('')
+    expect(cd(join(code, 'acme'), code)).toBe('cd acme; npm run dev')
+    expect(cd(join(code, 'apps', 'clients', 'acme'), code)).toBe(
+      'cd apps/clients/acme; npm run dev',
+    )
+    expect(cd(join(code, 'acme'), join(code, 'other'))).toBe('cd ../acme; npm run dev')
+    expect(cd(join(code, 'acme'), join(code, 'acme', 'app', 'models'))).toBe(
+      'cd ../..; npm run dev',
+    )
+    expect(cd(join(code, 'acme'), join(code, 'acme'))).toBe('npm run dev')
   })
 
   // Another Windows drive: path.relative gives the absolute target there (win32 paths only).
   it.runIf(process.platform === 'win32')(
     'a folder on another drive gets its absolute path, with forward slashes',
     () => {
-      expect(cdCommand('D:\\work\\acme', 'C:\\code')).toBe('cd D:/work/acme; ')
+      expect(cd('D:\\work\\acme', 'C:\\code')).toBe('cd D:/work/acme; npm run dev')
     },
   )
 
-  it('quoting: spaces in double quotes, $ ` ! in single quotes, plain paths bare', () => {
-    expect(shellPath('apps\\acme')).toBe('apps/acme')
-    expect(shellPath('dir with spaces/acme')).toBe('"dir with spaces/acme"')
-    expect(shellPath('a&b/acme')).toBe('"a&b/acme"')
-    expect(shellPath('price$list/acme')).toBe("'price$list/acme'")
-    expect(shellPath('it`s/acme')).toBe("'it`s/acme'")
-    expect(shellPath('wow!/acme')).toBe("'wow!/acme'")
-    expect(shellPath("o'brien/acme")).toBe('"o\'brien/acme"')
-    expect(shellPath('C:/code/acme')).toBe('C:/code/acme')
+  it('plain paths bare: letters, digits, . _ / : + , = @ -, UNC and drive paths', () => {
+    expect(shellWord('apps\\acme')).toBe('apps/acme')
+    expect(shellWord('C:/code/acme')).toBe('C:/code/acme')
+    expect(shellWord('D:\\x')).toBe('D:/x')
+    expect(shellWord('\\\\srv\\share\\acme')).toBe('//srv/share/acme')
+    expect(shellWord('café/v1.2+build=3,x@y')).toBe('café/v1.2+build=3,x@y')
+  })
+
+  it('everything else in single quotes, never double quotes; a leading "-" gets "./"', () => {
+    expect(shellWord('dir with spaces/acme')).toBe("'dir with spaces/acme'")
+    expect(shellWord('a&b/acme')).toBe("'a&b/acme'")
+    expect(shellWord('price$list/acme')).toBe("'price$list/acme'")
+    expect(shellWord('$(whoami)/acme')).toBe("'$(whoami)/acme'")
+    expect(shellWord('it`s/acme')).toBe("'it`s/acme'")
+    expect(shellWord('a;b|c>d/acme')).toBe("'a;b|c>d/acme'")
+    expect(shellWord('-rf/acme')).toBe('./-rf/acme')
+    expect(shellWord('-x y/acme')).toBe("'./-x y/acme'")
+    for (const path of ['dir with spaces', 'a&b', '$(x)', 'a;b'])
+      expect(shellWord(path)).not.toContain('"')
+  })
+
+  it('no runnable cd when no quoting is literal in every shell: the folder in JSON', () => {
+    const refused = [
+      "it's $(x)",
+      'a$\u2018;x;\u2018',
+      'a \u201c;x;\u201d',
+      '\u001b[2Jacme',
+      'acme\rcd /',
+      'acme\nrm x',
+      'acme\u202egnp.exe',
+      'acme\u2066x',
+      'a\u009bb',
+    ]
+    for (const name of refused) {
+      expect(shellWord(name), JSON.stringify(name)).toBeUndefined()
+      const step = folderStep(join(code, name), code)
+      expect(step.kind).toBe('open')
+      const line = cd(join(code, name), code)
+      expect(line).toMatch(/^Open this folder first: ".*", then run: npm run dev$/)
+      expect(line).not.toMatch(/\bcd /)
+      // Nothing raw reaches the terminal: controls and bidi characters are \u-escaped.
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: checking for control characters
+      expect(line).not.toMatch(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/)
+    }
+    expect(cd(join(code, '\u202eacme'), code)).toContain('\\u202e')
+  })
+
+  it('a quoted cd says which shells it is for', () => {
+    expect(cd(join(code, 'my app'), code)).toBe(
+      "cd 'my app'; npm run dev   (PowerShell or Git Bash)",
+    )
   })
 
   it('--resume <relative or nested folder> from a parent folder prints the cd to it', async () => {
@@ -311,13 +358,18 @@ describe('B-23: the printed cd works for every target form', () => {
     expect(absolute.output()).toMatch(/Every day:\s+npm run dev/)
   })
 
-  it('the "same error again" hint quotes a project folder with spaces', () => {
+  it('the "same error again" hint: single quotes, or the folder to open', () => {
     expect(sameFailureMessage(2, '/x/setup.log', '/home/me/my apps/acme', true)).toContain(
-      'cd "/home/me/my apps/acme"; node strut doctor',
+      "cd '/home/me/my apps/acme'; node strut doctor",
     )
     expect(sameFailureMessage(2, 'C:\\a\\setup.log', 'C:\\code\\acme', true)).toContain(
       'cd C:/code/acme; node strut doctor',
     )
+    const odd = sameFailureMessage(2, '/x/setup.log', "/home/me/it's $(x)/acme", true)
+    expect(odd).toContain(
+      'open the folder "/home/me/it\'s $(x)/acme" and run node strut doctor there',
+    )
+    expect(odd).not.toMatch(/\bcd /)
   })
 })
 

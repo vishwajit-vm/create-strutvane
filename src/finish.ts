@@ -16,7 +16,7 @@ import {
   otherDesign,
   type ProjectOptions,
 } from './options.ts'
-import { cdCommand } from './project-target.ts'
+import { commandIn } from './project-target.ts'
 import { QUESTIONS, type Question } from './question-registry.ts'
 import { STATE_FILE, type StepId } from './setup-state.ts'
 import { readEnvFile } from './steps/env-io.ts'
@@ -165,7 +165,7 @@ export function readyLines(
   lines.push(...addOnLines(options))
   lines.push(
     '',
-    `${'Every day:'.padEnd(13)}${cdOf(options, cwd)}npm run dev`,
+    `${'Every day:'.padEnd(13)}${inProject(options, cwd, 'npm run dev')}`,
     `${'Commands:'.padEnd(13)}node strut list`,
     ...(options.design === undefined ? [] : [restyleLine(options.design)]),
     `${'Teammates:'.padEnd(13)}npm run setup   (after git clone)`,
@@ -292,7 +292,7 @@ export function unfinishedLines(
     `The project is in ${options.directory}, but these steps are not done: ${unfinished.join(', ')}.`,
     `Progress is saved in ${join(...STATE_FILE)}. Fix the cause shown above, then run:`,
     '',
-    `  ${cdOf(options, cwd)}npm run setup`,
+    `  ${inProject(options, cwd, 'npm run setup')}`,
     '',
     'Setup continues from the first unfinished step.',
     'If npm prints "npm error code 2" below, that only repeats this: the project exists, setup is not finished.',
@@ -300,12 +300,19 @@ export function unfinishedLines(
 }
 
 /**
- * The `cd …; ` before a printed command: relative to where the user is, nothing when they are in
- * the project folder already, and `cd <name>; ` when that is not known.
+ * `command`, run in the project: after a `cd` relative to where the user is, alone when they are
+ * in the project folder already, `cd <name>; ` when that is not known, and with no runnable `cd`
+ * for a folder no shell quoting keeps literal (project-target.ts `commandIn`).
  *
  * @example
- * cdOf(options, options.directory) // ''
+ * inProject(options, options.directory, 'npm run dev') // 'npm run dev'
  */
-export function cdOf(options: ProjectOptions, cwd: string | undefined): string {
-  return cwd === undefined ? `cd ${options.name}; ` : cdCommand(options.directory, cwd)
+export function inProject(
+  options: ProjectOptions,
+  cwd: string | undefined,
+  command: string,
+): string {
+  return cwd === undefined
+    ? `cd ${options.name}; ${command}`
+    : commandIn(options.directory, cwd, command)
 }
