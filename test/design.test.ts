@@ -39,7 +39,8 @@ const REST = {
   name: 'my-app',
   mode: 'recommended',
   stack: 'full',
-  auth: 'none',
+  auth: 'email', // "none" is not offered (acceptance B-20)
+  teams: false,
   database: 'sqlite',
   docker: 'host',
   agents: false,
