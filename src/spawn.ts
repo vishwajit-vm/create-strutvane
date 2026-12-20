@@ -14,6 +14,7 @@
 import { spawn } from 'node:child_process'
 import { appendFileSync, mkdirSync, statSync } from 'node:fs'
 import { dirname, extname, posix, win32 } from 'node:path'
+import { printable, printableLine } from './printable.ts'
 
 /**
  * One command to run.
@@ -239,8 +240,10 @@ export function redactValues(text: string, secrets: readonly string[]): string {
  * lastLines('a\nb\n\nc\n', 2) // ['b', 'c']
  */
 export function lastLines(output: string, count: number): string[] {
-  return output
-    .split(/\r?\n/)
+  // Printable first: a bare carriage return or an escape sequence must not split or hide a line.
+  return printable(output)
+    .split('\n')
+    .map(printableLine)
     .filter((line) => line.trim().length > 0)
     .slice(-count)
 }

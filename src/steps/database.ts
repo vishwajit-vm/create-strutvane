@@ -21,6 +21,7 @@ import { DOCKER_INFO_ARGS, runsWindowsContainers } from '../docker-info.ts'
 import { parseEnv, setEnvValue } from '../env-file.ts'
 import { DATABASE_LABELS } from '../options.ts'
 import { pickFreePort } from '../ports.ts'
+import { printableLine } from '../printable.ts'
 import { lastLines } from '../spawn.ts'
 import { serviceContainers } from '../templates/compose.ts'
 import { commandFailure, usefulHint } from './command-failure.ts'
@@ -179,7 +180,8 @@ async function prepareOwnServer(context: StepContext): Promise<StepOutcome> {
     if (context.options.database === 'postgres' && context.options.teams) {
       // Only when the role really bypasses row-level security, as security:check finds (B-15).
       const warning = await rlsRoleWarning(context, secrets)
-      if (warning !== undefined) context.reporter.warn(warning)
+      // From `security:check` output: printable, one line.
+      if (warning !== undefined) context.reporter.warn(printableLine(warning))
     }
     return {
       status: 'done',
