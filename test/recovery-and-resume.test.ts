@@ -94,7 +94,7 @@ describe('npm install failures', () => {
     expect(failing.code).toBe(2)
     expect(failing.output()).toMatch(/npm install failed \(exit code 1\)/)
     expect(failing.output()).toMatch(/npm config get registry.*Full log: .*setup-.*\.log/)
-    expect(failing.output()).toContain('cd acme; npm run setup')
+    expect(failing.output()).toContain('cd ./acme; npm run setup')
     // Without Docker npm runs first; the database step waits for it.
     expect(statusOf(failing.directory)).toMatchObject({
       files: 'done',
@@ -561,6 +561,18 @@ describe('resume safety', () => {
     })
     expect(result.code).toBe(2)
     expect(result.output()).toMatch(/stopped unexpectedly: kaboom/)
+  })
+
+  it('an unexpected error whose text holds escape or bidi characters prints as plain text', async () => {
+    const result = await create(['--yes', '--db', 'sqlite'], {
+      strut: () => {
+        throw new Error('kaboom\u001b[2J\u001b]0;x\u0007 \u202eup\nDone')
+      },
+    })
+    expect(result.code).toBe(2)
+    expect(result.output()).toMatch(/stopped unexpectedly: kaboom up Done/)
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: checking for control characters
+    expect(result.output()).not.toMatch(/[\u001b\u0007\u202e]/)
   })
 })
 

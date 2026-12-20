@@ -77,7 +77,7 @@ export type FolderStep =
  * The {@link FolderStep} from `cwd` to `directory`.
  *
  * @example
- * folderStep('C:/code/acme', 'C:/code')       // { kind: 'cd', prefix: 'cd acme; ', quoted: false }
+ * folderStep('C:/code/acme', 'C:/code')       // { kind: 'cd', prefix: 'cd ./acme; ', quoted: false }
  * folderStep('C:/code/acme', 'C:/code/acme')  // { kind: 'here' }
  */
 export function folderStep(directory: string, cwd: string): FolderStep {
@@ -89,47 +89,85 @@ export function folderStep(directory: string, cwd: string): FolderStep {
 }
 
 /**
- * `command`, run in the project folder: `cd acme; npm run dev`, `npm run dev`, or (a folder no
+ * `command`, run in the project folder: `cd ./acme; npm run dev`, `npm run dev`, or (a folder no
  * shell quoting keeps literal) `Open this folder first: "…", then run: npm run dev`. A quoted
- * folder says which shells the line is for: single quotes work in PowerShell and Git Bash (and
- * macOS/Linux shells), not in cmd.exe.
+ * folder says which shells the line is for, BEFORE the command (`In PowerShell or Git Bash: `):
+ * single quotes work there and in macOS/Linux shells, not in cmd.exe. Nothing ever follows the
+ * command, so pasting from the `cd` on runs only `cd` and the command.
  *
  * @example
- * commandIn('C:/code/my app', 'C:/code', 'npm run dev') // "cd 'my app'; npm run dev   (PowerShell or Git Bash)"
+ * commandIn('C:/code/my app', 'C:/code', 'npm run dev') // "In PowerShell or Git Bash: cd './my app'; npm run dev"
  */
 export function commandIn(directory: string, cwd: string, command: string): string {
-  const step = folderStep(directory, cwd)
-  if (step.kind === 'here') return command
-  if (step.kind === 'open') return `${step.note}, then run: ${command}`
-  return `${step.prefix}${command}${step.quoted ? '   (PowerShell or Git Bash)' : ''}`
+  return stepThen(folderStep(directory, cwd), command)
 }
 
-/** A path made only of characters no shell treats specially: printed bare. */
-const PLAIN = /^[\p{L}\p{N}._/:+,=@-]+$/u
+/**
+ * `command` after `cd <path>` (`path` relative to where the user is, or absolute), by the same
+ * rules as {@link commandIn}: for a summary that knows the folder's name but not where the user is.
+ *
+ * @example
+ * commandAfterCd('3d', 'npm run dev') // 'cd ./3d; npm run dev'
+ */
+export function commandAfterCd(path: string, command: string): string {
+  const word = shellWord(path)
+  return stepThen(
+    word === undefined
+      ? { kind: 'open', note: `Open this folder first: ${jsonPath(path)}` }
+      : { kind: 'cd', prefix: `cd ${word}; `, quoted: word.startsWith("'") },
+    command,
+  )
+}
+
+/** `command` after `step`. */
+function stepThen(step: FolderStep, command: string): string {
+  if (step.kind === 'here') return command
+  if (step.kind === 'open') return `${step.note}, then run: ${command}`
+  return `${step.quoted ? 'In PowerShell or Git Bash: ' : ''}${step.prefix}${command}`
+}
+
+/**
+ * A path made only of characters no shell treats specially: printed bare. No `,` (PowerShell
+ * makes an array of `a,b`) and no `@` (PowerShell splatting).
+ */
+const PLAIN = /^[\p{L}\p{N}._/:+=-]+$/u
+/** An absolute path: `/…`, `//server/share/…` or a Windows drive `C:/…`. */
+const ABSOLUTE = /^(?:\/|[A-Za-z]:\/)/
 /**
  * Characters no single quoting keeps literal in every shell the line is for: `'` and the
  * typographic single quotes (PowerShell treats U+2018–U+201B as quotes), the typographic double
- * quotes, C0/C1 controls (ESC, CR, LF…) and bidi controls (they reorder what the reader sees).
+ * quotes, C0/C1 controls (ESC, CR, LF…), line and paragraph separators (U+2028, U+2029), and
+ * bidi controls and marks (U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069: they reorder
+ * what the reader sees).
  */
-// biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
-const UNQUOTABLE = /['\u2018-\u201e\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/
+const UNQUOTABLE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
+  /['\u2018-\u201e\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/
 
 /**
  * A path as ONE shell word for PowerShell, Git Bash and POSIX shells, or `undefined` when no
  * quoting is literal in all of them. Forward slashes (a backslash is an escape in POSIX shells;
- * Windows takes `/`); bare when every character is plain; a leading `-` gets `./` so it is never
- * an option; otherwise single quotes, which keep `$`, backticks, `!`, `;` and spaces literal in
- * every one of those shells (double quotes do not).
+ * Windows takes `/`). A relative path always starts with `./` (or `../`): PowerShell reads a bare
+ * `3d`, `1kb`, `0x10` or `1e3` as a number, and a leading `-` would be an option. Bare when every
+ * character is plain; otherwise single quotes, which keep `$`, backticks, `!`, `;`, `,`, `@` and
+ * spaces literal in every one of those shells (double quotes do not).
  *
  * @example
- * shellWord('apps\\acme')        // 'apps/acme'
- * shellWord('dir with spaces')  // "'dir with spaces'"
+ * shellWord('apps\\acme')        // './apps/acme'
+ * shellWord('dir with spaces')  // "'./dir with spaces'"
  * shellWord("it's $(x)")        // undefined
  */
 export function shellWord(path: string): string | undefined {
   let slashed = path.replaceAll('\\', '/')
   if (UNQUOTABLE.test(slashed)) return undefined
-  if (slashed.startsWith('-')) slashed = `./${slashed}`
+  if (
+    !ABSOLUTE.test(slashed) &&
+    !slashed.startsWith('./') &&
+    !slashed.startsWith('../') &&
+    slashed !== '..' &&
+    slashed !== '.'
+  )
+    slashed = `./${slashed}`
   return PLAIN.test(slashed) ? slashed : `'${slashed}'`
 }
 
@@ -142,7 +180,7 @@ export function shellWord(path: string): string | undefined {
  */
 export function jsonPath(path: string): string {
   return JSON.stringify(path.replaceAll('\\', '/')).replace(
-    /[\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g,
+    /[\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g,
     (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
   )
 }

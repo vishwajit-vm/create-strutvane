@@ -13,10 +13,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { commandEmail, readyLines, tokenLine } from '../src/finish.ts'
+import { commandEmail, inProject, readyLines, tokenLine } from '../src/finish.ts'
 import { type InstallerEnvironment, main } from '../src/main.ts'
-import { type Answers, resolveOptions } from '../src/options.ts'
-import { commandIn, folderStep, shellWord } from '../src/project-target.ts'
+import { type Answers, isEmail, resolveOptions } from '../src/options.ts'
+import { commandAfterCd, commandIn, folderStep, shellWord } from '../src/project-target.ts'
 import { loadState } from '../src/setup-state.ts'
 import {
   EXIT_DATABASE,
@@ -265,6 +265,8 @@ describe('B-16/B-19: the Ready box says how to make the first API token', () => 
     expect(commandEmail('admin@acme.test')).toBe('admin@acme.test')
     expect(commandEmail('')).toBe('')
     for (const odd of [
+      '-o@b.test',
+      '--help@x.test',
       'a@b.test; rm -rf x',
       'a@b.test $(x)',
       '"a"@b.test',
@@ -314,9 +316,9 @@ describe('B-23: the printed cd works for every target form', () => {
   const cd = (directory: string, cwd: string) => commandIn(directory, cwd, 'npm run dev')
 
   it('a name, a nested folder, a folder beside or above, and "." (nothing)', () => {
-    expect(cd(join(code, 'acme'), code)).toBe('cd acme; npm run dev')
+    expect(cd(join(code, 'acme'), code)).toBe('cd ./acme; npm run dev')
     expect(cd(join(code, 'apps', 'clients', 'acme'), code)).toBe(
-      'cd apps/clients/acme; npm run dev',
+      'cd ./apps/clients/acme; npm run dev',
     )
     expect(cd(join(code, 'acme'), join(code, 'other'))).toBe('cd ../acme; npm run dev')
     expect(cd(join(code, 'acme'), join(code, 'acme', 'app', 'models'))).toBe(
@@ -333,21 +335,41 @@ describe('B-23: the printed cd works for every target form', () => {
     },
   )
 
-  it('plain paths bare: letters, digits, . _ / : + , = @ -, UNC and drive paths', () => {
-    expect(shellWord('apps\\acme')).toBe('apps/acme')
+  it('plain paths bare: letters, digits, . _ / : + = -, UNC and drive paths; relative ones from ./', () => {
+    expect(shellWord('apps\\acme')).toBe('./apps/acme')
     expect(shellWord('C:/code/acme')).toBe('C:/code/acme')
     expect(shellWord('D:\\x')).toBe('D:/x')
     expect(shellWord('\\\\srv\\share\\acme')).toBe('//srv/share/acme')
-    expect(shellWord('café/v1.2+build=3,x@y')).toBe('café/v1.2+build=3,x@y')
+    expect(shellWord('/home/me/3d')).toBe('/home/me/3d')
+    expect(shellWord('café/v1.2+build=3')).toBe('./café/v1.2+build=3')
+    expect(shellWord('../acme')).toBe('../acme')
+    expect(shellWord('./acme')).toBe('./acme')
+  })
+
+  it('number-like names (PowerShell reads a bare 3d, 1kb, 0x10, 1e3 as a number) get ./', () => {
+    for (const name of ['3d', '1kb', '0x10', '1e3', '42'])
+      expect(cd(join(code, name), code)).toBe(`cd ./${name}; npm run dev`)
+    const options = resolveOptions({ name: '3d', database: 'sqlite' }, code)
+    expect(inProject(options, undefined, 'npm run dev')).toBe('cd ./3d; npm run dev')
+    expect(commandAfterCd('1kb', 'npm run setup')).toBe('cd ./1kb; npm run setup')
+  })
+
+  it('"," and "@" are quoted (a PowerShell array, splatting), also inside an absolute path', () => {
+    expect(shellWord('a,b')).toBe("'./a,b'")
+    expect(shellWord('x@y')).toBe("'./x@y'")
+    expect(shellWord('C:/Users/Smith, John/acme')).toBe("'C:/Users/Smith, John/acme'")
+    expect(sameFailureMessage(2, '/x/setup.log', 'C:\\Users\\Smith, John\\acme', true)).toContain(
+      "cd 'C:/Users/Smith, John/acme'; node strut doctor",
+    )
   })
 
   it('everything else in single quotes, never double quotes; a leading "-" gets "./"', () => {
-    expect(shellWord('dir with spaces/acme')).toBe("'dir with spaces/acme'")
-    expect(shellWord('a&b/acme')).toBe("'a&b/acme'")
-    expect(shellWord('price$list/acme')).toBe("'price$list/acme'")
-    expect(shellWord('$(whoami)/acme')).toBe("'$(whoami)/acme'")
-    expect(shellWord('it`s/acme')).toBe("'it`s/acme'")
-    expect(shellWord('a;b|c>d/acme')).toBe("'a;b|c>d/acme'")
+    expect(shellWord('dir with spaces/acme')).toBe("'./dir with spaces/acme'")
+    expect(shellWord('a&b/acme')).toBe("'./a&b/acme'")
+    expect(shellWord('price$list/acme')).toBe("'./price$list/acme'")
+    expect(shellWord('$(whoami)/acme')).toBe("'./$(whoami)/acme'")
+    expect(shellWord('it`s/acme')).toBe("'./it`s/acme'")
+    expect(shellWord('a;b|c>d/acme')).toBe("'./a;b|c>d/acme'")
     expect(shellWord('-rf/acme')).toBe('./-rf/acme')
     expect(shellWord('-x y/acme')).toBe("'./-x y/acme'")
     for (const path of ['dir with spaces', 'a&b', '$(x)', 'a;b'])
@@ -365,6 +387,11 @@ describe('B-23: the printed cd works for every target form', () => {
       'acme\u202egnp.exe',
       'acme\u2066x',
       'a\u009bb',
+      'a\u061cb',
+      'a\u200eb',
+      'a\u200fb',
+      'a\u2028b',
+      'a\u2029b',
     ]
     for (const name of refused) {
       expect(shellWord(name), JSON.stringify(name)).toBeUndefined()
@@ -374,16 +401,21 @@ describe('B-23: the printed cd works for every target form', () => {
       expect(line).toMatch(/^Open this folder first: ".*", then run: npm run dev$/)
       expect(line).not.toMatch(/\bcd /)
       // Nothing raw reaches the terminal: controls and bidi characters are \u-escaped.
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: checking for control characters
-      expect(line).not.toMatch(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/)
+      expect(line).not.toMatch(
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: checking for control characters
+        /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/,
+      )
     }
     expect(cd(join(code, '\u202eacme'), code)).toContain('\\u202e')
+    expect(cd(join(code, 'a\u200fb'), code)).toContain('\\u200f')
   })
 
-  it('a quoted cd says which shells it is for', () => {
-    expect(cd(join(code, 'my app'), code)).toBe(
-      "cd 'my app'; npm run dev   (PowerShell or Git Bash)",
-    )
+  it('a quoted cd says which shells it is for BEFORE the command; nothing follows the command', () => {
+    const line = cd(join(code, 'my app'), code)
+    expect(line).toBe("In PowerShell or Git Bash: cd './my app'; npm run dev")
+    expect(line.endsWith('npm run dev')).toBe(true)
+    for (const name of ['acme', 'a,b', '3d', 'my app'])
+      expect(cd(join(code, name), code), name).toMatch(/; npm run dev$/)
   })
 
   it('--resume <relative or nested folder> from a parent folder prints the cd to it', async () => {
@@ -392,10 +424,10 @@ describe('B-23: the printed cd works for every target form', () => {
     mkdirSync(apps, { recursive: true })
     const created = await run(['acme', '--yes', '--db', 'sqlite', '--no-git'], {}, { cwd: apps })
     expect(created.code).toBe(0)
-    expect(created.output()).toMatch(/Every day:\s+cd acme; npm run dev/)
+    expect(created.output()).toMatch(/Every day:\s+cd \.\/acme; npm run dev$/m)
     const nested = await run(['--resume', join('apps', 'acme')], {}, { cwd: root })
     expect(nested.code).toBe(0)
-    expect(nested.output()).toMatch(/Every day:\s+cd apps\/acme; npm run dev/)
+    expect(nested.output()).toMatch(/Every day:\s+cd \.\/apps\/acme; npm run dev$/m)
     const absolute = await run(['--resume', join(apps, 'acme')], {}, { cwd: join(apps, 'acme') })
     expect(absolute.output()).toMatch(/Every day:\s+npm run dev/)
   })
@@ -483,5 +515,14 @@ describe('APP_REQUIRE_HTTPS is documented, commented out, below TRUST_PROXY', ()
     const { example } = renderEnvFiles('APP_NAME=x\n', sections)
     expect(example).toContain('# Application\nTRUST_PROXY=0\n# When set')
     expect(example).toMatch(/# APP_REQUIRE_HTTPS=true\n$/)
+  })
+})
+
+describe('isEmail refuses a leading "-" (it would read as an option in a command)', () => {
+  it('refuses -x@y.test, keeps ordinary addresses', () => {
+    expect(isEmail('-o@acme.test')).toBe(false)
+    expect(isEmail('--name@acme.test')).toBe(false)
+    expect(isEmail('a-b@acme.test')).toBe(true)
+    expect(isEmail('admin@acme.test')).toBe(true)
   })
 })

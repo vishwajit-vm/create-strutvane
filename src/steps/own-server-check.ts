@@ -231,9 +231,24 @@ export function hintStatements(hint: string): readonly string[] {
     if (start === null) return statements
     const end = statementEnd(hint, start.index)
     if (end === undefined) return []
-    statements.push(hint.slice(start.index, end + 1))
+    const statement = hint.slice(start.index, end + 1)
+    if (!allowedStatement(statement)) return []
+    statements.push(statement)
     from = end + 1
   }
+}
+
+/**
+ * Only the two forms the framework writes are ever shown as SQL to run: `GRANT … TO …;` and
+ * `ALTER TABLE … OWNER TO …;`, read with every quoted part blanked out, so a quoted name cannot
+ * supply the keywords. Anything else (another `ALTER TABLE`, a statement hidden behind `GRANT`'s
+ * first word) means the hint is shown alone.
+ */
+function allowedStatement(statement: string): boolean {
+  const bare = statement.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`/g, 'x')
+  return (
+    /^GRANT\s[^;]*\sTO\s[^;]+;$/.test(bare) || /^ALTER TABLE\s[^;]+\sOWNER TO\s[^;]+;$/.test(bare)
+  )
 }
 
 /** The index of the `;` that ends the statement starting at `from`, outside quotes; or `undefined`. */

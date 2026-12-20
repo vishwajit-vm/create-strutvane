@@ -104,3 +104,33 @@ describe('data.grants from the framework wins when it is clean', () => {
       ])
   })
 })
+
+describe('only GRANT … TO … and ALTER TABLE … OWNER TO … are shown', () => {
+  it('accepts the two forms the framework writes', () => {
+    expect(
+      hintStatements('Run: ALTER TABLE "public"."posts" OWNER TO "crm_owner"; Then retry.'),
+    ).toEqual(['ALTER TABLE "public"."posts" OWNER TO "crm_owner";'])
+    expect(
+      hintStatements('Run: GRANT USAGE, CREATE ON SCHEMA "public" TO "crm_owner"; Then retry.'),
+    ).toEqual(['GRANT USAGE, CREATE ON SCHEMA "public" TO "crm_owner";'])
+  })
+
+  it('any other statement, or keywords that only a quoted name supplies, shows the hint alone', () => {
+    for (const hint of [
+      'Run: ALTER TABLE "posts" DISABLE ROW LEVEL SECURITY; Then retry.',
+      'Run: ALTER TABLE "posts" RENAME TO "x"; Then retry.',
+      'Run: ALTER TABLE "x OWNER TO y" DROP COLUMN id; Then retry.',
+      'Run: GRANT "TO x"; Then retry.',
+      'Run: GRANT CONNECT ON DATABASE "crm" TO "app"; ALTER TABLE "t" DROP COLUMN c; Then retry.',
+    ])
+      expect(hintStatements(hint), hint).toEqual([])
+  })
+
+  it('data.grants with another form falls back to the hint', () => {
+    const hint = 'Run (psql): GRANT CONNECT ON DATABASE "crm" TO "app"; Then retry.'
+    const grants = ['ALTER TABLE "t" DISABLE ROW LEVEL SECURITY;']
+    expect(frameworkDenial(envelope({ message: MESSAGE, hint, grants }))?.statements).toEqual([
+      'GRANT CONNECT ON DATABASE "crm" TO "app";',
+    ])
+  })
+})

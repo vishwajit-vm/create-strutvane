@@ -16,12 +16,20 @@
 // biome-ignore lint/suspicious/noControlCharactersInRegex: matching escape sequences is the point
 const ESCAPES = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)?|[@-Z\\-_])/g
 
-/** C0 controls except tab and line feed, DEL, C1 controls, and the bidi controls. */
-// biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point
-const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g
+/**
+ * C0 controls except tab and line feed, DEL, C1 controls, the line and paragraph separators
+ * (U+2028, U+2029), and the bidi controls and marks (U+061C, U+200E, U+200F, U+202A–U+202E,
+ * U+2066–U+2069).
+ */
+const CONTROL =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point
+  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g
+
+/** Unicode line and paragraph separators: a line break in one-line fields. */
+const SEPARATORS = /[\u2028\u2029]/g
 
 /** Line breaks, with the spaces around them. */
-const BREAKS = /[ \t]*[\n\u2028\u2029][ \t]*/g
+const BREAKS = /[ \t]*\n[ \t]*/g
 
 /**
  * `text` without escape sequences, control characters (tab and line feed are kept) and bidi
@@ -42,5 +50,5 @@ export function printable(text: string): string {
  * printableLine('first\n  second') // 'first second'
  */
 export function printableLine(text: string): string {
-  return printable(text).replace(BREAKS, ' ')
+  return printable(text.replace(SEPARATORS, '\n')).replace(BREAKS, ' ')
 }

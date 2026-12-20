@@ -653,9 +653,13 @@ export function isTimeZone(value: string): boolean {
 export const isLocale = (value: string): boolean => /^[a-z]{2,3}(-[A-Z]{2})?$/.test(value)
 /** An ISO 4217 currency code such as `USD` or `EUR`. */
 export const isCurrency = (value: string): boolean => /^[A-Z]{3}$/.test(value)
-/** A plain email address (one @, no spaces or quotes; strict on purpose, it lands in .env). */
+/**
+ * A plain email address (one @, no spaces or quotes; strict on purpose, it lands in .env and in
+ * printed commands). No leading `-`: in a command it would read as an option.
+ */
 export const isEmail = (value: string): boolean =>
   value.length <= 254 &&
+  !value.startsWith('-') &&
   /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63})+$/.test(value)
 
 /** The shortest password a user may type for the first admin. */

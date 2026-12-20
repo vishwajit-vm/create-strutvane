@@ -17,7 +17,7 @@ import {
   otherDesign,
   type ProjectOptions,
 } from './options.ts'
-import { commandIn } from './project-target.ts'
+import { commandAfterCd, commandIn } from './project-target.ts'
 import { QUESTIONS, type Question } from './question-registry.ts'
 import { STATE_FILE, type StepId } from './setup-state.ts'
 import { readEnvFile } from './steps/env-io.ts'
@@ -333,6 +333,6 @@ export function inProject(
   command: string,
 ): string {
   return cwd === undefined
-    ? `cd ${options.name}; ${command}`
+    ? commandAfterCd(options.name, command)
     : commandIn(options.directory, cwd, command)
 }

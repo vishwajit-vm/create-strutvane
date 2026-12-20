@@ -349,7 +349,7 @@ describe('B-22: create in the current folder with "."', () => {
     expect(existsSync(join(here, 'shop'))).toBe(false)
     expect(result.output()).toMatch(/Every day:\s+npm run dev/)
     expect(result.output()).toContain('Done. Next: npm run dev')
-    expect(result.output()).not.toMatch(/cd shop/)
+    expect(result.output()).not.toMatch(/cd (\.\/)?shop/)
   })
 
   it('typed at the prompt: the folder name is the answer, so defaults built from it are right', async () => {
@@ -431,14 +431,14 @@ describe('B-22: create in the current folder with "."', () => {
 describe('B-23 (installer side): the summaries cd relative to where you are', () => {
   it('cd is relative, quoted when needed, and left out inside the project', () => {
     const code = join('C:', 'code')
-    expect(commandIn(join(code, 'acme'), code, 'npm run dev')).toBe('cd acme; npm run dev')
+    expect(commandIn(join(code, 'acme'), code, 'npm run dev')).toBe('cd ./acme; npm run dev')
     expect(commandIn(join(code, 'acme'), join(code, 'acme'), 'npm run dev')).toBe('npm run dev')
     // Forward slashes and single quotes on every system (0.5.5): see acceptance-0-5-5.test.ts.
     expect(commandIn(join(code, 'dir with spaces', 'acme'), code, 'npm run dev')).toBe(
-      "cd 'dir with spaces/acme'; npm run dev   (PowerShell or Git Bash)",
+      "In PowerShell or Git Bash: cd './dir with spaces/acme'; npm run dev",
     )
     const options = resolveOptions({ name: 'acme', database: 'sqlite' }, code)
-    expect(inProject(options, undefined, 'npm run dev')).toBe('cd acme; npm run dev')
+    expect(inProject(options, undefined, 'npm run dev')).toBe('cd ./acme; npm run dev')
     expect(inProject(options, join(code, 'acme'), 'npm run dev')).toBe('npm run dev')
   })
 
@@ -449,7 +449,7 @@ describe('B-23 (installer side): the summaries cd relative to where you are', ()
     const resumed = await run(['--resume', project], {}, { cwd: project })
     expect(resumed.code).toBe(0)
     expect(resumed.output()).toMatch(/Every day:\s+npm run dev/)
-    expect(resumed.output()).not.toContain('cd acme')
+    expect(resumed.output()).not.toMatch(/cd (\.\/)?acme/)
     const lines = readyLines(
       resolveOptions({ name: 'acme', database: 'sqlite' }, created.cwd),
       [],

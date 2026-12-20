@@ -58,6 +58,12 @@ describe('printable', () => {
     expect(printable('one\r\ntwo')).toBe('one\ntwo')
   })
 
+  it('drops the bidi marks U+061C, U+200E, U+200F; separators U+2028/U+2029 are line breaks', () => {
+    expect(printable('a\u061cb\u200ec\u200fd')).toBe('abcd')
+    expect(printable('a\u2028b\u2029c')).toBe('abc')
+    expect(printableLine('a\u2028b\u2029c')).toBe('a b c')
+  })
+
   it('printableLine collapses line breaks into one space', () => {
     expect(printableLine('first\n  second\r\nthird')).toBe('first second third')
     expect(printableLine('a\u2028b')).toBe('a b')
