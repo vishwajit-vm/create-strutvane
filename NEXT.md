@@ -33,10 +33,16 @@ B-21, B-22, B-23, plus `DOCKER_CLI_HINTS=false`. Versioned 0.5.4 (74dc735).
   with a huge window, so the third-party guard stays).
 - **Docker hints**: `CHILD_ENV` in spawn.ts gives every spawned program `DOCKER_CLI_HINTS=false`
   (children such as `node strut` inherit it); test in windows-safety.test.ts (101612e).
+- **Tests that still assumed "no sign-in"** (d8f461e, 2026-12-20): design.test.ts scripted
+  `auth: 'none'` (now `email` + `teams: false`); own-server.e2e.test.ts signs in by email link, so
+  auth's two migrations run too: the fixed count of 3 is now a by-name check (5 = users, cache,
+  queue + auth's two).
 
 ## Must happen before merge
 - skeleton#19 merged, then `npm run vendor:skeleton -- --ref <skeleton main sha>` here (the
-  vendored ref is a branch commit until then), gate again.
+  vendored ref is a branch commit until then), gate again, and change "skeleton vendored at
+  3584ee6" in CHANGELOG.md (0.5.4) to the main sha. skeleton#19's head is
+  b714be0 (a test-only macOS fix on top of 3584ee6), so the vendored files should not change.
 
 ## Not done here (other repos)
 - Docs: remove the "fresh clone in the first day" caution (`npm_config_min_release_age=0`) from
@@ -45,7 +51,15 @@ B-21, B-22, B-23, plus `DOCKER_CLI_HINTS=false`. Versioned 0.5.4 (74dc735).
 - B-14 framework side: map SQLSTATE 42501 to a `database_permission_denied` problem (PR text).
 
 ## Gate
-GATE_PLACEHOLDER
+2026-12-20, Windows, one run each through the slot runner (agent-reported):
+- `npm run ci` on 4b3ed85: exit 1 — 6 failed / 712 passed / 8 skipped: design.test.ts (3, scripted
+  "none") and own-server.e2e.test.ts (3, migration count). Fixed in d8f461e.
+- On d8f461e: `biome check .` + `tsc --noEmit` exit 0; `vitest run --coverage` (verbose reporter)
+  + `tsdown` exit 0: 36 files passed / 2 skipped, 715 passed / 11 skipped, coverage 94.2 / 87.87 /
+  95.12 / 94.97, build OK. own-server.e2e ran for real (6/6, also 6/6 alone twice).
+  docker.e2e was SKIPPED in that run (its `docker info` probe failed under load):
+  run alone afterwards (`vitest run test/docker.e2e.test.ts`, slot runner): 4 passed (SQLite,
+  MySQL, PostgreSQL in Docker mode, production image) / 1 skipped (the no-Docker placeholder).
 
 ## How to verify
 `npm ci && npm run ci` (Docker running → docker.e2e and own-server.e2e run for real). Quick
