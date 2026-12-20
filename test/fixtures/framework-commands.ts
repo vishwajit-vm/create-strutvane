@@ -134,6 +134,14 @@ export const AUTH_COMMANDS: readonly string[] = [
   // 2026-12-01). That is why the
   // installer's AUTH_RANGE is `^0.2.0-next.5` and the installer must not be released before it.
   'auth:user:password',
+  // `node strut auth:token:create <email> --name <name> [--ability P]... [--expires-in-days N]
+  // [--team <slug|id>]`, `auth:token:list <email>`, `auth:token:revoke <email> <id>`: personal
+  // access tokens (acceptance B-16, B-19). Read 2026-12-20 from auth v0.5.3 `src/commands.ts`
+  // (auth 0.5.4, `npm view @strutvane/auth dist-tags.latest` on 2026-12-20, has the same
+  // commands), which AUTH_RANGE `^0.5.4` requires.
+  'auth:token:create',
+  'auth:token:list',
+  'auth:token:revoke',
   'install:auth',
   'tenant:create',
   'tenant:member:add',

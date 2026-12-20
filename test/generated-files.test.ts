@@ -136,11 +136,11 @@ describe('strutvane.json', () => {
           ]
           for (const absorbed of ABSORBED_PACKAGES) expect(named).not.toContain(absorbed)
           expect(named).toContain('@strutvane/framework')
-          expect(manifest['dependencies']?.['@strutvane/framework']).toBe('^0.5.0')
-          // The first auth with auth:user:password (and, before it, /api/v1/auth, the owner role
-          // and role scopes).
+          expect(manifest['dependencies']?.['@strutvane/framework']).toBe('^0.5.7')
+          // The first auth with auth:token:create (and, before it, auth:user:password, the owner
+          // role and role scopes).
           const auth = manifest['dependencies']?.['@strutvane/auth']
-          if (auth !== undefined) expect(auth).toBe('^0.5.0')
+          if (auth !== undefined) expect(auth).toBe('^0.5.4')
         },
       ),
       { numRuns: 200 },

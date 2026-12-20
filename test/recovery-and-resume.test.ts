@@ -94,7 +94,7 @@ describe('npm install failures', () => {
     expect(failing.code).toBe(2)
     expect(failing.output()).toMatch(/npm install failed \(exit code 1\)/)
     expect(failing.output()).toMatch(/npm config get registry.*Full log: .*setup-.*\.log/)
-    expect(failing.output()).toContain('cd acme; npm run setup')
+    expect(failing.output()).toContain('cd ./acme; npm run setup')
     // Without Docker npm runs first; the database step waits for it.
     expect(statusOf(failing.directory)).toMatchObject({
       files: 'done',
@@ -381,7 +381,13 @@ describe('migrate and git failures', () => {
     const result = await create(['--yes'], {
       strut: (spec) =>
         spec.args.includes('migrate')
-          ? { code: 3, output: 'Cannot reach MySQL at db:3306 (ECONNREFUSED)' }
+          ? // What framework 0.5.6 really prints (exit 1, an unexpected driver error), not exit 3:
+            // 3 is its validation code (test/fixtures/framework-output.ts).
+            {
+              code: 1,
+              output:
+                'Database: mysql://shop@db:3306/shop\nerror Unexpected error: connect ECONNREFUSED 172.18.0.2:3306\nhint: Run again with --verbose for the stack trace, and report the bug.\n',
+            }
           : undefined,
     })
     expect(result.code).toBe(2)
@@ -556,6 +562,18 @@ describe('resume safety', () => {
     expect(result.code).toBe(2)
     expect(result.output()).toMatch(/stopped unexpectedly: kaboom/)
   })
+
+  it('an unexpected error whose text holds escape or bidi characters prints as plain text', async () => {
+    const result = await create(['--yes', '--db', 'sqlite'], {
+      strut: () => {
+        throw new Error('kaboom\u001b[2J\u001b]0;x\u0007 \u202eup\nDone')
+      },
+    })
+    expect(result.code).toBe(2)
+    expect(result.output()).toMatch(/stopped unexpectedly: kaboom up Done/)
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: checking for control characters
+    expect(result.output()).not.toMatch(/[\u001b\u0007\u202e]/)
+  })
 })
 
 // Regression (class: a secret kept in memory only, lost across resume). A typed first-admin
@@ -566,7 +584,9 @@ describe('resume with a typed first-admin password', () => {
   const TYPED = 'Typed-Admin-Pass-4711'
   const failMigrate = {
     strut: (spec: { args: readonly string[] }) =>
-      spec.args.includes('migrate') ? { code: 3, output: 'Cannot reach MySQL' } : undefined,
+      spec.args.includes('migrate')
+        ? { code: 1, output: 'error Unexpected error: connect ECONNREFUSED 127.0.0.1:3306\n' }
+        : undefined,
   }
 
   async function failedCreate() {

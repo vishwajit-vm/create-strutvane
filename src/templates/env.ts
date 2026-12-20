@@ -52,6 +52,12 @@ export interface EnvVar {
    * skeleton's comments). Plain text, no line breaks.
    */
   readonly comment?: string
+  /**
+   * Documented, not set: written as `# KEY=value` under its {@link comment}, right below the
+   * previous key of its section (else appended), in both files. Skipped when the skeleton has the
+   * key already, set or commented out, so a later skeleton that documents it is not repeated.
+   */
+  readonly commentedOut?: boolean
 }
 
 /** A titled block of variables. */
@@ -143,6 +149,13 @@ function application(options: ProjectOptions): EnvSection {
         value: '0',
         comment:
           'Proxies you run in front of the app (0 = none). Never empty: that stops the boot.',
+      },
+      {
+        key: 'APP_REQUIRE_HTTPS',
+        value: 'true',
+        commentedOut: true,
+        comment:
+          'When set, production refuses to start with an APP_URL that is not https (framework 0.5.7+; 0.6 makes that the default).',
       },
     ],
   }
@@ -504,6 +517,31 @@ export interface EnvFiles {
 const hasKey = (text: string, key: string): boolean =>
   text.split('\n').some((line) => line.startsWith(`${key}=`))
 
+/** Does the text have a `KEY=` line, active or commented out (`# KEY=`)? */
+const mentionsKey = (text: string, key: string): boolean =>
+  text.split('\n').some((line) => line.replace(/^#\s*/, '').startsWith(`${key}=`))
+
+/**
+ * `text` with `lines` inserted below the active `after=` line; `undefined` when there is none.
+ *
+ * @example
+ * insertBelow('A=1\nB=2\n', 'A', ['# x', '# C=3']) // 'A=1\n# x\n# C=3\nB=2\n'
+ */
+function insertBelow(text: string, after: string, lines: readonly string[]): string | undefined {
+  const all = text.split('\n')
+  const index = all.findIndex((line) => line.startsWith(`${after}=`))
+  if (index === -1) return undefined
+  all.splice(index + 1, 0, ...lines)
+  return all.join('\n')
+}
+
+/** The lines of a documented, commented-out key: its comment, then `# KEY=value`. */
+function commentedLines(variable: EnvVar): string[] {
+  const comment =
+    variable.comment === undefined ? [] : [`# ${variable.comment.replace(/\s+/g, ' ')}`]
+  return [...comment, `# ${variable.key}=${formatEnvValue(variable.value)}`]
+}
+
 /** The heading every `.env` starts with, instead of the example's "Copy to .env" header. */
 const LOCAL_HEADER = '# Local settings for this machine. Never commit this file (it holds secrets).'
 
@@ -524,7 +562,18 @@ export function renderEnvFiles(template: string, sections: readonly EnvSection[]
     const appended: string[] = []
     for (const section of sections) {
       const lines: string[] = []
-      for (const variable of section.vars) {
+      for (const [index, variable] of section.vars.entries()) {
+        if (variable.commentedOut === true) {
+          if (mentionsKey(text, variable.key)) continue
+          const previous = section.vars[index - 1]?.key
+          const placed =
+            previous === undefined
+              ? undefined
+              : insertBelow(text, previous, commentedLines(variable))
+          if (placed === undefined) lines.push(...commentedLines(variable))
+          else text = placed
+          continue
+        }
         const present = hasKey(text, variable.key)
         if (example && variable.localOnly === true && present) continue
         const value = !example

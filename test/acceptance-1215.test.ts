@@ -16,10 +16,10 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseCommandLine } from '../src/args.ts'
 import { parseEnv } from '../src/env-file.ts'
-import { cdOf, equivalentCommand, readyLines, withCurrentConnection } from '../src/finish.ts'
+import { equivalentCommand, inProject, readyLines, withCurrentConnection } from '../src/finish.ts'
 import { type InstallerEnvironment, main } from '../src/main.ts'
 import { resolveOptions } from '../src/options.ts'
-import { cdCommand, isCurrentFolder, projectTarget } from '../src/project-target.ts'
+import { commandIn, isCurrentFolder, projectTarget } from '../src/project-target.ts'
 import { loadState } from '../src/setup-state.ts'
 import { migrationLogin, RLS_ROLE_HEDGE } from '../src/steps/database-rights.ts'
 import { connectionProblem, grantSql } from '../src/steps/own-server-check.ts'
@@ -349,7 +349,7 @@ describe('B-22: create in the current folder with "."', () => {
     expect(existsSync(join(here, 'shop'))).toBe(false)
     expect(result.output()).toMatch(/Every day:\s+npm run dev/)
     expect(result.output()).toContain('Done. Next: npm run dev')
-    expect(result.output()).not.toMatch(/cd shop/)
+    expect(result.output()).not.toMatch(/cd (\.\/)?shop/)
   })
 
   it('typed at the prompt: the folder name is the answer, so defaults built from it are right', async () => {
@@ -431,14 +431,15 @@ describe('B-22: create in the current folder with "."', () => {
 describe('B-23 (installer side): the summaries cd relative to where you are', () => {
   it('cd is relative, quoted when needed, and left out inside the project', () => {
     const code = join('C:', 'code')
-    expect(cdCommand(join(code, 'acme'), code)).toBe('cd acme; ')
-    expect(cdCommand(join(code, 'acme'), join(code, 'acme'))).toBe('')
-    expect(cdCommand(join(code, 'dir with spaces', 'acme'), code)).toBe(
-      `cd "${join('dir with spaces', 'acme')}"; `,
+    expect(commandIn(join(code, 'acme'), code, 'npm run dev')).toBe('cd ./acme; npm run dev')
+    expect(commandIn(join(code, 'acme'), join(code, 'acme'), 'npm run dev')).toBe('npm run dev')
+    // Forward slashes and single quotes on every system (0.5.5): see acceptance-0-5-5.test.ts.
+    expect(commandIn(join(code, 'dir with spaces', 'acme'), code, 'npm run dev')).toBe(
+      "In PowerShell or Git Bash: cd './dir with spaces/acme'; npm run dev",
     )
     const options = resolveOptions({ name: 'acme', database: 'sqlite' }, code)
-    expect(cdOf(options, undefined)).toBe('cd acme; ')
-    expect(cdOf(options, join(code, 'acme'))).toBe('')
+    expect(inProject(options, undefined, 'npm run dev')).toBe('cd ./acme; npm run dev')
+    expect(inProject(options, join(code, 'acme'), 'npm run dev')).toBe('npm run dev')
   })
 
   it('a teammate resuming in a clone with another folder name gets no wrong cd', async () => {
@@ -448,7 +449,7 @@ describe('B-23 (installer side): the summaries cd relative to where you are', ()
     const resumed = await run(['--resume', project], {}, { cwd: project })
     expect(resumed.code).toBe(0)
     expect(resumed.output()).toMatch(/Every day:\s+npm run dev/)
-    expect(resumed.output()).not.toContain('cd acme')
+    expect(resumed.output()).not.toMatch(/cd (\.\/)?acme/)
     const lines = readyLines(
       resolveOptions({ name: 'acme', database: 'sqlite' }, created.cwd),
       [],

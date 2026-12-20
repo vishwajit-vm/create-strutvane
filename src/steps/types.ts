@@ -6,6 +6,7 @@
  */
 import type { ProjectOptions } from '../options.ts'
 import type { PortProbe } from '../ports.ts'
+import { printableLine } from '../printable.ts'
 import type { Prompter } from '../prompter.ts'
 import type { Reporter } from '../reporter.ts'
 import type { StepId } from '../setup-state.ts'
@@ -157,6 +158,9 @@ export interface Step {
  *
  * @example
  * return failed('docker-missing', 'Docker is not installed.', 'Install Docker Desktop, or use SQLite.')
+ *
+ * Message, hint and each line of details go through `printableLine` (printable.ts): no escape
+ * sequences, control or bidi characters, one line each.
  */
 export function failed(
   kind: FailureKind,
@@ -164,8 +168,11 @@ export function failed(
   hint: string,
   details?: readonly string[],
 ): StepOutcome {
+  // Every failure is printed, and its text often comes from programs setup ran (driver messages,
+  // the framework's hints, the last lines of a log): made safe for the terminal here, once.
+  const text = { kind, message: printableLine(message), hint: printableLine(hint) }
   const failure: StepFailure =
-    details === undefined ? { kind, message, hint } : { kind, message, hint, details }
+    details === undefined ? text : { ...text, details: details.map(printableLine) }
   return { status: 'failed', failure }
 }
 

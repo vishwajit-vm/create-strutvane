@@ -36,6 +36,7 @@
 import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { setEnvValue } from '../env-file.ts'
+import { printableLine } from '../printable.ts'
 import { CANCEL, type Choice } from '../prompter.ts'
 import { lastLines } from '../spawn.ts'
 import { COMPOSE_VOLUME_KEYS } from '../templates/compose.ts'
@@ -219,7 +220,10 @@ export function describeLeftovers(found: Leftovers): string[] {
     ...(found.containers.length > 0 ? [`containers: ${found.containers.join(', ')}`] : []),
     ...(found.networks.length > 0 ? [`networks: ${found.networks.join(', ')}`] : []),
     ...((found.running?.length ?? 0) > 0 ? [`running: ${found.running?.join(', ')}`] : []),
-    ...((found.folders?.length ?? 0) > 0 ? [`made in: ${found.folders?.join(', ')}`] : []),
+    // Folders come from Docker labels any program can set: printable, one line each.
+    ...((found.folders?.length ?? 0) > 0
+      ? [`made in: ${(found.folders ?? []).map(printableLine).join(', ')}`]
+      : []),
   ]
 }
 
@@ -410,7 +414,7 @@ async function chooseWhatToDo(
     `Docker data named ${project}`,
     elsewhere
       ? [
-          `Another project uses the Docker name ${project}${folders.length > 0 ? ` (made in ${folders.join(', ')})` : ''}:`,
+          `Another project uses the Docker name ${project}${folders.length > 0 ? ` (made in ${folders.map(printableLine).join(', ')})` : ''}:`,
           ...listed.map((line) => `  ${line}`),
           'It is not removed. This project gets a name of its own.',
         ]

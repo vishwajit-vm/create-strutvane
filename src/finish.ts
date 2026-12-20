@@ -13,10 +13,11 @@ import {
   DATABASE_LABELS,
   type Design,
   designInfo,
+  isEmail,
   otherDesign,
   type ProjectOptions,
 } from './options.ts'
-import { cdCommand } from './project-target.ts'
+import { commandAfterCd, commandIn } from './project-target.ts'
 import { QUESTIONS, type Question } from './question-registry.ts'
 import { STATE_FILE, type StepId } from './setup-state.ts'
 import { readEnvFile } from './steps/env-io.ts'
@@ -142,9 +143,13 @@ export function readyLines(
     lines.push(
       `${'Mail inbox'.padEnd(13)}http://localhost:${env.get('FORWARD_MAILPIT_PORT') ?? '8025'}`,
     )
-  const email = env.get('SEED_ADMIN_EMAIL') ?? ''
+  // From .env, which the user may have edited since: only a plain address is printed (it lands
+  // in commands to paste), else the placeholder <email>.
+  const email = commandEmail(env.get('SEED_ADMIN_EMAIL') ?? '')
   if (options.auth === 'email') {
-    lines.push(`${'Admin'.padEnd(13)}${email}`)
+    lines.push(
+      `${'Admin'.padEnd(13)}${email === '<email>' ? 'SEED_ADMIN_EMAIL in .env (not a plain email address)' : email}`,
+    )
     for (const value of showOnce) {
       lines.push(
         `${value.label.padEnd(13)}${value.value}   (shown once; change it at first sign-in)`,
@@ -154,6 +159,8 @@ export function readyLines(
   }
   if (options.auth === 'magic-link')
     lines.push(`${'Admin'.padEnd(13)}${email} (signs in with an emailed link; no password)`)
+  const token = tokenLine(options, email)
+  if (token !== undefined) lines.push(token)
   if (options.auth === 'none') {
     // No sign-in is still deny by default: say how to get the token the API now requires.
     lines.push(
@@ -163,7 +170,7 @@ export function readyLines(
   lines.push(...addOnLines(options))
   lines.push(
     '',
-    `${'Every day:'.padEnd(13)}${cdOf(options, cwd)}npm run dev`,
+    `${'Every day:'.padEnd(13)}${inProject(options, cwd, 'npm run dev')}`,
     `${'Commands:'.padEnd(13)}node strut list`,
     ...(options.design === undefined ? [] : [restyleLine(options.design)]),
     `${'Teammates:'.padEnd(13)}npm run setup   (after git clone)`,
@@ -172,6 +179,41 @@ export function readyLines(
     equivalentCommand(withCurrentConnection(options, env)),
   )
   return lines
+}
+
+/**
+ * How to get the first API token, for an app with sign-in and API tokens on (acceptance B-16:
+ * calling the API from a script took four hand-made HTTP calls). `node strut auth:token:create`
+ * comes with @strutvane/auth 0.5.3+ (`AUTH_RANGE`), prints the token once and never logs it. With
+ * teams, a token reaches a team's data only when it is bound to that team (`--team`, B-19), so
+ * the line says so. `undefined` without tokens (or without sign-in: no auth package, no command).
+ *
+ * @example
+ * tokenLine(options, 'admin@acme.test')
+ * // 'API token    node strut auth:token:create admin@acme.test --name "CI"   (printed once)'
+ */
+export function tokenLine(options: ProjectOptions, email: string): string | undefined {
+  if (options.auth === 'none' || options.apiAccess !== 'tokens' || email === '') return undefined
+  const team = options.teams ? ' --team <slug>' : ''
+  const why = options.teams
+    ? '(printed once; --team binds it to one team, without it the token reaches no team data)'
+    : '(printed once; send it as Authorization: Bearer <token>)'
+  return `${'API token'.padEnd(13)}node strut auth:token:create ${commandEmail(email)} --name "CI"${team}   ${why}`
+}
+
+/**
+ * `email` as it may appear in a printed command: itself when it is a plain address
+ * (`isEmail`, the rule the installer writes it with), `<email>` otherwise, `''` when unset. The
+ * value comes from `.env`, which can change between runs (`--resume`), and a pasted command must
+ * never carry anything but the address.
+ *
+ * @example
+ * commandEmail('admin@acme.test') // 'admin@acme.test'
+ * commandEmail('a@b.test; rm x')  // '<email>'
+ */
+export function commandEmail(email: string): string {
+  if (email === '') return ''
+  return isEmail(email) ? email : '<email>'
 }
 
 /**
@@ -244,9 +286,9 @@ function passwordLine(
   if (options.adminPasswordMode === 'type' && typedUsed)
     return `${label}the one you typed (never saved in a file)`
   if (withheld)
-    return `${label}not printed (runs with --yes, in CI or without a terminal never print it). Set one with: node strut auth:user:password ${email}`
+    return `${label}not printed (runs with --yes, in CI or without a terminal never print it). Set one with: node strut auth:user:password ${commandEmail(email) || '<email>'}`
   // The admin existed already, or setup was resumed after the seed: nothing new to show.
-  return `${label}not shown here. Set one with: node strut auth:user:password ${email}`
+  return `${label}not shown here. Set one with: node strut auth:user:password ${commandEmail(email) || '<email>'}`
 }
 
 /**
@@ -270,7 +312,7 @@ export function unfinishedLines(
     `The project is in ${options.directory}, but these steps are not done: ${unfinished.join(', ')}.`,
     `Progress is saved in ${join(...STATE_FILE)}. Fix the cause shown above, then run:`,
     '',
-    `  ${cdOf(options, cwd)}npm run setup`,
+    `  ${inProject(options, cwd, 'npm run setup')}`,
     '',
     'Setup continues from the first unfinished step.',
     'If npm prints "npm error code 2" below, that only repeats this: the project exists, setup is not finished.',
@@ -278,12 +320,19 @@ export function unfinishedLines(
 }
 
 /**
- * The `cd …; ` before a printed command: relative to where the user is, nothing when they are in
- * the project folder already, and `cd <name>; ` when that is not known.
+ * `command`, run in the project: after a `cd` relative to where the user is, alone when they are
+ * in the project folder already, `cd <name>; ` when that is not known, and with no runnable `cd`
+ * for a folder no shell quoting keeps literal (project-target.ts `commandIn`).
  *
  * @example
- * cdOf(options, options.directory) // ''
+ * inProject(options, options.directory, 'npm run dev') // 'npm run dev'
  */
-export function cdOf(options: ProjectOptions, cwd: string | undefined): string {
-  return cwd === undefined ? `cd ${options.name}; ` : cdCommand(options.directory, cwd)
+export function inProject(
+  options: ProjectOptions,
+  cwd: string | undefined,
+  command: string,
+): string {
+  return cwd === undefined
+    ? commandAfterCd(options.name, command)
+    : commandIn(options.directory, cwd, command)
 }

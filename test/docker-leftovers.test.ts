@@ -232,6 +232,16 @@ describe('finding leftovers: exact names only', () => {
     expect(found?.folders).toEqual([join(here, 'other')])
   })
 
+  it('"made in" folders (from Docker labels) print as plain text, one line each', () => {
+    const lines = describeLeftovers({
+      containers: ['acme-db-1'],
+      volumes: [],
+      networks: [],
+      folders: ['/srv/a\u001b[2J\u202eb\nc'],
+    })
+    expect(lines).toContain('made in: /srv/ab c')
+  })
+
   it('folders: exact when both exist; without case only on Windows and macOS when one does not', () => {
     const here = tempFolder('cs-same-')
     expect(sameFolder(here, `${here}/`)).toBe(true)
