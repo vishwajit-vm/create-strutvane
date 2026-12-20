@@ -101,6 +101,11 @@ export interface SweepSettings {
   readonly now?: number
   readonly maxAgeMs?: number
   readonly runsRoot?: string
+  /**
+   * Limit the resource sweep to these resources (on top of the stale rule, never instead of
+   * it). Tests that move the clock use it to reach only the stacks they made.
+   */
+  readonly scope?: (resource: DockerResource) => boolean
 }
 
 /** What {@link sweepStale} removed. */
@@ -161,7 +166,10 @@ export function sweepStale(settings: SweepSettings = {}): SweepResult {
   const folders = staleRunFolders(runFolders(runsRoot), now, maxAgeMs).filter((name) =>
     removeFolder(join(runsRoot, name)),
   )
-  const resources = removeResources(staleResources(listTestResources(), now, existsSync, maxAgeMs))
+  const scope = settings.scope ?? (() => true)
+  const resources = removeResources(
+    staleResources(listTestResources().filter(scope), now, existsSync, maxAgeMs),
+  )
   return { folders, resources }
 }
 
