@@ -168,3 +168,18 @@ export function failed(
     details === undefined ? { kind, message, hint } : { kind, message, hint, details }
   return { status: 'failed', failure }
 }
+
+/**
+ * The end of a failure hint: "choose Retry" only when someone can choose (an interactive
+ * terminal, where the recovery menu is shown); with `--yes`, in CI or without a terminal there
+ * is no menu, so the hint names the command that continues (acceptance B-15).
+ *
+ * @example
+ * retryHint(context, 'Fix it') // 'Fix it, then choose Retry. Later: npm run setup.' (terminal)
+ * retryHint(context, 'Fix it') // 'Fix it, then run: npm run setup' (--yes, CI)
+ */
+export function retryHint(context: Pick<StepContext, 'prompter'>, fix: string): string {
+  return context.prompter === undefined
+    ? `${fix}, then run: npm run setup`
+    : `${fix}, then choose Retry. Later: npm run setup.`
+}

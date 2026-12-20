@@ -24,10 +24,11 @@ import { pickFreePort } from '../ports.ts'
 import { lastLines } from '../spawn.ts'
 import { serviceContainers } from '../templates/compose.ts'
 import { compose, composeArgs } from './compose.ts'
+import { migrationLogin, permissionFailure, rlsRoleWarning } from './database-rights.ts'
 import { claimComposeName } from './docker-leftovers.ts'
 import { envValue, readEnvFile, writeEnvFile } from './env-io.ts'
 import { connectionProblem, createDatabaseSql, readEnvelope } from './own-server-check.ts'
-import { failed, type Step, type StepContext, type StepOutcome } from './types.ts'
+import { failed, retryHint, type Step, type StepContext, type StepOutcome } from './types.ts'
 
 /** Output that means "the published port is taken" (Linux, macOS and Windows wordings). */
 const PORT_TAKEN =
@@ -150,7 +151,7 @@ async function prepareOwnServer(context: StepContext): Promise<StepOutcome> {
       return failed(
         'database-connection',
         unreachableMessage(result, label, host, port, process.platform),
-        'Fix it (or change the connection details), then choose Retry. Later: npm run setup.',
+        retryHint(context, 'Fix it (or change the connection details)'),
       )
     }
   }
@@ -170,9 +171,9 @@ async function prepareOwnServer(context: StepContext): Promise<StepOutcome> {
   if (run.code === 0 || (envelope !== undefined && envelope.error === undefined)) {
     const name = env.get('DB_DATABASE') ?? ''
     if (context.options.database === 'postgres' && context.options.teams) {
-      context.reporter.warn(
-        'PostgreSQL row-level security does not apply to a superuser or a role with BYPASSRLS: if DB_USERNAME is one, only the ORM tenant scope keeps teams apart. Use a plain role for the app.',
-      )
+      // Only when the role really bypasses row-level security, as security:check finds (B-15).
+      const warning = await rlsRoleWarning(context, secrets)
+      if (warning !== undefined) context.reporter.warn(warning)
     }
     return {
       status: 'done',
@@ -180,26 +181,34 @@ async function prepareOwnServer(context: StepContext): Promise<StepOutcome> {
     }
   }
   const problem = connectionProblem(output)
-  const user = env.get('DB_USERNAME') ?? context.options.connection?.username ?? ''
+  // migrate:status signs in as the migrations' login (DB_MIGRATION_USERNAME, else DB_USERNAME).
+  const user = migrationLogin(env) || (context.options.connection?.username ?? '')
   if (problem.kind === 'database-missing') {
     const names = [env.get('DB_DATABASE') ?? '', env.get('DB_TEST_DATABASE') ?? '']
     return failed(
       'database-sql',
       `The database ${names[0] ?? ''} on ${label} at ${where} does not exist yet, or user "${user}" may not use it. Strutvane does not create databases: an administrator runs this once (for example in phpMyAdmin, HeidiSQL or psql):`,
-      'Then choose Retry. Later: npm run setup.',
+      retryHint(context, 'Run it'),
       createDatabaseSql(database, names, user, problem.account),
     )
   }
+  // Connects, but without rights on the database or its schema (B-14): the GRANT, not a bug report.
+  const denied = permissionFailure(context, problem)
+  if (denied !== undefined) return denied
   if (problem.kind === 'login-refused') {
+    const login =
+      (env.get('DB_MIGRATION_USERNAME') ?? '') === ''
+        ? 'DB_USERNAME / DB_PASSWORD'
+        : 'DB_MIGRATION_USERNAME / DB_MIGRATION_PASSWORD'
     return failed(
       'database-connection',
-      `${label} refused the login for user "${user}": wrong user name or password (DB_USERNAME / DB_PASSWORD in .env).`,
-      'Change the connection details (or fix the server), then choose Retry. Later: npm run setup.',
+      `${label} refused the login for user "${user}": wrong user name or password (${login} in .env).`,
+      retryHint(context, 'Change the connection details (or fix the server)'),
     )
   }
   return failed(
     'command-failed',
-    `node strut migrate:status could not use ${label} at ${where} (exit code ${run.code}): ${problem.detail}`,
+    `node strut migrate:status could not use ${label} at ${where} (exit code ${run.code}): ${problem.kind === 'other' ? problem.detail : `permission denied for ${problem.what}`}`,
     `Full log: ${context.logFile}. Then run: npm run setup`,
     lastLines(output, 8),
   )

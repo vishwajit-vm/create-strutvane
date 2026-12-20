@@ -14,7 +14,7 @@ import { ArgsError, helpText, type ParsedArgs, parseCommandLine } from './args.t
 import { DOCKER_INFO_ARGS, runsWindowsContainers } from './docker-info.ts'
 import { envValueProblem } from './env-file.ts'
 import { EXIT, type ExitCode } from './exit-codes.ts'
-import { readyLines, unfinishedLines } from './finish.ts'
+import { cdOf, readyLines, unfinishedLines } from './finish.ts'
 import {
   type Answers,
   DATABASE_LABELS,
@@ -28,6 +28,7 @@ import {
   resolveOptions,
 } from './options.ts'
 import type { PortProbe } from './ports.ts'
+import { currentFolderProblem, isCurrentFolder, projectTarget } from './project-target.ts'
 import { CancelledError, type Prompter } from './prompter.ts'
 import { EMPTY_LOCAL_PASSWORD_WARNING, QUESTIONS, settleAnswers } from './question-registry.ts'
 import { askMissing, review } from './questions.ts'
@@ -52,6 +53,7 @@ import { secretsNeedingValues } from './steps/secrets.ts'
 import { swallowedFlagsMessage } from './swallowed-flags.ts'
 import type { TypedSecrets } from './templates/env.ts'
 import { type RenderSettings, renderProject } from './templates/project.ts'
+import { suggestProjectName, validateProjectName } from './validate-name.ts'
 import { DIST_TAG, VERSION } from './version.ts'
 import {
   type FileWriter,
@@ -193,7 +195,13 @@ async function create(parsed: ParsedArgs, environment: InstallerEnvironment): Pr
   const reporter = environment.reporter(interactive)
   reporter.intro(`Strutvane ${VERSION}: new project`)
 
-  let answers: Answers = parsed.answers
+  // "." is the current folder (acceptance B-22): the project takes the folder's own name and is
+  // created in its parent, decided before any question so every default built from the name is
+  // right. A name typed at the prompt does the same through `currentFolder`.
+  let here = isCurrentFolder(parsed.answers.name)
+  let answers: Answers = here
+    ? { ...parsed.answers, name: projectTarget('.', environment.cwd).name }
+    : parsed.answers
   // Question 14's default: Docker mode only when Docker is installed AND running (Docker is never
   // required). Probed once, only when the answer is not given already.
   if (answers.docker === undefined && answers.database !== 'sqlite')
@@ -202,7 +210,10 @@ async function create(parsed: ParsedArgs, environment: InstallerEnvironment): Pr
     try {
       const context = {
         cwd: environment.cwd,
-        targetProblem: (name: string) => targetProblem(resolve(environment.cwd, name)),
+        targetProblem: (name: string) => nameTargetProblem(name, environment.cwd),
+        currentFolder: (typed: boolean) => {
+          here = typed
+        },
       }
       answers = await review(
         await askMissing(answers, environment.prompter, context),
@@ -226,9 +237,10 @@ async function create(parsed: ParsedArgs, environment: InstallerEnvironment): Pr
   }
   // Defaults that need a package that is not released yet move to an available choice (#3).
   answers = settleAnswers(connectionProblem)
+  const parent = here ? projectTarget('.', environment.cwd).parent : environment.cwd
   let options: ProjectOptions
   try {
-    options = resolveOptions(answers, environment.cwd)
+    options = resolveOptions(answers, parent)
   } catch (error) {
     if (!(error instanceof OptionsError)) throw error
     reporter.error(listProblems('These choices do not work together:', error.problems))
@@ -344,20 +356,49 @@ function checkGivenAnswers(
   if (answers.name === undefined && !interactive) {
     return `A project name is needed when there are no questions (--yes, CI or no terminal). For example:\n\n  npm create strutvane@${DIST_TAG} my-app -- --yes`
   }
+  const nameProblem =
+    answers.name === undefined ? undefined : givenNameProblem(answers.name, environment.cwd)
+  if (nameProblem !== undefined) return nameProblem
+  // A placeholder name checks the other answers before the name is known.
+  const target = projectTarget(answers.name ?? 'placeholder', environment.cwd)
   try {
-    // A placeholder name checks the other answers before the name is known.
-    resolveOptions(
-      settleAnswers({ ...answers, name: answers.name ?? 'placeholder' }),
-      environment.cwd,
-    )
+    resolveOptions(settleAnswers({ ...answers, name: target.name }), target.parent)
   } catch (error) {
     if (error instanceof OptionsError)
       return listProblems('These options do not work together:', error.problems)
     throw error
   }
-  return answers.name === undefined
+  return answers.name === undefined ? undefined : nameTargetProblem(answers.name, environment.cwd)
+}
+
+/**
+ * Why a name given on the command line cannot be used, said once and with a fixed name to use
+ * instead (acceptance B-21: a bad name was listed under "These options do not work together",
+ * next to a second, derived error about the admin's address). `.` means the current folder.
+ */
+function givenNameProblem(name: string, cwd: string): string | undefined {
+  if (isCurrentFolder(name)) return currentFolderProblem(cwd)
+  const problems = validateProjectName(name.trim())
+  if (problems.length === 0) return undefined
+  const fixed = suggestProjectName(name)
+  const instead =
+    fixed === undefined
+      ? ''
+      : `\n\nUse "${fixed}" instead, for example: npm create strutvane@${DIST_TAG} ${fixed}`
+  return `The project name "${name}" cannot be used:\n${problems.map((p) => `  - ${p}`).join('\n')}${instead}`
+}
+
+/**
+ * Why the folder for this name cannot hold a new project (it is a file, or not empty), or
+ * `undefined`. For `.` the current folder itself must be empty, or hold only `.git`.
+ */
+function nameTargetProblem(name: string, cwd: string): string | undefined {
+  if (!isCurrentFolder(name)) return targetProblem(resolve(cwd, name.trim()))
+  const folder = currentFolderProblem(cwd)
+  if (folder !== undefined) return folder
+  return targetProblem(cwd) === undefined
     ? undefined
-    : targetProblem(resolve(environment.cwd, answers.name))
+    : `This folder (${cwd}) is not empty, so the project cannot be created in it (nothing is ever overwritten; only .git may be there). Create it in a new folder instead: npm create strutvane@${DIST_TAG} my-app`
 }
 
 /** Step "files": write the project and its first setup state in one all-or-nothing transaction. */
@@ -667,7 +708,8 @@ async function finish(
   // The options may have changed during setup ("Use SQLite instead").
   const options = projectOptions(result.state, before.directory)
   if (!result.complete) {
-    reporter.box('Setup is not finished', unfinishedLines(options, result.unfinished))
+    const cwd = settings.environment.cwd
+    reporter.box('Setup is not finished', unfinishedLines(options, result.unfinished, cwd))
     reporter.outro('Project created; setup incomplete (exit code 2).')
     return EXIT.incomplete
   }
@@ -679,6 +721,7 @@ async function finish(
       settings.typedUsed ?? true,
       // A one-time password was made, but this run never prints secrets (H-07).
       !settings.interactive && result.showOnce.length > 0,
+      settings.environment.cwd,
     ),
   )
   if (await wantsDevServer(settings)) {
@@ -691,7 +734,7 @@ async function finish(
     })
     return EXIT.ok
   }
-  reporter.outro(`Done. Next: cd ${options.name}; npm run dev`)
+  reporter.outro(`Done. Next: ${cdOf(options, settings.environment.cwd)}npm run dev`)
   return EXIT.ok
 }
 

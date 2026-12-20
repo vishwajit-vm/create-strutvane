@@ -90,15 +90,28 @@ describe('Recommended mode (the default)', () => {
     })
   })
 
-  it('skips design for an API-only project and teams without sign-in', async () => {
+  it('skips design for an API-only project', async () => {
     const { prompter, asked } = scriptedPrompter({
       ...RECOMMENDED_ANSWERS,
       name: 'my-app',
       stack: 'api',
-      auth: 'none',
+      auth: 'magic-link',
     })
     await askMissing({}, prompter, context)
-    expect(asked).toEqual(['name', 'mode', 'stack', 'auth', 'database', 'docker'])
+    expect(asked).toEqual(['name', 'mode', 'stack', 'auth', 'teams', 'database', 'docker'])
+  })
+
+  // Acceptance B-20: "No sign-in" made an app nobody could call, so it is not offered yet.
+  it('does not offer "No sign-in" until a token can be created without sign-in', () => {
+    const question = QUESTIONS.find((q) => q.id === 'auth')
+    expect(question?.flag?.usage).toBe('--sign-in email|magic-link')
+    expect(question?.availabilityProblem({ auth: 'none' })).toMatch(/isn't available yet/)
+    expect(question?.availabilityProblem({ auth: 'none', previewCatalogue: true })).toMatch(
+      /isn't available yet/,
+    )
+    // A project made with it earlier keeps it on resume (settle only moves off missing packages).
+    expect(question?.settle({ auth: 'none' })).toEqual({ auth: 'none' })
+    expect(question?.unreleased?.({})).toEqual(['--sign-in none'])
   })
 
   it('never asks what was given as a flag', async () => {

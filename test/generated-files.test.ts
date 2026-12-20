@@ -3,7 +3,7 @@
  * container files (ADR-0021). Plus the secrets rules: nothing secret in a committed file, and the
  * installer never asks for an API key.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join, relative } from 'node:path'
 import fc from 'fast-check'
@@ -341,22 +341,27 @@ describe('secrets: never asked for, never in a committed file', () => {
     expect(file(none, 'package.json')).not.toContain('@strutvane/auth')
   })
 
-  it('no sign-in: the API requires tokens (deny by default), and the summary says so without a command no package has', async () => {
+  it('no sign-in (a project made with it earlier): the API requires tokens (deny by default)', () => {
     const project = files({ auth: 'none' })
     expect(file(project, 'config/api.ts')).toContain('"requireToken": true')
     expect(file(project, 'config/api.ts')).toContain('"access": "tokens"')
     expect(file(files(), 'config/api.ts')).toContain('"requireToken": false')
     expect(file(project, 'README.md')).toMatch(/every request needs an API token/)
+  })
+
+  // Acceptance B-20: such an app could never be called (no auth, so no token could exist). The
+  // choice is refused until @strutvane/auth can create a token without sign-in; never a public API.
+  it('--sign-in none is refused with its plan, before anything is written', async () => {
     const cwd = tempFolder()
     const { environment, output } = fakeEnvironment({
       cwd,
       argv: ['acme', '--yes', '--db', 'sqlite', '--sign-in', 'none'],
       spawn: fakePrograms().spawn,
     })
-    expect(await main(environment)).toBe(0)
-    expect(output()).toMatch(
-      /API\s+every request needs an API token \(no command creates one yet; public routes are listed in config\/api\.ts\)/,
-    )
+    expect(await main(environment)).toBe(1)
+    expect(output()).toContain("--sign-in none: no sign-in isn't available yet")
+    expect(output()).toContain('--stack api --sign-in email')
+    expect(existsSync(join(cwd, 'acme'))).toBe(false)
   })
 
   it('email-link sign-in: an admin, no password shown, nullable password column', async () => {

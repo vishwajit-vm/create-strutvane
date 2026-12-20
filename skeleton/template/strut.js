@@ -32,6 +32,7 @@ import {
   existsSync,
   linkSync,
   mkdirSync,
+  mkdtempSync,
   openSync,
   readdirSync,
   readFileSync,
@@ -1235,7 +1236,8 @@ function runHere(tool, toolArgs) {
  * - The installer that made this copy left its command in .strutvane/local/setup.json; it is used
  *   while it still exists.
  * - Otherwise (a fresh clone, or a cleaned npm cache) the installer version recorded in the
- *   committed strutvane.json runs through `npm exec`, which works from strutvane.json alone.
+ *   committed strutvane.json runs from npm, which works from strutvane.json alone (see
+ *   {@link installerFromNpm} for why it is fetched with `npm pack` first).
  */
 function setup() {
   const state = readJson('.strutvane/local/setup.json')
@@ -1253,16 +1255,56 @@ function setup() {
   }
   const npm = npmEntry('npm')
   if (npm === undefined) stop(`npm was not found next to node (${process.execPath}).`)
-  return run(process.execPath, [
-    npm,
-    'exec',
-    '--yes',
-    `--package=create-strutvane@${version}`,
-    '--',
-    'create-strutvane',
-    '--resume',
-    root,
-  ])
+  return installerFromNpm(npm, version)
+}
+
+/**
+ * Run the recorded create-strutvane version with `--resume`, with this project's npm guards intact.
+ *
+ * Why not just `npm exec --package=create-strutvane@${version}`: `.npmrc` holds new releases back
+ * a day (`min-release-age=1`) and exempts our own packages by name, but `npm exec` (npm 11.19)
+ * checks the package it runs against the age rule WITHOUT the exemptions. So for a day after
+ * every installer release a teammate's `npm run setup` stopped with "No matching version found
+ * for create-strutvane@${version} with a date before …" (acceptance B-23), and the only way past
+ * it was switching the guard off for everything.
+ *
+ * Instead: `npm pack` (which does honour `min-release-age-exclude`) downloads exactly the
+ * recorded version into a private temp folder, and `npm exec` runs that tarball. A tarball is not
+ * age-checked, but the installer's own dependencies are installed by npm under this project's
+ * `.npmrc` as always: third-party packages still wait a day, `@strutvane/*` does not. Only the
+ * pinned version recorded in strutvane.json is ever fetched (no range, no tag). The temp folder
+ * is removed afterwards (a run killed outright, for example by closing the terminal, may leave
+ * it in the system temp folder).
+ */
+function installerFromNpm(npm, version) {
+  const folder = mkdtempSync(join(tmpdir(), 'strutvane-setup-'))
+  let problem
+  let status = 1
+  try {
+    const tarball = join(folder, `create-strutvane-${version}.tgz`)
+    const packed = spawnSync(
+      process.execPath,
+      [npm, 'pack', `create-strutvane@${version}`, '--pack-destination', folder, '--silent'],
+      { cwd: root, stdio: ['ignore', 'ignore', 'inherit'], windowsHide: true },
+    )
+    if (packed.error || packed.status !== 0 || !existsSync(tarball)) {
+      problem = `npm could not download create-strutvane@${version}, the installer that made this project (see the npm error above). Check your network and npm registry settings, then run: npm run setup`
+    } else {
+      // Not run(): its "could not start" path exits at once, before the clean-up below.
+      const resumed = spawnSync(
+        process.execPath,
+        [npm, 'exec', '--yes', `--package=${tarball}`, '--', 'create-strutvane', '--resume', root],
+        { cwd: root, stdio: 'inherit', windowsHide: true },
+      )
+      if (resumed.error) problem = `npm could not start: ${resumed.error.message}`
+      else status = resumed.status ?? 1
+    }
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+  // After the clean-up: stop() exits the process at once, which would skip the `finally`.
+  if (problem !== undefined) stop(problem)
+  return status
 }
 
 /** `services:down --volumes` deletes the database: confirm first (decision #6). */

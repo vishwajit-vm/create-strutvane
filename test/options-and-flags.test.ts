@@ -180,9 +180,11 @@ describe('flags: one for every question (CI mode)', () => {
   })
 
   it('explains unknown flags and bad values, listing the allowed choices', () => {
-    expect(() => parseCommandLine(['--databse', 'mysql'])).toThrow(
-      /Unknown option '--databse'.*--help/,
-    )
+    expect(() => parseCommandLine(['--databse', 'mysql'])).toThrow(/"--databse" is not an option/)
+    // Never parseArgs' own advice about '--' (acceptance B-21); a near miss names the real flag.
+    expect(() => parseCommandLine(['--bogus'])).not.toThrow(/positional argument/)
+    expect(() => parseCommandLine(['x', '--dokcer'])).toThrow(/Did you mean --docker\?/)
+    expect(() => parseCommandLine(['x', '--no-dokcer'])).toThrow(/Did you mean --docker\?/)
     try {
       parseCommandLine(['x', '--db', 'oracle', '--stack', 'mobile', '--security', 'sso'])
       expect.unreachable()
@@ -366,13 +368,12 @@ describe('flags swallowed by npm (options before "--")', () => {
 // defaults. The flags are now --sign-in and --ci-workflow; the old names still work after "--".
 describe('renamed flags: --sign-in and --ci-workflow', () => {
   it('the new names work, and --help lists only them', () => {
-    expect(parseCommandLine(['a', '--sign-in', 'none', '--no-ci-workflow']).answers).toMatchObject({
-      auth: 'none',
-      ci: false,
-    })
+    expect(
+      parseCommandLine(['a', '--sign-in', 'magic-link', '--no-ci-workflow']).answers,
+    ).toMatchObject({ auth: 'magic-link', ci: false })
     expect(parseCommandLine(['a', '--ci-workflow']).answers).toMatchObject({ ci: true })
     const help = helpText('x')
-    expect(help).toContain('--sign-in email|magic-link|none')
+    expect(help).toContain('--sign-in email|magic-link')
     expect(help).toContain('--ci-workflow / --no-ci-workflow')
     expect(help).not.toMatch(/--auth\b|--ci\b(?!-)/)
   })
@@ -400,12 +401,12 @@ describe('renamed flags: --sign-in and --ci-workflow', () => {
     const cwd = tempFolder()
     const { environment, output } = fakeEnvironment({
       cwd,
-      argv: ['my-app', '--yes', '--db', 'sqlite', '--auth', 'none', '--no-git'],
+      argv: ['my-app', '--yes', '--db', 'sqlite', '--auth', 'magic-link', '--no-git'],
       spawn: (await import('./helpers/programs.ts')).fakePrograms().spawn,
     })
     expect(await main(environment)).toBe(0)
     expect(output()).toMatch(/^--auth is now --sign-in/)
-    expect(output()).toContain('--sign-in none')
+    expect(output()).toContain('--sign-in magic-link')
   })
 
   it('the "same project" command uses the new names', async () => {

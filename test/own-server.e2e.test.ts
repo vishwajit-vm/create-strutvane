@@ -105,8 +105,9 @@ function install(
       '--no-git',
       '--stack',
       'api',
+      // Email-link sign-in: auth is installed (B-20 refuses "none"), and no password is printed.
       '--sign-in',
-      'none',
+      'magic-link',
       '--testing',
       'none',
       '--no-agents',
@@ -192,6 +193,18 @@ describe.runIf(dockerWorks)(
         sql,
       ])
 
+    /**
+     * The migrations setup ran in `database`: users, the cache and queue tables (G-07) and, since
+     * these apps sign in by email link (B-20 refuses "none"), the two of @strutvane/auth.
+     */
+    const expectMigrationsRan = (database: string) => {
+      const names = mysqlSql(`SELECT name FROM ${database}.migrations ORDER BY name`)
+        .split(/\r?\n/)
+        .filter(Boolean)
+      expect(names).toHaveLength(5)
+      expect(names.filter((name) => /_create_users_table|_auth_/.test(name))).toHaveLength(3)
+    }
+
     /** The SQL lines setup printed for an administrator (the CREATE DATABASE ones). */
     const printedSql = (output: string): string[] =>
       output
@@ -248,7 +261,7 @@ describe.runIf(dockerWorks)(
         /MySQL at 127\.0\.0\.1:\d+: connected, database own_mysql ready/,
       )
       expect(run.env().get('DB_CONNECTION')).toBe('mysql')
-      expect(mysqlSql('SELECT COUNT(*) FROM own_mysql.migrations')).toBe('3') // users + the cache and queue tables (G-07)
+      expectMigrationsRan('own_mysql')
       expect(`${run.output}${resumed.output}`).not.toContain(ROOT_PASSWORD)
     }, 600_000)
 
@@ -301,7 +314,7 @@ describe.runIf(dockerWorks)(
       for (const line of sql) mysqlSql(line)
       const resumed = run.resume()
       expect(resumed.code, resumed.output).toBe(0)
-      expect(mysqlSql('SELECT COUNT(*) FROM own_limited.migrations')).toBe('3') // users + the cache and queue tables (G-07)
+      expectMigrationsRan('own_limited')
       expect(`${run.output}${resumed.output}`).not.toContain('Lim-Pass-4711')
     }, 600_000)
 
@@ -344,7 +357,7 @@ describe.runIf(dockerWorks)(
       expect(readFileSync(join(run.directory, 'strutvane.json'), 'utf8')).not.toContain(
         ROOT_PASSWORD,
       )
-      expect(mysqlSql('SELECT COUNT(*) FROM url_app.migrations')).toBe('3') // users + the cache and queue tables (G-07)
+      expectMigrationsRan('url_app')
     }, 600_000)
 
     it('PostgreSQL: a missing database stops setup with CREATE DATABASE lines; after an admin runs them, npm run setup finishes', () => {

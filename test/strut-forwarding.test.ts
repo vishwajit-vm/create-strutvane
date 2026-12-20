@@ -185,26 +185,38 @@ describe('strut.js in Docker mode', () => {
   })
 
   it('setup runs on the host: a fresh clone resumes with the recorded installer version (#9)', () => {
-    // No .strutvane/local/setup.json: npm exec runs the create-strutvane that made the project.
+    // No .strutvane/local/setup.json: the create-strutvane that made the project runs from npm.
+    // It is fetched with `npm pack` and run as a tarball, because `npm exec` age-checks a registry
+    // name without the .npmrc exemptions (acceptance B-23; the skeleton's strut-setup tests cover
+    // the details). The fake npm makes the tarball on `pack` and records each call.
     const fakeNpm = join(directory, '..', 'fake-npm', 'npm-cli.js')
+    const log = `${fakeNpm}.calls`
     mkdirSync(join(directory, '..', 'fake-npm'), { recursive: true })
+    writeFileSync(log, '')
     writeFileSync(
       fakeNpm,
-      `require('node:fs').writeFileSync(${JSON.stringify(`${fakeNpm}.args`)}, JSON.stringify(process.argv.slice(2)))`,
+      `const fs = require('node:fs'), path = require('node:path')
+const args = process.argv.slice(2)
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
+if (args[0] === 'pack') {
+  const to = args[args.indexOf('--pack-destination') + 1]
+  fs.writeFileSync(path.join(to, args[1].replace('@', '-') + '.tgz'), 'tarball')
+}`,
     )
     const result = strut(['setup'], { npm_execpath: fakeNpm })
     expect(result.calls).toHaveLength(0)
     expect(result.code, result.output).toBe(0)
-    const args = JSON.parse(readFileSync(`${fakeNpm}.args`, 'utf8')) as string[]
-    expect(args.slice(0, -1)).toEqual([
-      'exec',
-      '--yes',
-      `--package=create-strutvane@${VERSION}`,
-      '--',
-      'create-strutvane',
-      '--resume',
-    ])
-    expect(sameFolder(args.at(-1), directory)).toBe(true)
+    const [pack, exec] = readFileSync(log, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as string[])
+    expect(pack?.slice(0, 2)).toEqual(['pack', `create-strutvane@${VERSION}`])
+    expect(exec?.slice(0, 2)).toEqual(['exec', '--yes'])
+    expect(exec?.[2]).toMatch(
+      new RegExp(`^--package=.+create-strutvane-${VERSION.replaceAll('.', '\\.')}\\.tgz$`),
+    )
+    expect(exec?.slice(3, -1)).toEqual(['--', 'create-strutvane', '--resume'])
+    expect(sameFolder(exec?.at(-1), directory)).toBe(true)
   })
 
   it('setup uses the installer that made this copy while it still exists', () => {

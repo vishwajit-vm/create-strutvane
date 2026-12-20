@@ -8,7 +8,13 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NpmNotFoundError, npmCliCandidates, resolveNpmCli } from '../src/npm-cli.ts'
 import { isPortFree, pickFreePort } from '../src/ports.ts'
-import { assertNoShellNeeded, nodeSpawner, redactValues, resolveExecutable } from '../src/spawn.ts'
+import {
+  assertNoShellNeeded,
+  CHILD_ENV,
+  nodeSpawner,
+  redactValues,
+  resolveExecutable,
+} from '../src/spawn.ts'
 import { installArgs } from '../src/steps/install.ts'
 import { tempFolder } from './helpers/fakes.ts'
 
@@ -85,6 +91,23 @@ describe('no shell, no shims', () => {
       cwd: process.cwd(),
     })
     expect(none).toMatchObject({ code: 0, output: '[]' })
+  })
+
+  // Docker's "What's next" / Ask Gordon tips are for a person at a terminal; in the installer they
+  // filled the setup log and the last lines shown with a failure. Every child gets the switch,
+  // because `node strut …` starts Docker itself; a spec's own env still wins.
+  it('every program runs with DOCKER_CLI_HINTS=false unless the spec sets it', async () => {
+    const show = ['-e', 'process.stdout.write(String(process.env.DOCKER_CLI_HINTS))']
+    expect(CHILD_ENV).toEqual({ DOCKER_CLI_HINTS: 'false' })
+    const quiet = await nodeSpawner({ command: process.execPath, args: show, cwd: process.cwd() })
+    expect(quiet).toMatchObject({ code: 0, output: 'false' })
+    const own = await nodeSpawner({
+      command: process.execPath,
+      args: show,
+      cwd: process.cwd(),
+      env: { DOCKER_CLI_HINTS: 'true' },
+    })
+    expect(own.output).toBe('true')
   })
 
   it('installs without dependency scripts: npm install the first time, npm ci once the lockfile exists', () => {
