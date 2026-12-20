@@ -14,7 +14,12 @@
 import { parseEnv } from '../env-file.ts'
 import { DATABASE_LABELS } from '../options.ts'
 import { readEnvFile } from './env-io.ts'
-import { type ConnectionProblem, grantSql, readEnvelope } from './own-server-check.ts'
+import {
+  type ConnectionProblem,
+  frameworkDenial,
+  grantSql,
+  readEnvelope,
+} from './own-server-check.ts'
 import { failed, retryHint, type StepContext, type StepOutcome } from './types.ts'
 
 /**
@@ -60,6 +65,48 @@ export function permissionFailure(
     `${label}: user "${user}" can sign in, but may not use ${problem.what}, so migrations cannot create the app's tables. Strutvane creates no roles or rights: an administrator runs this once (for example in phpMyAdmin, HeidiSQL or psql):`,
     `${retryHint(context, 'Run it')}${ownerRole}`,
     grantSql(server, names, user, problem.account),
+  )
+}
+
+/**
+ * The failure for the framework's own `database_permission_denied` (framework 0.5.6+, exit code
+ * 5): its message, the statements from its hint one per line, and its hint followed by the command
+ * that continues setup. `undefined` when the output holds no such report (an older framework):
+ * the caller then falls back to {@link permissionFailure}.
+ *
+ * Why the framework's words win over the installer's own SQL: the framework knows which role ran
+ * the command (`DB_MIGRATION_USERNAME` or the app's runtime role) and offers the app's runtime
+ * role nothing beyond CONNECT (ADR-0007 rule 4); its hint then leads with the owner-role setup.
+ * The installer's {@link grantSql} would make that role the database owner.
+ *
+ * @example
+ * frameworkPermissionFailure(context, output)
+ * // failed('database-sql', 'PostgreSQL refused the role "app" …', 'Migrations need … Do that, then run: npm run setup', ['GRANT CONNECT …'])
+ */
+export function frameworkPermissionFailure(
+  context: StepContext,
+  output: string,
+): StepOutcome | undefined {
+  const denial = frameworkDenial(output)
+  if (denial === undefined) return undefined
+  const env = parseEnv(readEnvFile(context.directory))
+  const database = env.get('DB_DATABASE') ?? ''
+  const test = env.get('DB_TEST_DATABASE') ?? ''
+  // The framework speaks about the database the command used; npm test uses the test database.
+  const testNote =
+    test === '' || test === database
+      ? ''
+      : ` The test database ${test} (DB_TEST_DATABASE) needs the same rights for npm test.`
+  const sentence = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`)
+  return failed(
+    'database-sql',
+    `${sentence(denial.message)} Strutvane creates no roles or rights: ${
+      denial.statements.length === 0
+        ? 'the hint below says what to change.'
+        : 'an administrator runs this once (for example in phpMyAdmin, HeidiSQL or psql):'
+    }`,
+    `${sentence(denial.hint)}${testNote} ${retryHint(context, 'Do that')}`,
+    denial.statements,
   )
 }
 

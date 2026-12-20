@@ -19,7 +19,7 @@ import { askMissing, pruneAnswers, review, reviewLines } from '../src/questions.
 import { loadState } from '../src/setup-state.ts'
 import { findSwallowedFlags } from '../src/swallowed-flags.ts'
 import { renderProject } from '../src/templates/project.ts'
-import { FRAMEWORK_RANGE } from '../src/version.ts'
+import { UI_RANGE } from '../src/version.ts'
 import { fakeEnvironment, scriptedPrompter, tempFolder } from './helpers/fakes.ts'
 import { fakePrograms } from './helpers/programs.ts'
 
@@ -183,11 +183,11 @@ describe('generated files per design', () => {
       const other = DESIGN_NAMES.find((name) => name !== design)
       const packageName = `@strutvane/design-${design}`
 
-      // Released with the framework (the core train), so it uses the framework's range.
+      // Released with the core train; ui and the designs share their own 0.5 floor (UI_RANGE).
       const manifest = JSON.parse(file(project, 'package.json')) as {
         dependencies: Record<string, string>
       }
-      expect(manifest.dependencies[packageName]).toBe(FRAMEWORK_RANGE)
+      expect(manifest.dependencies[packageName]).toBe(UI_RANGE)
       expect(
         Object.keys(manifest.dependencies).filter((name) => name.startsWith('@strutvane/design-')),
       ).toEqual([packageName])
@@ -239,7 +239,7 @@ describe('--yes path (no questions)', () => {
     const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
     }
-    expect(manifest.dependencies['@strutvane/design-crisp']).toBe(FRAMEWORK_RANGE)
+    expect(manifest.dependencies['@strutvane/design-crisp']).toBe(UI_RANGE)
     expect(readFileSync(join(directory, 'config', 'ui.ts'), 'utf8')).toContain("design: 'crisp',")
     expect(existsSync(join(directory, 'resources', 'ui', 'theme.css'))).toBe(true)
     expect(loadState(directory).options.design).toBe('crisp')

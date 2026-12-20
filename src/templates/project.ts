@@ -27,8 +27,7 @@ import { projectPackages } from '../question-registry.ts'
 import { renderSkeletonApp, skeletonApiPrefix } from '../skeleton/app.ts'
 import {
   ABSORBED_PACKAGES,
-  AUTH_RANGE,
-  CORE_TRAIN,
+  CORE_RANGES,
   DRIVERS,
   FRAMEWORK_RANGE,
   type PinnedPackage,
@@ -183,8 +182,8 @@ export function packagesFor(options: ProjectOptions): string[] {
  * with this installer, otherwise the newest compatible catalogue version.
  */
 function rangeOf(name: string, options: ProjectOptions): string {
-  if (name === '@strutvane/auth') return AUTH_RANGE
-  if (CORE_TRAIN.includes(name)) return FRAMEWORK_RANGE
+  const core = CORE_RANGES[name]
+  if (core !== undefined) return core
   const entry = installerCatalogue().entries.find((candidate) => candidate.package === name)
   if (entry === undefined) throw new Error(`${name} is not in the package catalogue`)
   return catalogueRange(entry, { preview: options.previewCatalogue })
@@ -196,7 +195,7 @@ function rangeOf(name: string, options: ProjectOptions): string {
  * would install a second kernel (integration finding C1), so meeting one is a bug, not a choice.
  *
  * @example
- * dependencies(options)['@strutvane/framework'] // '^0.5.0'
+ * dependencies(options)['@strutvane/framework'] // '^0.5.6'
  */
 export function dependencies(options: ProjectOptions): Record<string, string> {
   const result: Record<string, string> = {}

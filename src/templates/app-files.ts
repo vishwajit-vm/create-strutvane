@@ -76,6 +76,37 @@ function dataConfig(
 }
 
 /**
+ * The comment on top of `config/api.ts`, true for this app (acceptance B-18):
+ * - only an app with a UI is told about `VITE_API_URL` (the UI's API base, read by Vite; an
+ *   API-only app has no Vite at all);
+ * - the token line says how a token is made: `node strut auth:token:create` (@strutvane/auth
+ *   0.5.3+) when API tokens are on, nothing when they are off, and the old "no command" note only
+ *   for a project made without sign-in (no auth package, so no token store; `--sign-in none` is
+ *   refused for new projects since 0.5.4, B-20).
+ *
+ * @example
+ * apiConfigComment(apiOnlyOptions, '/api')
+ * // "// The API (/api, the apiPrefix in bootstrap/app.ts: change both together).\n..."
+ */
+export function apiConfigComment(options: ProjectOptions, apiPrefix: string): string {
+  const where =
+    options.stack === 'full'
+      ? `// The API (${apiPrefix}, the apiPrefix in bootstrap/app.ts). To move it, change both together and set
+// VITE_API_URL in .env to the same path: the UI calls ${apiPrefix} while VITE_API_URL is unset.`
+      : `// The API (${apiPrefix}, the apiPrefix in bootstrap/app.ts: change both together).`
+  const version = `// version '': the prefix is the whole API base, nothing is added to it (so auth is at ${apiPrefix}/auth).`
+  const tokens =
+    options.auth === 'none'
+      ? `// Deny by default: without sign-in every request needs an API token
+// (no command creates one yet); a route opts out only explicitly, one by one.`
+      : options.apiAccess === 'tokens'
+        ? `// API tokens: node strut auth:token:create <email> --name <name> makes one for an account (printed
+// once; ${options.teams ? "add --team <slug> to reach that team's data, " : ''}send it as Authorization: Bearer <token>).`
+        : ''
+  return [where, version, tokens].filter((line) => line !== '').join('\n')
+}
+
+/**
  * The config files that record installer answers for packages that are not built yet (the
  * packages read them when they arrive). Plain data, like `config/auth.ts` and
  * `config/tenancy.ts`: they are not `defineConfig` files and not in `config/index.ts`, so they
@@ -87,20 +118,13 @@ function dataConfig(
  */
 function answerConfigFiles(options: ProjectOptions, apiPrefix: string): GeneratedFile[] {
   const files = [
-    dataConfig(
-      'config/api.ts',
-      `// The API (${apiPrefix}, the apiPrefix in bootstrap/app.ts; change both, and VITE_API_URL, together).
-// version '': the prefix is the whole API base, nothing is added to it (so auth is at ${apiPrefix}/auth).
-// Deny by default: without sign-in every request needs an API token
-// (no command creates one yet); a route opts out only explicitly, one by one.`,
-      {
-        prefix: apiPrefix,
-        version: '',
-        requireToken: options.auth === 'none',
-        access: options.apiAccess,
-        publicRoutes: [`${apiPrefix}/health`],
-      },
-    ),
+    dataConfig('config/api.ts', apiConfigComment(options, apiPrefix), {
+      prefix: apiPrefix,
+      version: '',
+      requireToken: options.auth === 'none',
+      access: options.apiAccess,
+      publicRoutes: [`${apiPrefix}/health`],
+    }),
     dataConfig(
       'config/mail.ts',
       '// Mail. Development always uses Mailpit (Docker) or the log; this is the production mailer.',

@@ -14,6 +14,7 @@
 
 import type { Answers, ProjectOptions } from '../options.ts'
 import { teamsNote } from '../options.ts'
+import { shellPath } from '../project-target.ts'
 import type { Reporter } from '../reporter.ts'
 import { projectOptions, type SetupState, STEP_IDS, type StepId, withStep } from '../setup-state.ts'
 import { databaseStep } from './database.ts'
@@ -350,7 +351,7 @@ export function sameFailureMessage(
   return [
     `The same error happened again (${repeats} times in a row): nothing changed since the last try, so Retry alone will fail the same way.`,
     `Read the full log: ${logFile}`,
-    `Check the app${when}: cd ${directory}; node strut doctor`,
+    `Check the app${when}: cd ${shellPath(directory)}; node strut doctor`,
   ].join(' ')
 }
 

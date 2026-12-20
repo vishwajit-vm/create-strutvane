@@ -154,6 +154,8 @@ export function readyLines(
   }
   if (options.auth === 'magic-link')
     lines.push(`${'Admin'.padEnd(13)}${email} (signs in with an emailed link; no password)`)
+  const token = tokenLine(options, email)
+  if (token !== undefined) lines.push(token)
   if (options.auth === 'none') {
     // No sign-in is still deny by default: say how to get the token the API now requires.
     lines.push(
@@ -172,6 +174,26 @@ export function readyLines(
     equivalentCommand(withCurrentConnection(options, env)),
   )
   return lines
+}
+
+/**
+ * How to get the first API token, for an app with sign-in and API tokens on (acceptance B-16:
+ * calling the API from a script took four hand-made HTTP calls). `node strut auth:token:create`
+ * comes with @strutvane/auth 0.5.3 (`AUTH_RANGE`), prints the token once and never logs it. With
+ * teams, a token reaches a team's data only when it is bound to that team (`--team`, B-19), so
+ * the line says so. `undefined` without tokens (or without sign-in: no auth package, no command).
+ *
+ * @example
+ * tokenLine(options, 'admin@acme.test')
+ * // 'API token    node strut auth:token:create admin@acme.test --name "CI"   (printed once)'
+ */
+export function tokenLine(options: ProjectOptions, email: string): string | undefined {
+  if (options.auth === 'none' || options.apiAccess !== 'tokens' || email === '') return undefined
+  const team = options.teams ? ' --team <slug>' : ''
+  const why = options.teams
+    ? '(printed once; --team binds it to one team, without it the token reaches no team data)'
+    : '(printed once; send it as Authorization: Bearer <token>)'
+  return `${'API token'.padEnd(13)}node strut auth:token:create ${email} --name "CI"${team}   ${why}`
 }
 
 /**

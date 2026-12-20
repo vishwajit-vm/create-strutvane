@@ -1,0 +1,354 @@
+/**
+ * create-strutvane 0.5.5: the installer's side of the 2026-12-15 acceptance items that needed the
+ * newer framework and auth (hub `packages/_work/_acceptance/ACCEPTANCE-2026-12-15-nodocker-api-teams.md`):
+ * - B-14: framework 0.5.6+ reports a login without rights as `database_permission_denied` (exit
+ *   code 5) with the GRANT in its hint; setup shows that hint and the command that continues,
+ *   never "report the bug" and never its own "make the app's role the owner" SQL instead;
+ * - B-16/B-19: the "Ready" box and `config/api.ts` name `node strut auth:token:create` (auth 0.5.3);
+ * - B-18: `config/api.ts` mentions `VITE_API_URL` only in an app that has a UI;
+ * - B-23: every printed `cd` works for every target form ('.', a name, `--resume` with a relative,
+ *   nested or absolute folder), in PowerShell and POSIX shells alike;
+ * - the newest published framework and auth are the floors of the ranges written into apps.
+ */
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { readyLines, tokenLine } from '../src/finish.ts'
+import { type InstallerEnvironment, main } from '../src/main.ts'
+import { type Answers, resolveOptions } from '../src/options.ts'
+import { cdCommand, shellPath } from '../src/project-target.ts'
+import { loadState } from '../src/setup-state.ts'
+import {
+  EXIT_DATABASE,
+  frameworkDenial,
+  PERMISSION_DENIED_CODE,
+} from '../src/steps/own-server-check.ts'
+import { sameFailureMessage } from '../src/steps/runner.ts'
+import { apiConfigComment } from '../src/templates/app-files.ts'
+import { renderProject } from '../src/templates/project.ts'
+import {
+  AUTH_RANGE,
+  CORE_RANGES,
+  CORE_TRAIN,
+  FRAMEWORK_RANGE,
+  FRAMEWORK_VERSION,
+  MINIMUM_VERSIONS,
+  UI_RANGE,
+} from '../src/version.ts'
+import { fakeEnvironment, tempFolder } from './helpers/fakes.ts'
+import { fakePrograms, type ProgramOverrides } from './helpers/programs.ts'
+
+const DB_PASSWORD = 'Own-Pass-5505' // trufflehog:ignore (fake test password)
+
+async function run(
+  argv: string[],
+  overrides: ProgramOverrides = {},
+  extra: Partial<InstallerEnvironment> & { readonly cwd?: string } = {},
+) {
+  const cwd = extra.cwd ?? tempFolder()
+  const world = fakePrograms(overrides)
+  const session = fakeEnvironment({ ...extra, cwd, argv, spawn: world.spawn })
+  const code = await main(session.environment)
+  return { code, cwd, world, output: session.output }
+}
+
+/** The framework 0.5.6 hint for the app's own role on PostgreSQL without CONNECT. */
+const CONNECT_HINT =
+  'Migrations need a role that owns the database: set DB_MIGRATION_USERNAME / DB_MIGRATION_PASSWORD to a role that owns the database: node strut migrate, migrate:* and db:seed then run as that role, and DB_USERNAME stays the app\'s role, which owns nothing (see .env.example). If the app\'s role can\'t connect at all, also run as a superuser or the database owner (psql): GRANT CONNECT ON DATABASE "acme" TO "c2app_user";'
+
+/** The framework 0.5.6 hint for the app's own role without CREATE on schema public: no statement. */
+const OWNER_ROLE_HINT =
+  "Migrations need a role that owns the database: set DB_MIGRATION_USERNAME / DB_MIGRATION_PASSWORD to a role that owns the database: node strut migrate, migrate:* and db:seed then run as that role, and DB_USERNAME stays the app's role, which owns nothing (see .env.example)."
+
+/** What `node strut migrate:status --json` prints for a `DatabaseAccessError` (framework 0.5.6). */
+function deniedEnvelope(message: string, hint: string): { code: number; output: string } {
+  const body = {
+    schemaVersion: 1,
+    ok: false,
+    command: 'migrate:status',
+    exitCode: EXIT_DATABASE,
+    data: { code: PERMISSION_DENIED_CODE, message, hint },
+    error: { code: PERMISSION_DENIED_CODE, message: `${message}\n  → ${hint}` },
+    warnings: [],
+  }
+  return { code: EXIT_DATABASE, output: `${JSON.stringify(body, null, 2)}\n` }
+}
+
+/** What `node strut migrate --seed` prints for it on stderr (human output, exit code 5). */
+function deniedHuman(message: string, hint: string): { code: number; output: string } {
+  return {
+    code: EXIT_DATABASE,
+    output: `Database: pgsql 127.0.0.1:5432/acme\n\u001b[31merror\u001b[39m ${message}\n  → ${hint}\n`,
+  }
+}
+
+const ownPostgres = [
+  '--yes',
+  '--no-docker',
+  '--no-git',
+  '--db',
+  'postgres',
+  '--db-user',
+  'c2app_user',
+  '--sign-in',
+  'magic-link',
+]
+
+describe("B-14: the framework's database_permission_denied is shown with its GRANT", () => {
+  const noConnect =
+    'PostgreSQL refused the role "c2app_user" on database "acme": permission denied for database "acme"'
+  const noCreate =
+    'PostgreSQL refused the role "c2app_user" on database "acme": permission denied for schema public'
+
+  it('reads the report from the --json envelope and from the human output', () => {
+    expect(frameworkDenial(deniedEnvelope(noConnect, CONNECT_HINT).output)).toEqual({
+      message: noConnect,
+      hint: CONNECT_HINT,
+      statements: ['GRANT CONNECT ON DATABASE "acme" TO "c2app_user";'],
+    })
+    // Colour codes and the "Database: …" line before it change nothing.
+    expect(frameworkDenial(deniedHuman(noCreate, OWNER_ROLE_HINT).output)).toEqual({
+      message: noCreate,
+      hint: OWNER_ROLE_HINT,
+      statements: [],
+    })
+    // Without `data` (an envelope of another shape), the joined error message is split.
+    const bare = JSON.stringify(
+      {
+        ok: false,
+        data: null,
+        error: { code: PERMISSION_DENIED_CODE, message: `${noConnect}\n  → ${CONNECT_HINT}` },
+      },
+      null,
+      2,
+    )
+    expect(frameworkDenial(`${bare}\n`)?.hint).toBe(CONNECT_HINT)
+  })
+
+  it('every statement form the framework writes is picked out of the hint', () => {
+    const migrationRole =
+      'MySQL refused the migration role "lim" on database "shop": SELECT command denied to user'
+    const statements = [
+      'GRANT USAGE, CREATE ON SCHEMA "public" TO "crm_owner";',
+      'ALTER TABLE "users" OWNER TO "crm_owner";',
+      "GRANT CREATE, ALTER, DROP, INDEX, REFERENCES, SELECT, INSERT, UPDATE, DELETE ON `shop`.* TO 'lim'@'%';",
+    ]
+    for (const statement of statements) {
+      const hint = `Run as a superuser or the database owner (psql): ${statement} Then run the command again.`
+      expect(frameworkDenial(deniedHuman(migrationRole, hint).output)?.statements).toEqual([
+        statement,
+      ])
+    }
+  })
+
+  it('anything else is not a denial: older frameworks, other errors, a hint-less report', () => {
+    expect(
+      frameworkDenial(
+        'error Unexpected error: permission denied for schema public\nhint: … report the bug.',
+      ),
+    ).toBeUndefined()
+    expect(
+      frameworkDenial(
+        `${JSON.stringify({ ok: false, error: { code: 'internal_error', message: 'x' } }, null, 2)}\n`,
+      ),
+    ).toBeUndefined()
+    expect(frameworkDenial(`error ${noConnect}\n`)).toBeUndefined()
+    expect(frameworkDenial('')).toBeUndefined()
+  })
+
+  it('database step: the framework hint, its GRANT, the test database and npm run setup', async () => {
+    const result = await run(
+      ['acme', ...ownPostgres],
+      {
+        strut: (spec) =>
+          spec.args.includes('migrate:status')
+            ? deniedEnvelope(noConnect, CONNECT_HINT)
+            : undefined,
+      },
+      { env: { STRUT_DB_PASSWORD: DB_PASSWORD } },
+    )
+    expect(result.code).toBe(2)
+    const output = result.output()
+    expect(output).toContain(noConnect)
+    expect(output).toContain('GRANT CONNECT ON DATABASE "acme" TO "c2app_user";')
+    expect(output).toContain('Migrations need a role that owns the database')
+    expect(output).toContain('The test database acme_test (DB_TEST_DATABASE) needs the same rights')
+    expect(output).toContain('Do that, then run: npm run setup')
+    // The installer's own "make the app's role the owner" SQL is not offered over the framework's.
+    expect(output).not.toContain('OWNER TO')
+    expect(output).not.toMatch(/report the bug|Unexpected error/)
+    expect(output).not.toContain(DB_PASSWORD)
+    const state = loadState(join(result.cwd, 'acme'))
+    expect(state.steps.database.status).toBe('failed')
+    expect(state.steps.migrate.status).toBe('pending')
+  })
+
+  it('migrate step: exit code 5 with the human report → its hint, no statement invented', async () => {
+    const result = await run(
+      ['acme', ...ownPostgres],
+      {
+        strut: (spec) =>
+          spec.args.includes('migrate') && !spec.args.includes('migrate:status')
+            ? deniedHuman(noCreate, OWNER_ROLE_HINT)
+            : undefined,
+      },
+      { env: { STRUT_DB_PASSWORD: DB_PASSWORD } },
+    )
+    expect(result.code).toBe(2)
+    const output = result.output()
+    expect(output).toContain(noCreate)
+    expect(output).toContain('the hint below says what to change')
+    expect(output).toContain('set DB_MIGRATION_USERNAME / DB_MIGRATION_PASSWORD')
+    expect(output).toContain('Do that, then run: npm run setup')
+    expect(output).not.toContain('OWNER TO')
+    expect(output).not.toMatch(/report the bug|exit code 5\)/)
+    expect(loadState(join(result.cwd, 'acme')).steps.migrate.status).toBe('failed')
+  })
+})
+
+/** Resolved options for a scenario, placed in a temp folder. */
+function optionsOf(answers: Partial<Answers>) {
+  return resolveOptions({ name: 'acme', database: 'sqlite', ...answers }, tempFolder())
+}
+
+describe('B-18: config/api.ts says only what is true for this app', () => {
+  it('VITE_API_URL only with a UI; the token command when tokens are on', () => {
+    const full = apiConfigComment(optionsOf({}), '/api')
+    expect(full).toContain('VITE_API_URL in .env')
+    expect(full).toContain('the UI calls /api while VITE_API_URL is unset')
+    expect(full).toContain('node strut auth:token:create <email> --name <name>')
+    expect(full).not.toContain('no command creates one')
+    const api = apiConfigComment(optionsOf({ stack: 'api' }), '/api')
+    expect(api).not.toContain('VITE')
+    expect(api).toContain('change both together')
+    expect(api).toContain('auth:token:create')
+    expect(apiConfigComment(optionsOf({ teams: true }), '/api')).toContain('add --team <slug>')
+    const noTokens = apiConfigComment(optionsOf({ apiAccess: 'none' }), '/api')
+    expect(noTokens).not.toMatch(/token/i)
+    // Every line stays a comment, so the file is still valid TypeScript.
+    for (const text of [full, api, noTokens])
+      for (const line of text.split('\n')) expect(line).toMatch(/^\/\/ /)
+  })
+
+  it('the rendered API-only app has no VITE_API_URL in config/api.ts', () => {
+    const files = renderProject(optionsOf({ stack: 'api' }))
+    const config = files.find((candidate) => candidate.path === 'config/api.ts')?.content ?? ''
+    expect(config).toContain(
+      '// The API (/api, the apiPrefix in bootstrap/app.ts: change both together).',
+    )
+    expect(config).not.toContain('VITE_API_URL')
+    expect(config).toContain('export default {')
+  })
+})
+
+describe('B-16/B-19: the Ready box says how to make the first API token', () => {
+  it('names auth:token:create with the admin, and --team in a teams app', () => {
+    expect(tokenLine(optionsOf({}), 'admin@acme.test')).toBe(
+      'API token    node strut auth:token:create admin@acme.test --name "CI"   (printed once; send it as Authorization: Bearer <token>)',
+    )
+    expect(tokenLine(optionsOf({ teams: true }), 'admin@acme.test')).toContain(
+      'auth:token:create admin@acme.test --name "CI" --team <slug>',
+    )
+    expect(tokenLine(optionsOf({ apiAccess: 'none' }), 'admin@acme.test')).toBeUndefined()
+    expect(tokenLine(optionsOf({}), '')).toBeUndefined()
+  })
+
+  it('an API-only app shows it in the Ready box after a real run', async () => {
+    const result = await run(['acme', '--yes', '--db', 'sqlite', '--no-git', '--stack', 'api'])
+    expect(result.code).toBe(0)
+    expect(result.output()).toMatch(
+      /API token\s+node strut auth:token:create admin@acme\.test --name "CI"/,
+    )
+    const lines = readyLines(
+      resolveOptions({ name: 'acme', database: 'sqlite', stack: 'api' }, result.cwd),
+      [],
+    )
+    expect(lines.some((line) => line.startsWith('API token'))).toBe(true)
+  })
+})
+
+describe('B-23: the printed cd works for every target form', () => {
+  const code = join('C:', 'code')
+
+  it('a name, a nested folder, a folder beside or above, and "." (nothing)', () => {
+    expect(cdCommand(join(code, 'acme'), code)).toBe('cd acme; ')
+    expect(cdCommand(join(code, 'apps', 'clients', 'acme'), code)).toBe('cd apps/clients/acme; ')
+    expect(cdCommand(join(code, 'acme'), join(code, 'other'))).toBe('cd ../acme; ')
+    expect(cdCommand(join(code, 'acme'), join(code, 'acme', 'app', 'models'))).toBe('cd ../..; ')
+    expect(cdCommand(join(code, 'acme'), join(code, 'acme'))).toBe('')
+  })
+
+  // Another Windows drive: path.relative gives the absolute target there (win32 paths only).
+  it.runIf(process.platform === 'win32')(
+    'a folder on another drive gets its absolute path, with forward slashes',
+    () => {
+      expect(cdCommand('D:\\work\\acme', 'C:\\code')).toBe('cd D:/work/acme; ')
+    },
+  )
+
+  it('quoting: spaces in double quotes, $ ` ! in single quotes, plain paths bare', () => {
+    expect(shellPath('apps\\acme')).toBe('apps/acme')
+    expect(shellPath('dir with spaces/acme')).toBe('"dir with spaces/acme"')
+    expect(shellPath('a&b/acme')).toBe('"a&b/acme"')
+    expect(shellPath('price$list/acme')).toBe("'price$list/acme'")
+    expect(shellPath('it`s/acme')).toBe("'it`s/acme'")
+    expect(shellPath('wow!/acme')).toBe("'wow!/acme'")
+    expect(shellPath("o'brien/acme")).toBe('"o\'brien/acme"')
+    expect(shellPath('C:/code/acme')).toBe('C:/code/acme')
+  })
+
+  it('--resume <relative or nested folder> from a parent folder prints the cd to it', async () => {
+    const root = tempFolder()
+    const apps = join(root, 'apps')
+    mkdirSync(apps, { recursive: true })
+    const created = await run(['acme', '--yes', '--db', 'sqlite', '--no-git'], {}, { cwd: apps })
+    expect(created.code).toBe(0)
+    expect(created.output()).toMatch(/Every day:\s+cd acme; npm run dev/)
+    const nested = await run(['--resume', join('apps', 'acme')], {}, { cwd: root })
+    expect(nested.code).toBe(0)
+    expect(nested.output()).toMatch(/Every day:\s+cd apps\/acme; npm run dev/)
+    const absolute = await run(['--resume', join(apps, 'acme')], {}, { cwd: join(apps, 'acme') })
+    expect(absolute.output()).toMatch(/Every day:\s+npm run dev/)
+  })
+
+  it('the "same error again" hint quotes a project folder with spaces', () => {
+    expect(sameFailureMessage(2, '/x/setup.log', '/home/me/my apps/acme', true)).toContain(
+      'cd "/home/me/my apps/acme"; node strut doctor',
+    )
+    expect(sameFailureMessage(2, 'C:\\a\\setup.log', 'C:\\code\\acme', true)).toContain(
+      'cd C:/code/acme; node strut doctor',
+    )
+  })
+})
+
+describe('0.5.5 versions: the newest published framework and auth are the floors', () => {
+  it('framework ^0.5.6 and auth ^0.5.3; ui and the designs keep ^0.5.0', () => {
+    expect(FRAMEWORK_RANGE).toBe('^0.5.6')
+    expect(AUTH_RANGE).toBe('^0.5.3')
+    expect(UI_RANGE).toBe('^0.5.0')
+    expect(FRAMEWORK_VERSION).toBe('0.5.6')
+  })
+
+  it('every core-train package has its own range, and setup checks the same floor', () => {
+    expect(Object.keys(CORE_RANGES).sort()).toEqual([...CORE_TRAIN].sort())
+    for (const [name, range] of Object.entries(CORE_RANGES))
+      expect(`^${MINIMUM_VERSIONS[name] ?? ''}`, name).toBe(range)
+  })
+
+  it('a generated app gets those ranges', () => {
+    const files = renderProject(optionsOf({}))
+    const manifest = JSON.parse(
+      files.find((candidate) => candidate.path === 'package.json')?.content ?? '{}',
+    ) as { dependencies: Record<string, string> }
+    expect(manifest.dependencies).toMatchObject({
+      '@strutvane/framework': '^0.5.6',
+      '@strutvane/auth': '^0.5.3',
+      '@strutvane/ui': '^0.5.0',
+      '@strutvane/design-crisp': '^0.5.0',
+    })
+    const strutvane = JSON.parse(
+      files.find((candidate) => candidate.path === 'strutvane.json')?.content ?? '{}',
+    ) as { framework: string }
+    expect(strutvane.framework).toBe('^0.5.6')
+  })
+})

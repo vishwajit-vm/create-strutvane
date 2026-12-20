@@ -10,7 +10,9 @@
  *   migrate --seed` (inside the app container, where STRUTVANE_IN_CONTAINER=1 stops forwarding);
  * - the first admin's one-time password travels only in STRUT_SEED_ADMIN_PASSWORD (environment);
  *   the seeder prints "Admin created: <email>" when it used it;
- * - exit 0 = migrated and seeded; exit 3 = database unreachable; anything else = failed;
+ * - exit 0 = migrated and seeded; exit 3 = database unreachable; exit 5 with the code
+ *   `database_permission_denied` (framework 0.5.6+) = the login lacks a right, and its hint has the
+ *   GRANT, which setup shows; anything else = failed;
  * - apps with sign-in: `node strut auth:migration` runs first, because the first admin's seeder
  *   (@strutvane/auth's createFirstAdmin()) needs auth's tables, and those arrive as ordinary
  *   migration files the app owns. It is idempotent (files already there are left alone), so a
@@ -31,7 +33,7 @@ import { addOnInstalls } from '../add-ons.ts'
 import { type CommandResult, lastLines } from '../spawn.ts'
 import { type FrameworkTable, frameworkTables } from '../templates/env.ts'
 import { execInApp } from './compose.ts'
-import { permissionFailure } from './database-rights.ts'
+import { frameworkPermissionFailure, permissionFailure } from './database-rights.ts'
 import { connectionProblem, readEnvelope } from './own-server-check.ts'
 import { failed, retryHint, type Step, type StepContext } from './types.ts'
 
@@ -190,7 +192,11 @@ export const migrateStep: Step = {
     }
     // A login that may connect but not create tables (PostgreSQL 15+ without CREATE on schema
     // public, MySQL without CREATE): the GRANT to run, not "report the bug" (acceptance B-14).
-    const denied = permissionFailure(context, connectionProblem(result.output))
+    // Framework 0.5.6+ says so itself (`database_permission_denied`, exit code 5) with the rights
+    // that are safe for the role that ran; an older one is read from the driver's words.
+    const denied =
+      frameworkPermissionFailure(context, result.output) ??
+      permissionFailure(context, connectionProblem(result.output))
     if (denied !== undefined) return denied
     return failed(
       'command-failed',

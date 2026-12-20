@@ -433,8 +433,9 @@ describe('B-23 (installer side): the summaries cd relative to where you are', ()
     const code = join('C:', 'code')
     expect(cdCommand(join(code, 'acme'), code)).toBe('cd acme; ')
     expect(cdCommand(join(code, 'acme'), join(code, 'acme'))).toBe('')
+    // Forward slashes on every system (0.5.5): a backslash is an escape in POSIX shells.
     expect(cdCommand(join(code, 'dir with spaces', 'acme'), code)).toBe(
-      `cd "${join('dir with spaces', 'acme')}"; `,
+      'cd "dir with spaces/acme"; ',
     )
     const options = resolveOptions({ name: 'acme', database: 'sqlite' }, code)
     expect(cdOf(options, undefined)).toBe('cd acme; ')

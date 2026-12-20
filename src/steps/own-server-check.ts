@@ -31,7 +31,7 @@
 export interface CommandEnvelope {
   readonly ok: boolean
   readonly exitCode?: number
-  readonly error?: { readonly code?: string; readonly message?: string }
+  readonly error?: { readonly code?: string; readonly message?: string; readonly hint?: string }
 }
 
 /** What a failed connection check means for the person installing. */
@@ -110,6 +110,79 @@ export function connectionProblem(output: string): ConnectionProblem {
   }
   if (LOGIN_REFUSED.test(text)) return { kind: 'login-refused' }
   return { kind: 'other', detail: text.replace(/^Unexpected error:\s*/, '').trim() }
+}
+
+/**
+ * The framework's stable code for a login that connects but lacks the rights a command needs
+ * (`@strutvane/framework` 0.5.6+, `DatabaseAccessError`; acceptance B-14). The CLI exits with its
+ * database code ({@link EXIT_DATABASE}) and gives the GRANT to run in the hint.
+ */
+export const PERMISSION_DENIED_CODE = 'database_permission_denied'
+
+/** The exit code `node strut` uses for a database error such as a missing GRANT (`EXIT.DATABASE`). */
+export const EXIT_DATABASE = 5
+
+/**
+ * What the framework said about a missing right: its message (engine, role, database and the
+ * driver's words), its hint (what to run, or the owner role to set up) and the SQL statements
+ * named in that hint, ready to show one per line.
+ */
+export interface FrameworkDenial {
+  readonly message: string
+  readonly hint: string
+  readonly statements: readonly string[]
+}
+
+/** Terminal colour codes, removed before the human output is read. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching the ESC of ANSI colour codes is the point
+const ANSI = /\u001b\[[0-9;]*m/g
+
+/**
+ * The framework's human rendering of a `DatabaseAccessError`: `error <message>` then
+ * `  → <hint>` (framework `toFailure` puts both in the message, which the CLI prints after
+ * "error"). The message always reads "<engine> refused (the migration role|the role) …".
+ */
+const HUMAN_DENIAL =
+  /^(?:error\s+)?((?:PostgreSQL|MySQL|MariaDB) refused (?:the migration role|the role) "[^\n]*)\r?\n[ \t]*→[ \t]*([^\r\n]+)/m
+
+/** The statements in a framework hint (`GRANT …;`, `ALTER TABLE … OWNER TO …;`). */
+const HINT_STATEMENTS = /\b(?:GRANT|ALTER TABLE)\s[^;]*;/g
+
+/**
+ * The framework's own report of a missing right (`database_permission_denied`, framework 0.5.6+),
+ * read from a `--json` envelope or from the human output; `undefined` for anything else (an older
+ * framework, another error). Why prefer it over {@link connectionProblem}: the framework knows
+ * which role ran the command and gives only rights that are safe for it. The app's runtime role
+ * is never offered CREATE or ownership (ADR-0007 rule 4: an owner can switch row-level security
+ * off); the hint then says to set `DB_MIGRATION_USERNAME` instead.
+ *
+ * @example
+ * frameworkDenial('error PostgreSQL refused the role "app" on database "crm": permission denied for database "crm"\n  → Migrations need …')
+ * // { message: 'PostgreSQL refused the role "app" …', hint: 'Migrations need …', statements: [] }
+ */
+export function frameworkDenial(output: string): FrameworkDenial | undefined {
+  const envelope = readEnvelope(output)
+  if (envelope !== undefined) {
+    if (envelope.error?.code !== PERMISSION_DENIED_CODE) return undefined
+    const data: unknown = Reflect.get(envelope, 'data')
+    const field = (name: string): string | undefined => {
+      const value: unknown =
+        typeof data === 'object' && data !== null ? Reflect.get(data, name) : undefined
+      return typeof value === 'string' && value !== '' ? value : undefined
+    }
+    // `data` holds message and hint apart; `error.message` is both, joined by "→".
+    const [joinedMessage = '', joinedHint = ''] = (envelope.error.message ?? '').split(/\n\s*→\s*/)
+    return denial(field('message') ?? joinedMessage, field('hint') ?? joinedHint)
+  }
+  const match = HUMAN_DENIAL.exec(output.replace(ANSI, ''))
+  return match?.[1] === undefined || match[2] === undefined ? undefined : denial(match[1], match[2])
+}
+
+function denial(message: string, hint: string): FrameworkDenial | undefined {
+  const text = message.trim()
+  const fix = hint.trim()
+  if (text === '' || fix === '') return undefined
+  return { message: text, hint: fix, statements: fix.match(HINT_STATEMENTS) ?? [] }
 }
 
 /** A MySQL identifier in backticks (a backtick inside is doubled). */

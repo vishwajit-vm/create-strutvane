@@ -24,7 +24,12 @@ import { pickFreePort } from '../ports.ts'
 import { lastLines } from '../spawn.ts'
 import { serviceContainers } from '../templates/compose.ts'
 import { compose, composeArgs } from './compose.ts'
-import { migrationLogin, permissionFailure, rlsRoleWarning } from './database-rights.ts'
+import {
+  frameworkPermissionFailure,
+  migrationLogin,
+  permissionFailure,
+  rlsRoleWarning,
+} from './database-rights.ts'
 import { claimComposeName } from './docker-leftovers.ts'
 import { envValue, readEnvFile, writeEnvFile } from './env-io.ts'
 import { connectionProblem, createDatabaseSql, readEnvelope } from './own-server-check.ts'
@@ -193,7 +198,8 @@ async function prepareOwnServer(context: StepContext): Promise<StepOutcome> {
     )
   }
   // Connects, but without rights on the database or its schema (B-14): the GRANT, not a bug report.
-  const denied = permissionFailure(context, problem)
+  // The framework's own report (0.5.6+) first: it gives only rights safe for the role that ran.
+  const denied = frameworkPermissionFailure(context, output) ?? permissionFailure(context, problem)
   if (denied !== undefined) return denied
   if (problem.kind === 'login-refused') {
     const login =

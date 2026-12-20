@@ -60,14 +60,44 @@ export function currentFolderProblem(cwd: string): string | undefined {
 /**
  * The `cd` a summary prints before `npm run …`: the project folder relative to where the user
  * is, or nothing when they are in it already (created with `.`, or a teammate's `npm run setup`
- * in a clone whose folder has another name; acceptance B-23).
+ * in a clone whose folder has another name; acceptance B-23). Every target form gets a path that
+ * works: a name (`cd acme`), `.` (nothing), `--resume` with a relative, nested or absolute folder
+ * (relative to the user's folder, `../`-style when it is beside or above it), and a folder on
+ * another Windows drive (that folder's absolute path, as `relative` gives no relative one).
  *
  * @example
  * cdCommand('C:/code/acme', 'C:/code')       // 'cd acme; '
  * cdCommand('C:/code/acme', 'C:/code/acme')  // ''
+ * cdCommand('C:/code/apps/acme', 'C:/code')  // 'cd apps/acme; '
  */
 export function cdCommand(directory: string, cwd: string): string {
   const path = relative(cwd, directory)
   if (path === '') return ''
-  return /[\s'"`$;&|<>()]/.test(path) ? `cd "${path}"; ` : `cd ${path}; `
+  return `cd ${shellPath(path)}; `
+}
+
+/** Characters that make a path need quotes in PowerShell, cmd or a POSIX shell. */
+const NEEDS_QUOTES = /[\s'"`$;&|<>()!#*?[\]{}~,^%=]/
+/** Characters that double quotes do not keep literal in PowerShell or a POSIX shell. */
+const EXPANDS_IN_DOUBLE_QUOTES = /["`$!]/
+
+/**
+ * A path as one shell word for the commands the installer prints (`cd <path>; npm run dev`):
+ * forward slashes (Windows' `cd` takes them too, and a backslash is an escape in Git Bash, WSL
+ * and macOS/Linux shells), bare when it is plain, in double quotes when it has spaces or other
+ * separators, and in single quotes when double quotes would still expand something (`$`, a
+ * backtick, `!`): PowerShell and POSIX shells both keep single-quoted text as it is.
+ *
+ * @example
+ * shellPath('apps\\acme')        // 'apps/acme'
+ * shellPath('dir with spaces')  // '"dir with spaces"'
+ * shellPath('price$list')       // "'price$list'"
+ */
+export function shellPath(path: string): string {
+  const slashed = path.replaceAll('\\', '/')
+  if (!NEEDS_QUOTES.test(slashed)) return slashed
+  if (EXPANDS_IN_DOUBLE_QUOTES.test(slashed) && !slashed.includes("'")) return `'${slashed}'`
+  // Double quotes. For a folder holding both a single quote and `$`, a backtick or `!` no quoting
+  // is literal in every shell (PowerShell writes `''`, POSIX `'\''`), so it is printed as it is.
+  return `"${slashed}"`
 }
