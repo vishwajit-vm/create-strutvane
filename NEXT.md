@@ -42,7 +42,8 @@ B-21, B-22, B-23, plus `DOCKER_CLI_HINTS=false`. Versioned 0.5.4 (74dc735).
 - skeleton#19 merged, then `npm run vendor:skeleton -- --ref <skeleton main sha>` here (the
   vendored ref is a branch commit until then), gate again, and change "skeleton vendored at
   3584ee6" in CHANGELOG.md (0.5.4) to the main sha. skeleton#19's head is
-  b714be0 (a test-only macOS fix on top of 3584ee6), so the vendored files should not change.
+  93ed30f (test-only commits on top of 3584ee6: a macOS path fix and the .npmrc guard tests), so
+  the vendored files should not change.
 
 ## Not done here (other repos)
 - Docs: remove the "fresh clone in the first day" caution (`npm_config_min_release_age=0`) from
