@@ -25,6 +25,7 @@ import {
 } from '../src/steps/own-server-check.ts'
 import { sameFailureMessage } from '../src/steps/runner.ts'
 import { apiConfigComment } from '../src/templates/app-files.ts'
+import { type EnvVar, renderEnvFiles } from '../src/templates/env.ts'
 import { renderProject } from '../src/templates/project.ts'
 import {
   AUTH_RANGE,
@@ -50,6 +51,13 @@ async function run(
   const session = fakeEnvironment({ ...extra, cwd, argv, spawn: world.spawn })
   const code = await main(session.environment)
   return { code, cwd, world, output: session.output }
+}
+
+const REQUIRE_HTTPS: EnvVar = {
+  key: 'APP_REQUIRE_HTTPS',
+  value: 'true',
+  commentedOut: true,
+  comment: 'When set, production refuses to start with an APP_URL that is not https.',
 }
 
 /** The framework 0.5.6 hint for the app's own role on PostgreSQL without CONNECT. */
@@ -408,11 +416,11 @@ describe('B-23: the printed cd works for every target form', () => {
 })
 
 describe('0.5.5 versions: the newest published framework and auth are the floors', () => {
-  it('framework ^0.5.6 and auth ^0.5.3; ui and the designs keep ^0.5.0', () => {
-    expect(FRAMEWORK_RANGE).toBe('^0.5.6')
-    expect(AUTH_RANGE).toBe('^0.5.3')
+  it('framework ^0.5.7 and auth ^0.5.4; ui and the designs keep ^0.5.0', () => {
+    expect(FRAMEWORK_RANGE).toBe('^0.5.7')
+    expect(AUTH_RANGE).toBe('^0.5.4')
     expect(UI_RANGE).toBe('^0.5.0')
-    expect(FRAMEWORK_VERSION).toBe('0.5.6')
+    expect(FRAMEWORK_VERSION).toBe('0.5.7')
   })
 
   it('every core-train package has its own range, and setup checks the same floor', () => {
@@ -427,14 +435,53 @@ describe('0.5.5 versions: the newest published framework and auth are the floors
       files.find((candidate) => candidate.path === 'package.json')?.content ?? '{}',
     ) as { dependencies: Record<string, string> }
     expect(manifest.dependencies).toMatchObject({
-      '@strutvane/framework': '^0.5.6',
-      '@strutvane/auth': '^0.5.3',
+      '@strutvane/framework': '^0.5.7',
+      '@strutvane/auth': '^0.5.4',
       '@strutvane/ui': '^0.5.0',
       '@strutvane/design-crisp': '^0.5.0',
     })
     const strutvane = JSON.parse(
       files.find((candidate) => candidate.path === 'strutvane.json')?.content ?? '{}',
     ) as { framework: string }
-    expect(strutvane.framework).toBe('^0.5.6')
+    expect(strutvane.framework).toBe('^0.5.7')
+  })
+})
+
+describe('APP_REQUIRE_HTTPS is documented, commented out, below TRUST_PROXY', () => {
+  const envOf = (path: string) =>
+    renderProject(optionsOf({})).find((candidate) => candidate.path === path)?.content ?? ''
+
+  it('in .env.example and .env: one comment line and "# APP_REQUIRE_HTTPS=true", never active', () => {
+    for (const path of ['.env.example', '.env']) {
+      const text = envOf(path)
+      if (text === '') continue
+      const lines = text.split('\n')
+      const at = lines.indexOf('# APP_REQUIRE_HTTPS=true')
+      expect(at, path).toBeGreaterThan(1)
+      expect(lines[at - 1]).toBe(
+        '# When set, production refuses to start with an APP_URL that is not https (framework 0.5.7+; 0.6 makes that the default).',
+      )
+      expect(lines[at - 2]).toMatch(/^TRUST_PROXY=/)
+      expect(lines.filter((line) => line.startsWith('APP_REQUIRE_HTTPS='))).toEqual([])
+      expect(text.match(/APP_REQUIRE_HTTPS=/g)).toHaveLength(1)
+    }
+    expect(envOf('.env.example')).toContain('# APP_REQUIRE_HTTPS=true')
+  })
+
+  it('a skeleton that documents the key already is not repeated, set or commented', () => {
+    const sections = [
+      { title: 'Application', vars: [{ key: 'TRUST_PROXY', value: '0' }, REQUIRE_HTTPS] },
+    ]
+    for (const template of [
+      'TRUST_PROXY=0\n# APP_REQUIRE_HTTPS=true\n',
+      'TRUST_PROXY=0\nAPP_REQUIRE_HTTPS=false\n',
+    ]) {
+      const { example } = renderEnvFiles(template, sections)
+      expect(example.match(/APP_REQUIRE_HTTPS=/g)).toHaveLength(1)
+    }
+    // No previous key in the template: appended under the section heading instead.
+    const { example } = renderEnvFiles('APP_NAME=x\n', sections)
+    expect(example).toContain('# Application\nTRUST_PROXY=0\n# When set')
+    expect(example).toMatch(/# APP_REQUIRE_HTTPS=true\n$/)
   })
 })

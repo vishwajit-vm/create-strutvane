@@ -184,7 +184,7 @@ export function readyLines(
 /**
  * How to get the first API token, for an app with sign-in and API tokens on (acceptance B-16:
  * calling the API from a script took four hand-made HTTP calls). `node strut auth:token:create`
- * comes with @strutvane/auth 0.5.3 (`AUTH_RANGE`), prints the token once and never logs it. With
+ * comes with @strutvane/auth 0.5.3+ (`AUTH_RANGE`), prints the token once and never logs it. With
  * teams, a token reaches a team's data only when it is bound to that team (`--team`, B-19), so
  * the line says so. `undefined` without tokens (or without sign-in: no auth package, no command).
  *
