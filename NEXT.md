@@ -109,3 +109,9 @@ Third gate after the security-review fixes and the 0.5.7 / 0.5.4 ranges, on fe61
 - 780 tests passed, 8 skipped.
 - Coverage 94.54 / 88.51 / 95.35 / 95.26; build OK.
 - Docker was up and the run took 474 s, with the same skip count, so docker.e2e and own-server.e2e ran for real (inferred).
+
+Fourth gate after the re-review items, on 737ac6e (agent-reported): `npm ci` + `npm run ci` exit 1. The cause was Docker, not the change:
+- 38 files passed, 3 failed, 2 skipped. 780 tests passed, 3 failed, 14 skipped. Run time 1,747 s under load.
+- docker.e2e (MySQL, PostgreSQL) and own-server.e2e: Docker refused to create networks ("all predefined address pools have been fully subnetted"). Nine orphaned `s13-*` compose stacks from interrupted docker.e2e runs (created 20:42, 21:10 and 21:20 IST, still up) hold the pools. Their owner is not certain, so I left them alone for the coordinator to decide.
+- command-failure.test.ts "(a)…(d)" timed out at 120 s under that load. Re-run alone through the slot runner: 16 / 16 passed in 3.6 s.
+- Needs a re-run of the gate once the networks are freed.
