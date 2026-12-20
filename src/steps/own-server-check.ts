@@ -146,8 +146,69 @@ const ANSI = /\u001b\[[0-9;]*m/g
 const HUMAN_DENIAL =
   /^(?:error\s+)?((?:PostgreSQL|MySQL|MariaDB) refused (?:the migration role|the role) "[^\n]*)\r?\n[ \t]*→[ \t]*([^\r\n]+)/m
 
-/** The statements in a framework hint (`GRANT …;`, `ALTER TABLE … OWNER TO …;`). */
-const HINT_STATEMENTS = /\b(?:GRANT|ALTER TABLE)\s[^;]*;/g
+/** Where a statement starts in the framework's hint: `GRANT …` or `ALTER TABLE …`, in capitals. */
+const STATEMENT_START = /\b(?:GRANT|ALTER TABLE)\s/g
+
+/** The quote characters SQL uses: strings, PostgreSQL identifiers, MySQL identifiers. */
+const QUOTES = new Set(["'", '"', '`'])
+
+/**
+ * The SQL statements in the framework's hint, quote-aware: a statement runs from `GRANT` or
+ * `ALTER TABLE` to the first `;` outside quotes, where a quote character inside quotes is
+ * doubled (`"a""b"`, `` `a``b` ``, `'o''brien'`). Fails closed: when any statement does not end
+ * cleanly (an unclosed quote, no `;`), it returns `[]`, and only the hint text is shown, never a
+ * statement cut in the wrong place.
+ *
+ * @example
+ * hintStatements('Run as a superuser (psql): GRANT CONNECT ON DATABASE "a;b" TO "app"; Then …')
+ * // ['GRANT CONNECT ON DATABASE "a;b" TO "app";']
+ */
+export function hintStatements(hint: string): readonly string[] {
+  const statements: string[] = []
+  let from = 0
+  for (;;) {
+    STATEMENT_START.lastIndex = from
+    const start = STATEMENT_START.exec(hint)
+    if (start === null) return statements
+    const end = statementEnd(hint, start.index)
+    if (end === undefined) return []
+    statements.push(hint.slice(start.index, end + 1))
+    from = end + 1
+  }
+}
+
+/** The index of the `;` that ends the statement starting at `from`, outside quotes; or `undefined`. */
+function statementEnd(text: string, from: number): number | undefined {
+  let quote: string | undefined
+  for (let index = from; index < text.length; index += 1) {
+    const char = text.charAt(index)
+    if (quote === undefined) {
+      if (char === ';') return index
+      if (QUOTES.has(char)) quote = char
+    } else if (char === quote) {
+      // A doubled quote stays inside; a single one closes.
+      if (text.charAt(index + 1) === quote) index += 1
+      else quote = undefined
+    }
+  }
+  return undefined
+}
+
+/**
+ * The statements to show: the framework's own `data.grants` when its `--json` envelope has them
+ * (each a string that {@link hintStatements} reads as exactly itself), else the ones in the hint.
+ * Framework 0.5.6 and 0.5.7 send none, so the hint is read (framework issue #59 asks for them).
+ */
+function deniedStatements(grants: unknown, hint: string): readonly string[] {
+  if (Array.isArray(grants) && grants.length > 0) {
+    const clean = grants.every(
+      (grant): grant is string =>
+        typeof grant === 'string' && hintStatements(grant).join('') === grant.trim(),
+    )
+    if (clean) return grants.map((grant: string) => grant.trim())
+  }
+  return hintStatements(hint)
+}
 
 /**
  * The framework's own report of a missing right (`database_permission_denied`, framework 0.5.6+),
@@ -173,17 +234,19 @@ export function frameworkDenial(output: string): FrameworkDenial | undefined {
     }
     // `data` holds message and hint apart; `error.message` is both, joined by "→".
     const [joinedMessage = '', joinedHint = ''] = (envelope.error.message ?? '').split(/\n\s*→\s*/)
-    return denial(field('message') ?? joinedMessage, field('hint') ?? joinedHint)
+    const grants: unknown =
+      typeof data === 'object' && data !== null ? Reflect.get(data, 'grants') : undefined
+    return denial(field('message') ?? joinedMessage, field('hint') ?? joinedHint, grants)
   }
   const match = HUMAN_DENIAL.exec(output.replace(ANSI, ''))
   return match?.[1] === undefined || match[2] === undefined ? undefined : denial(match[1], match[2])
 }
 
-function denial(message: string, hint: string): FrameworkDenial | undefined {
+function denial(message: string, hint: string, grants?: unknown): FrameworkDenial | undefined {
   const text = message.trim()
   const fix = hint.trim()
   if (text === '' || fix === '') return undefined
-  return { message: text, hint: fix, statements: fix.match(HINT_STATEMENTS) ?? [] }
+  return { message: text, hint: fix, statements: deniedStatements(grants, fix) }
 }
 
 /** A MySQL identifier in backticks (a backtick inside is doubled). */
