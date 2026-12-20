@@ -27,11 +27,27 @@
  * @module
  */
 
-/** The `--json` envelope every framework command prints (only the parts read here). */
+/**
+ * The `--json` envelope every framework command prints (only the parts read here), checked field
+ * by field ({@link readEnvelope}): what is here has the type it says.
+ */
 export interface CommandEnvelope {
   readonly ok: boolean
   readonly exitCode?: number
-  readonly error?: { readonly code?: string; readonly message?: string; readonly hint?: string }
+  /**
+   * The problem, only when `ok` is `false` and the envelope has an `error` key. Each field is kept
+   * only when it is a string; an `error` that is not an object is `{}`, a failure that names
+   * nothing (never mistaken for "no error").
+   */
+  readonly error?: {
+    readonly code?: string
+    readonly message?: string
+    readonly hint?: string
+    /** The issues list, unchecked: readers check each entry. */
+    readonly issues?: unknown
+  }
+  /** `data`, unchecked: readers check what they take from it. */
+  readonly data?: unknown
 }
 
 /** What a failed connection check means for the person installing. */
@@ -53,24 +69,67 @@ export type ConnectionProblem =
     }
   | { readonly kind: 'other'; readonly detail: string }
 
+/** Where an envelope may start: a line that is just `{`. */
+const ENVELOPE_START = /^\{\s*$/gm
+
 /**
  * The framework's `--json` envelope inside a command's output (stdout and stderr together), or
  * undefined when there is none (the command crashed before printing it, or it is not JSON).
  *
+ * The LAST block shaped like an envelope wins (a `{ … }` printed earlier, for example by an app's
+ * own code while booting, is not the command's answer), and it must have a boolean `ok`. Its
+ * fields are checked, not trusted (see {@link CommandEnvelope}).
+ *
  * @example
- * readEnvelope('{\n  "schemaVersion": 1,\n  "ok": true\n}\n') // { schemaVersion: 1, ok: true }
+ * readEnvelope('{\n  "schemaVersion": 1,\n  "ok": true\n}\n') // { ok: true }
  */
 export function readEnvelope(output: string): CommandEnvelope | undefined {
-  const start = output.search(/^\{\s*$/m)
-  if (start === -1) return undefined
+  const starts = [...output.matchAll(ENVELOPE_START)].map((match) => match.index)
+  for (const start of starts.reverse()) {
+    const envelope = envelopeAt(output, start)
+    if (envelope !== undefined) return envelope
+  }
+  return undefined
+}
+
+/** The envelope whose `{` line starts at `start`, checked; `undefined` when it is not one. */
+function envelopeAt(output: string, start: number): CommandEnvelope | undefined {
   const end = output.indexOf('\n}', start)
   if (end === -1) return undefined
+  let parsed: unknown
   try {
-    const parsed: unknown = JSON.parse(output.slice(start, end + 2))
-    if (typeof parsed !== 'object' || parsed === null || !('ok' in parsed)) return undefined
-    return parsed as CommandEnvelope
+    parsed = JSON.parse(output.slice(start, end + 2))
   } catch {
     return undefined
+  }
+  if (typeof parsed !== 'object' || parsed === null) return undefined
+  const ok: unknown = Reflect.get(parsed, 'ok')
+  if (typeof ok !== 'boolean') return undefined
+  const exitCode: unknown = Reflect.get(parsed, 'exitCode')
+  const data: unknown = Reflect.get(parsed, 'data')
+  const error =
+    ok === false && 'error' in parsed ? problemOf(Reflect.get(parsed, 'error')) : undefined
+  return {
+    ok,
+    ...(typeof exitCode === 'number' ? { exitCode } : {}),
+    ...(error === undefined ? {} : { error }),
+    ...(data === undefined ? {} : { data }),
+  }
+}
+
+/** `error`'s string fields (and its issues, unchecked); `{}` when it is not an object. */
+function problemOf(error: unknown): NonNullable<CommandEnvelope['error']> {
+  if (typeof error !== 'object' || error === null || Array.isArray(error)) return {}
+  const text = (name: string): Record<string, string> => {
+    const value: unknown = Reflect.get(error, name)
+    return typeof value === 'string' ? { [name]: value } : {}
+  }
+  const issues: unknown = Reflect.get(error, 'issues')
+  return {
+    ...text('code'),
+    ...text('message'),
+    ...text('hint'),
+    ...(issues === undefined ? {} : { issues }),
   }
 }
 
@@ -226,7 +285,7 @@ export function frameworkDenial(output: string): FrameworkDenial | undefined {
   const envelope = readEnvelope(output)
   if (envelope !== undefined) {
     if (envelope.error?.code !== PERMISSION_DENIED_CODE) return undefined
-    const data: unknown = Reflect.get(envelope, 'data')
+    const data = envelope.data
     const field = (name: string): string | undefined => {
       const value: unknown =
         typeof data === 'object' && data !== null ? Reflect.get(data, name) : undefined

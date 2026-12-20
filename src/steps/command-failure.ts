@@ -89,15 +89,14 @@ interface Report {
 function envelopeReport(output: string): Report | undefined {
   const envelope = readEnvelope(output)
   if (envelope?.error === undefined) return undefined
-  const { code, message = '', hint } = envelope.error
-  const data: unknown = Reflect.get(envelope, 'data')
+  const { code, message = '', hint, issues } = envelope.error
+  const data = envelope.data
   const field = (name: string): string | undefined => {
     const value: unknown =
       typeof data === 'object' && data !== null ? Reflect.get(data, name) : undefined
     return typeof value === 'string' && value !== '' ? value : undefined
   }
   const [joined = '', arrow] = message.split(/\n\s*→\s*/)
-  const issues: unknown = Reflect.get(envelope.error, 'issues')
   const listed = Array.isArray(issues)
     ? issues
         .map((issue: unknown) => {
@@ -105,7 +104,12 @@ function envelopeReport(output: string): Report | undefined {
             typeof issue === 'object' && issue !== null ? Reflect.get(issue, 'message') : undefined
           const path: unknown =
             typeof issue === 'object' && issue !== null ? Reflect.get(issue, 'path') : undefined
-          const where = Array.isArray(path) && path.length > 0 ? `${path.join('.')}: ` : ''
+          const where =
+            Array.isArray(path) &&
+            path.length > 0 &&
+            path.every((part) => typeof part === 'string' || typeof part === 'number')
+              ? `${path.join('.')}: `
+              : ''
           return typeof text === 'string' ? `${where}${text}` : ''
         })
         .filter((text) => text !== '')

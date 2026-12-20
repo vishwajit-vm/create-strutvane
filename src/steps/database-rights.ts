@@ -161,7 +161,7 @@ interface Finding {
 
 /** The `database-role:*` finding of the default connection in `security:check --json` output. */
 function roleFinding(output: string): Finding | undefined {
-  const data: unknown = Reflect.get(readEnvelope(output) ?? {}, 'data')
+  const data = readEnvelope(output)?.data
   const findings: unknown =
     typeof data === 'object' && data !== null ? Reflect.get(data, 'findings') : undefined
   if (!Array.isArray(findings)) return undefined

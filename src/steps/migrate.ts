@@ -87,7 +87,7 @@ export async function databaseStillMigrated(context: StepContext): Promise<strin
   }
   const envelope = readEnvelope(output)
   if (envelope === undefined || !envelope.ok) return undefined
-  const data: unknown = Reflect.get(envelope, 'data')
+  const data = envelope.data
   const ran: unknown =
     typeof data === 'object' && data !== null ? Reflect.get(data, 'ran') : undefined
   if (!Array.isArray(ran) || ran.length > 0) return undefined
