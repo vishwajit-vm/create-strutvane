@@ -59,3 +59,9 @@ c126422: exit 0. 37 files passed / 2 skipped (opt-in auth-features.e2e, framewor
 735 tests passed / 8 skipped, coverage 94.26 / 87.99 / 95.17 / 95.04, build OK. Docker was up and
 the run took 544 s, so docker.e2e and own-server.e2e ran for real (inferred from the duration and
 the skip count; the default reporter does not list files). PR #24 (not merged).
+
+Second gate after the exit-code work, on 1500745 (agent-reported): `npm ci` + `npm run ci` exit 0.
+- 38 files passed, 2 skipped (the same opt-in suites as before).
+- 749 tests passed, 8 skipped.
+- Coverage 94.37 / 87.97 / 95.23 / 95.15; build OK.
+- Docker was up and the run took 372 s. The skip count is the same as in the first run, so docker.e2e and own-server.e2e ran for real (inferred).
