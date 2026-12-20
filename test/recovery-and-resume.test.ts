@@ -381,7 +381,13 @@ describe('migrate and git failures', () => {
     const result = await create(['--yes'], {
       strut: (spec) =>
         spec.args.includes('migrate')
-          ? { code: 3, output: 'Cannot reach MySQL at db:3306 (ECONNREFUSED)' }
+          ? // What framework 0.5.6 really prints (exit 1, an unexpected driver error), not exit 3:
+            // 3 is its validation code (test/fixtures/framework-output.ts).
+            {
+              code: 1,
+              output:
+                'Database: mysql://shop@db:3306/shop\nerror Unexpected error: connect ECONNREFUSED 172.18.0.2:3306\nhint: Run again with --verbose for the stack trace, and report the bug.\n',
+            }
           : undefined,
     })
     expect(result.code).toBe(2)
@@ -566,7 +572,9 @@ describe('resume with a typed first-admin password', () => {
   const TYPED = 'Typed-Admin-Pass-4711'
   const failMigrate = {
     strut: (spec: { args: readonly string[] }) =>
-      spec.args.includes('migrate') ? { code: 3, output: 'Cannot reach MySQL' } : undefined,
+      spec.args.includes('migrate')
+        ? { code: 1, output: 'error Unexpected error: connect ECONNREFUSED 127.0.0.1:3306\n' }
+        : undefined,
   }
 
   async function failedCreate() {

@@ -11,6 +11,7 @@
   - The "Ready" box has an "API token" line with `node strut auth:token:create <admin> --name "CI"` for apps with API tokens (B-16, B-19).
   - Every printed `cd` uses forward slashes and shell-safe quoting (single quotes when a folder name holds `$`, a backtick or `!`), for every target form: a name, `.`, and `--resume` with a relative, nested or absolute folder; the "same error again" hint quotes a folder with spaces (B-23).
   - New apps depend on `@strutvane/framework` `^0.5.6` and `@strutvane/auth` `^0.5.3` (ui and the designs stay `^0.5.0`); setup moves an older installed framework or auth up to those versions.
+- Setup names a failed `node strut migrate --seed` / `migrate:status` by its cause, not its exit code. It reads the `--json` problem code first, then the shape of the human output. Exit code 3 is the framework's validation code (an invalid `.env`, a migration the replay refuses), so it now shows the framework's own message and hint instead of "The database could not be reached". An unreachable server and a refused login (both exit 1, an unexpected driver error) are named as such. A migration or seeder the database refused gets its own message and hint. Anything else is shown in the framework's words. The mapping is tested against output captured from framework 0.5.6 on PostgreSQL 17.
 
 ## 0.5.4
 

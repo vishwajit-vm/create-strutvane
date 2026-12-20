@@ -10,9 +10,12 @@
  *   migrate --seed` (inside the app container, where STRUTVANE_IN_CONTAINER=1 stops forwarding);
  * - the first admin's one-time password travels only in STRUT_SEED_ADMIN_PASSWORD (environment);
  *   the seeder prints "Admin created: <email>" when it used it;
- * - exit 0 = migrated and seeded; exit 3 = database unreachable; exit 5 with the code
- *   `database_permission_denied` (framework 0.5.6+) = the login lacks a right, and its hint has the
- *   GRANT, which setup shows; anything else = failed;
+ * - exit 0 = migrated and seeded; any other exit is read by its cause, not its number
+ *   (command-failure.ts): a login without rights (exit 5, `database_permission_denied`: the GRANT
+ *   from its hint), a server that did not answer or refused the login (exit 1, the driver's words
+ *   in an unexpected error), the app's own files or settings (exit 3: `.env`, a migration file),
+ *   a migration or seeder the database refused (exit 1), and anything else with the framework's
+ *   own message and hint. Exit 3 is never "unreachable": it is the framework's validation code;
  * - apps with sign-in: `node strut auth:migration` runs first, because the first admin's seeder
  *   (@strutvane/auth's createFirstAdmin()) needs auth's tables, and those arrive as ordinary
  *   migration files the app owns. It is idempotent (files already there are left alone), so a
@@ -32,13 +35,11 @@ import { join } from 'node:path'
 import { addOnInstalls } from '../add-ons.ts'
 import { type CommandResult, lastLines } from '../spawn.ts'
 import { type FrameworkTable, frameworkTables } from '../templates/env.ts'
+import { commandFailure, usefulHint } from './command-failure.ts'
 import { execInApp } from './compose.ts'
 import { frameworkPermissionFailure, permissionFailure } from './database-rights.ts'
 import { connectionProblem, readEnvelope } from './own-server-check.ts'
-import { failed, retryHint, type Step, type StepContext } from './types.ts'
-
-/** The exit code `node strut` uses for "cannot reach the database". */
-export const EXIT_DATABASE_UNREACHABLE = 3
+import { failed, retryHint, type Step, type StepContext, type StepOutcome } from './types.ts'
 
 /** The environment variable that carries the first admin's one-time password to the seeder. */
 export const ADMIN_PASSWORD_VARIABLE = 'STRUT_SEED_ADMIN_PASSWORD'
@@ -178,31 +179,86 @@ export const migrateStep: Step = {
         ? { status: 'done', message, showOnce: { label: 'Password', value: adminPassword } }
         : { status: 'done', message }
     }
-    const details = lastLines(result.output, 8)
-    if (result.code === EXIT_DATABASE_UNREACHABLE) {
+    return migrateFailure(context, result)
+  },
+}
+
+/**
+ * Why `node strut migrate --seed` failed, said by its cause (command-failure.ts), with the
+ * framework's own message and hint wherever it gave them. Never "could not be reached" unless the
+ * driver said the server did not answer: exit code 3 is the framework's validation code (a bad
+ * `.env`, a migration file the replay refuses), not a connection problem.
+ *
+ * @example
+ * migrateFailure(context, { code: 3, output: 'error Invalid environment: 1 problem.\n  - DB_CONNECTION: …' })
+ * // failed('command-failed', "node strut migrate --seed stopped on the app's own files or settings …", …)
+ */
+export function migrateFailure(context: StepContext, result: CommandResult): StepOutcome {
+  const details = lastLines(result.output, 8)
+  const failure = commandFailure(result.output, result.code)
+  const log = `full log: ${context.logFile}`
+  const fix = usefulHint(failure)
+  const andThen = (first: string): string =>
+    retryHint(context, fix === undefined ? first : `${fix.replace(/[.\s]+$/, '')}. ${first}`)
+  switch (failure.cause) {
+    case 'permission-denied':
+      // A login that may connect but not create tables (PostgreSQL 15+ without CREATE on schema
+      // public, MySQL without CREATE): the GRANT to run, not "report the bug" (acceptance B-14).
+      // Framework 0.5.6+ says so itself, with the rights that are safe for the role that ran.
+      return (
+        frameworkPermissionFailure(context, result.output) ??
+        failed('database-sql', failure.message, andThen('Do that'), details)
+      )
+    case 'unreachable':
       return failed(
         'database-unreachable',
-        'The database could not be reached, so migrations did not run.',
+        `The database could not be reached, so migrations did not run: ${failure.message}`,
         retryHint(
           context,
-          'Start the database (Docker: node strut services:up) and check DB_* in .env',
+          context.options.docker
+            ? 'Start the database (node strut services:up) and check DB_HOST / DB_PORT in .env'
+            : 'Start the database server and check DB_HOST / DB_PORT (or DB_URL) in .env',
+        ),
+        // No raw output here or below: the driver's words are in the message, and the output
+        // ends in the framework's generic "report the bug", which is wrong advice for this.
+      )
+    case 'login-refused':
+      return failed(
+        'database-connection',
+        `The database refused the login, so migrations did not run: ${failure.message}`,
+        retryHint(
+          context,
+          'Fix DB_USERNAME / DB_PASSWORD in .env (DB_MIGRATION_USERNAME / DB_MIGRATION_PASSWORD when set: migrations sign in with those)',
+        ),
+      )
+    case 'project':
+      return failed(
+        'command-failed',
+        `node strut migrate --seed stopped on the app's own files or settings (exit code ${result.code}): ${failure.message}`,
+        andThen(`Fix it (${log})`),
+        details,
+      )
+    case 'failed-run':
+      return failed(
+        'command-failed',
+        `A ${failure.code === 'seeder_failed' ? 'seeder' : 'migration'} failed (exit code ${result.code}): ${failure.message}`,
+        andThen(`Fix it (${log})`),
+        details,
+      )
+    case 'other': {
+      // An older framework's driver message for a missing right (before 0.5.6): the installer's
+      // own SQL. Otherwise the framework's words, unchanged: never a guess.
+      const older = permissionFailure(context, connectionProblem(result.output))
+      if (older !== undefined) return older
+      return failed(
+        'command-failed',
+        `node strut migrate --seed failed (exit code ${result.code})${failure.message === '' ? '.' : `: ${failure.message}`}`,
+        retryHint(
+          context,
+          `${fix === undefined ? '' : `${fix.replace(/[.\s]+$/, '')}. `}Read the ${log}`,
         ),
         details,
       )
     }
-    // A login that may connect but not create tables (PostgreSQL 15+ without CREATE on schema
-    // public, MySQL without CREATE): the GRANT to run, not "report the bug" (acceptance B-14).
-    // Framework 0.5.6+ says so itself (`database_permission_denied`, exit code 5) with the rights
-    // that are safe for the role that ran; an older one is read from the driver's words.
-    const denied =
-      frameworkPermissionFailure(context, result.output) ??
-      permissionFailure(context, connectionProblem(result.output))
-    if (denied !== undefined) return denied
-    return failed(
-      'command-failed',
-      `node strut migrate --seed failed (exit code ${result.code}).`,
-      `A migration or seeder failed. Fix it, then run: npm run setup  (full log: ${context.logFile})`,
-      details,
-    )
-  },
+  }
 }

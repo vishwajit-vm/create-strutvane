@@ -23,6 +23,7 @@ import { DATABASE_LABELS } from '../options.ts'
 import { pickFreePort } from '../ports.ts'
 import { lastLines } from '../spawn.ts'
 import { serviceContainers } from '../templates/compose.ts'
+import { commandFailure, usefulHint } from './command-failure.ts'
 import { compose, composeArgs } from './compose.ts'
 import {
   frameworkPermissionFailure,
@@ -212,10 +213,31 @@ async function prepareOwnServer(context: StepContext): Promise<StepOutcome> {
       retryHint(context, 'Change the connection details (or fix the server)'),
     )
   }
+  // The rest by its cause (command-failure.ts), reading the `--json` problem code first: exit
+  // code 3 is the app's own files or settings, never "unreachable".
+  const failure = commandFailure(output, run.code)
+  const fix = usefulHint(failure)
+  const then = `${fix === undefined ? '' : `${fix.replace(/[.\s]+$/, '')}. `}Full log: ${context.logFile}. Then run: npm run setup`
+  if (failure.cause === 'unreachable') {
+    return failed(
+      'database-connection',
+      `node strut migrate:status could not reach ${label} at ${where} (exit code ${run.code}): ${failure.message}`,
+      // No raw output: it ends in the framework's generic "report the bug", wrong advice here.
+      retryHint(context, 'Start the database server (or change the connection details)'),
+    )
+  }
+  if (failure.cause === 'project') {
+    return failed(
+      'command-failed',
+      `node strut migrate:status stopped on the app's own files or settings (exit code ${run.code}): ${failure.message}`,
+      then,
+      lastLines(output, 8),
+    )
+  }
   return failed(
     'command-failed',
-    `node strut migrate:status could not use ${label} at ${where} (exit code ${run.code}): ${problem.kind === 'other' ? problem.detail : `permission denied for ${problem.what}`}`,
-    `Full log: ${context.logFile}. Then run: npm run setup`,
+    `node strut migrate:status could not use ${label} at ${where} (exit code ${run.code}): ${problem.kind === 'other' ? failure.message : `permission denied for ${problem.what}`}`,
+    then,
     lastLines(output, 8),
   )
 }

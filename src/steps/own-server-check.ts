@@ -82,7 +82,8 @@ const POSTGRES_DENIED = /permission denied for (database "[^"]*"|schema \S+)/i
 /** MySQL 1142 / 1143: a statement or column denied on a table. */
 const MYSQL_DENIED =
   /(\w+) command denied to user ('[^']*'@'[^']*') for (?:table|column) [`']?([^`'\s]+)/i
-const LOGIN_REFUSED =
+/** A refused login in the driver's words (PostgreSQL 28P01 / 28000, MySQL 1045). */
+export const LOGIN_REFUSED: RegExp =
   /Access denied for user|ER_ACCESS_DENIED_ERROR|password authentication failed|\b28P01\b|no pg_hba\.conf entry/i
 
 /**

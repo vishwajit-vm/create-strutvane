@@ -31,16 +31,23 @@ items that needed framework 0.5.6 and auth 0.5.3 (hub
   @strutvane/framework dist-tags.latest` = 0.5.6 (0.5.7 is staged, NOT on npm), auth 0.5.3, ui and
   designs 0.5.0. Skeleton: vendored = skeleton main 6e60400, unchanged (no re-vendor needed).
 
+- **Exit codes (coordinator request)**: checked against the real framework 0.5.6 (an app generated
+  by this branch, PostgreSQL 17 container `inst055-pg`, since removed): server down → exit 1
+  `internal_error` "connect ECONNREFUSED"; wrong password → exit 1 `internal_error` "password
+  authentication failed"; invalid `.env` → exit 3 `env_invalid`; a migration the replay refuses →
+  exit 3 `replay_failed`; a migration the database refuses → exit 1 `migration_failed`; no rights
+  → exit 5 `database_permission_denied`. Exit 3 was read as "unreachable" before: wrong.
+  `src/steps/command-failure.ts` (`commandFailure`) gives the cause from the `--json` code first,
+  then the human output's shape; the migrate step (`migrateFailure`) and the database step's
+  fallback use it; unknown causes show the framework's own message and hint. Real outputs:
+  `test/fixtures/framework-output.ts`; tests: `test/command-failure.test.ts`.
+
 ## Not done (later)
 - **APP_REQUIRE_HTTPS** in the generated `.env.example`: only once framework 0.5.7 (which has it)
   is on npm; then raise `FRAMEWORK_RANGE`/`MINIMUM_VERSIONS` to 0.5.7 and document the key
   (`templates/env.ts`, and `test/fixtures/framework-env-keys.ts`).
-- Seen while reading, not changed: migrate.ts treats exit code 3 as "database unreachable", but in
-  the framework 3 is `EXIT.VALIDATION` (a `SchemaError`/`BootError` also exits 3), so a bad
-  migration can be reported as "could not be reached". Needs a check of what the framework really
-  exits with when the server is down before changing it.
 - Skeleton side of B-18: the vendored `bootstrap/app.ts` comment names `VITE_API_URL` in API-only
-  apps too (skeleton text, fix in strutvane-skeleton).
+  apps too: strutvane-skeleton#20; then `npm run vendor:skeleton` from skeleton main here.
 
 ## How to verify
 `npm ci && npm run ci` (Docker running → docker.e2e and own-server.e2e run for real).
