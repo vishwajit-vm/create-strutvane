@@ -45,3 +45,10 @@ items that needed framework 0.5.6 and auth 0.5.3 (hub
 ## How to verify
 `npm ci && npm run ci` (Docker running → docker.e2e and own-server.e2e run for real).
 `npx vitest run test/acceptance-0-5-5.test.ts` for the new behaviour.
+
+## Gate
+2026-12-20, Windows, one run through the slot runner (agent-reported): `npm ci` + `npm run ci` on
+c126422: exit 0. 37 files passed / 2 skipped (opt-in auth-features.e2e, framework-integration),
+735 tests passed / 8 skipped, coverage 94.26 / 87.99 / 95.17 / 95.04, build OK. Docker was up and
+the run took 544 s, so docker.e2e and own-server.e2e ran for real (inferred from the duration and
+the skip count; the default reporter does not list files). PR #24 (not merged).
