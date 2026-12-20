@@ -23,7 +23,7 @@ cd my-app
 npm run dev
 ```
 
-The summaries print the commands to run next with a `cd` relative to where you are, written for PowerShell or Git Bash (and macOS/Linux shells): a plain folder name as is, anything else in single quotes. A folder name with a quote, control or bidi character gets no runnable `cd`; the summary names the folder for you to open instead.
+The summaries print the commands to run next with a `cd` relative to where you are, written for PowerShell or Git Bash (and macOS/Linux shells): a relative folder always starts with `./` (so a name like `3d` stays a path in PowerShell), plain paths are printed as is, and anything else is in single quotes, with "In PowerShell or Git Bash:" before the command. A folder name with a quote, control or bidi character gets no runnable `cd`; the summary names the folder for you to open instead.
 
 It asks **how much you want to decide**: *Recommended* (a few starred questions, sensible defaults for the rest) or *Custom* (every question, grouped). A review screen lists every answer, defaults included, with *Create / Change an answer / Cancel*.
 

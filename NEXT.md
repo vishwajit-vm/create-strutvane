@@ -68,6 +68,16 @@ items that needed framework 0.5.6 and auth 0.5.3 (hub
      `auth:token:create` / `auth:user:password` lines, else `<email>`; `humanReport` takes the
      framework's own final report (the last `error` line with a hint): 174e0c8.
 
+- **Re-review of ad1884a (coordinator, 2026-12-20): approved, plus N1, N2, I1–I3, all in 96e8f4e**:
+  N1 a relative cd path always starts with `./` or `../` (number-like names such as 3d, 1kb, 0x10,
+  1e3 stay paths in PowerShell), `,` and `@` are quoted, and the name-only fallback
+  (`commandAfterCd`) uses the same rule; N2 "In PowerShell or Git Bash: " comes before the command,
+  nothing follows it; I1 U+061C, U+200E/F, U+2028/9 refused in a cd and removed by `printable`;
+  I2 `runSafely` errors and Docker "made in" folders through `printableLine`; I3 only
+  `GRANT … TO …` / `ALTER TABLE … OWNER TO …` (keywords outside quotes) are shown as SQL, and
+  `isEmail` refuses a leading `-`. Tests in acceptance-0-5-5, acceptance-1215, printable,
+  hint-statements, docker-leftovers, recovery-and-resume.
+
 ## Not done (later)
 - The skeleton's own `.env.example` should document `APP_REQUIRE_HTTPS` too (the installer adds
   it meanwhile and skips it once the skeleton has it).
