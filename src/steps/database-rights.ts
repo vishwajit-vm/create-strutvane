@@ -103,7 +103,13 @@ export function frameworkPermissionFailure(
     `${sentence(denial.message)} Strutvane creates no roles or rights: ${
       denial.statements.length === 0
         ? 'the hint below says what to change.'
-        : 'an administrator runs this once (for example in phpMyAdmin, HeidiSQL or psql):'
+        : `an administrator runs this once${
+            denial.grantsFor === undefined
+              ? ''
+              : denial.grantsFor === 'migration'
+                ? " for the migrations' login (DB_MIGRATION_USERNAME)"
+                : " for the app's own login (DB_USERNAME)"
+          } (for example in phpMyAdmin, HeidiSQL or psql):`
     }`,
     `${sentence(denial.hint)}${testNote} ${retryHint(context, 'Do that')}`,
     denial.statements,

@@ -47,3 +47,27 @@ fail before the framework ran at all, leaving Docker's line shown as an unexplai
 - Run 3: started 02:44 IST, still running at the stop (see the PR for its result if it finished).
 - Docker leftovers to check once Docker answers: run 1's interrupted docker.e2e stacks carry the
   `strutvane.test=create-strutvane` label; the global setup's sweep removes them after 6 hours.
+
+# Issue #28 (stacked on #25, branch fix/framework-058-codes-28): framework 0.5.8 codes
+
+## Done
+- `command-failure.ts`: `database_unreachable` → unreachable, `database_login_failed` →
+  login refused, read by code first (a Map, so no prototype keys); the human output's catalog
+  shapes count only with a hint; `keys` from `data.keys` (envelope only).
+- `own-server-check.ts`: `connectionProblem` reads the two codes first; `FrameworkDenial.grantsFor`
+  (only when the shown statements are the framework's own `data.grants`).
+- `database-rights.ts`: the GRANT intro says "for the app's own login (DB_USERNAME)" or "for the
+  migrations' login (DB_MIGRATION_USERNAME)"; the hint is always shown with the statements.
+- `migrate.ts` / `database.ts`: the framework's keys and fix (without its "then run the command
+  again"; setup says how to go on).
+- Fixtures: `test/fixtures/framework-058-output.ts` CAPTURED (framework 0.5.8 from npm,
+  2026-12-23; unreachable on MySQL, MariaDB, PostgreSQL, an unopenable SQLite file, an
+  unresolvable host). `test/fixtures/framework-058-derived.ts` DERIVED from the framework source
+  at d4cbe72 (refused logins 28P01/28000/1045/1698, permission denied with grants/grantsFor):
+  Docker Desktop hung that night, so no server could be started. Re-capture them.
+- Tests: `test/command-failure-058.test.ts`.
+
+## Not done
+- Raising `FRAMEWORK_RANGE`/`MINIMUM_VERSIONS` to 0.5.8 (touches the 0.5.5 acceptance pins and
+  the env-key fixtures); the classifier works with 0.5.6 to 0.5.8 output either way.
+- The full gate for this commit.

@@ -205,10 +205,12 @@ async function prepareOwnServer(context: StepContext): Promise<StepOutcome> {
   const denied = frameworkPermissionFailure(context, output) ?? permissionFailure(context, problem)
   if (denied !== undefined) return denied
   if (problem.kind === 'login-refused') {
+    // Framework 0.5.8+ names the keys it signed in with (`data.keys`); older output: the rule.
     const login =
-      (env.get('DB_MIGRATION_USERNAME') ?? '') === ''
+      commandFailure(output, run.code).keys ??
+      ((env.get('DB_MIGRATION_USERNAME') ?? '') === ''
         ? 'DB_USERNAME / DB_PASSWORD'
-        : 'DB_MIGRATION_USERNAME / DB_MIGRATION_PASSWORD'
+        : 'DB_MIGRATION_USERNAME / DB_MIGRATION_PASSWORD')
     return failed(
       'database-connection',
       `${label} refused the login for user "${user}": wrong user name or password (${login} in .env).`,
@@ -225,7 +227,10 @@ async function prepareOwnServer(context: StepContext): Promise<StepOutcome> {
       'database-connection',
       `node strut migrate:status could not reach ${label} at ${where} (exit code ${run.code}): ${failure.message}`,
       // No raw output: it ends in the framework's generic "report the bug", wrong advice here.
-      retryHint(context, 'Start the database server (or change the connection details)'),
+      retryHint(
+        context,
+        `Start the database server (or change ${failure.keys === undefined ? 'the connection details' : `${failure.keys} in .env`})`,
+      ),
     )
   }
   if (failure.cause === 'project') {

@@ -38,7 +38,7 @@ import { join } from 'node:path'
 import { addOnInstalls } from '../add-ons.ts'
 import { type CommandResult, lastLines } from '../spawn.ts'
 import { type FrameworkTable, frameworkTables } from '../templates/env.ts'
-import { commandFailure, usefulHint } from './command-failure.ts'
+import { type CommandFailure, commandFailure, usefulHint } from './command-failure.ts'
 import { execInApp } from './compose.ts'
 import { frameworkPermissionFailure, permissionFailure } from './database-rights.ts'
 import { connectionProblem, readEnvelope } from './own-server-check.ts'
@@ -187,6 +187,22 @@ export const migrateStep: Step = {
 }
 
 /**
+ * The framework's own fix for a connection failure it named by code (framework 0.5.8+: its hint
+ * names the `.env` keys, and for SQLite the file), without its closing "then run the command
+ * again", which {@link retryHint} says in setup's words. `undefined` for older output.
+ *
+ * @example
+ * frameworkFix({ cause: 'unreachable', code: 'database_unreachable', message: '…', hint: 'Start the database server, or point DB_HOST / DB_PORT in .env at the one that runs, then run the command again.' })
+ * // 'Start the database server, or point DB_HOST / DB_PORT in .env at the one that runs'
+ */
+function frameworkFix(failure: CommandFailure): string | undefined {
+  const hint = failure.keys === undefined ? undefined : usefulHint(failure)
+  return hint
+    ?.replace(/[,.]?\s*(?:Then|then) run the command again\.?\s*$/, '')
+    .replace(/[.\s]+$/, '')
+}
+
+/**
  * Why `node strut migrate --seed` failed, said by its cause (command-failure.ts), with the
  * framework's own message and hint wherever it gave them. Never "could not be reached" unless the
  * driver said the server did not answer: exit code 3 is the framework's validation code (a bad
@@ -218,9 +234,11 @@ export function migrateFailure(context: StepContext, result: CommandResult): Ste
         `The database could not be reached, so migrations did not run: ${failure.message}`,
         retryHint(
           context,
+          // Framework 0.5.8+ names the keys (`data.keys`); in Docker mode the database is a service.
           context.options.docker
-            ? 'Start the database (node strut services:up) and check DB_HOST / DB_PORT in .env'
-            : 'Start the database server and check DB_HOST / DB_PORT (or DB_URL) in .env',
+            ? `Start the database (node strut services:up) and check ${failure.keys ?? 'DB_HOST / DB_PORT'} in .env`
+            : (frameworkFix(failure) ??
+                'Start the database server and check DB_HOST / DB_PORT (or DB_URL) in .env'),
         ),
         // No raw output here or below: the driver's words are in the message, and the output
         // ends in the framework's generic "report the bug", which is wrong advice for this.
@@ -231,7 +249,9 @@ export function migrateFailure(context: StepContext, result: CommandResult): Ste
         `The database refused the login, so migrations did not run: ${failure.message}`,
         retryHint(
           context,
-          'Fix DB_USERNAME / DB_PASSWORD in .env (DB_MIGRATION_USERNAME / DB_MIGRATION_PASSWORD when set: migrations sign in with those)',
+          failure.keys === undefined
+            ? 'Fix DB_USERNAME / DB_PASSWORD in .env (DB_MIGRATION_USERNAME / DB_MIGRATION_PASSWORD when set: migrations sign in with those)'
+            : `Fix ${failure.keys} in .env (the account must exist on the server and may sign in from this computer)`,
         ),
       )
     case 'project':
