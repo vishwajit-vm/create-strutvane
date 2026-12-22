@@ -44,6 +44,6 @@ fail before the framework ran at all, leaving Docker's line shown as an unexplai
   shared). Stopped after 25 min.
 - Run 2: `e2e.test.ts` (SQLite, no Docker) 3 tests timed out (136 to 221 s each) with about 54
   node processes from other sessions on the computer; stopped on that first failure.
-- Run 3: started 02:44 IST, still running at the stop (see the PR for its result if it finished).
+- Run 3 (02:45 to 03:25 IST): lint and typecheck green; 42 files passed, 847 tests passed, 18 skipped, type errors none; 2 files failed only in their setup hooks (docker.e2e, stack-cleanup.e2e: "Hook timed out in 180000ms") because Docker Desktop still did not answer. No test of this change failed.
 - Docker leftovers to check once Docker answers: run 1's interrupted docker.e2e stacks carry the
   `strutvane.test=create-strutvane` label; the global setup's sweep removes them after 6 hours.
