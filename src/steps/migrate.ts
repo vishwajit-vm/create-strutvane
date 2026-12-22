@@ -15,7 +15,10 @@
  *   from its hint), a server that did not answer or refused the login (exit 1, the driver's words
  *   in an unexpected error), the app's own files or settings (exit 3: `.env`, a migration file),
  *   a migration or seeder the database refused (exit 1), and anything else with the framework's
- *   own message and hint. Exit 3 is never "unreachable": it is the framework's validation code;
+ *   own message and hint. Exit 3 is never "unreachable": it is the framework's validation code.
+ *   In Docker mode the output may be Docker's own (`docker compose exec` never reached the
+ *   framework): a container that is not running, an engine that does not answer, Compose refusing
+ *   its input; each is said as such (issue #25);
  * - apps with sign-in: `node strut auth:migration` runs first, because the first admin's seeder
  *   (@strutvane/auth's createFirstAdmin()) needs auth's tables, and those arrive as ordinary
  *   migration files the app owns. It is idempotent (files already there are left alone), so a
@@ -243,6 +246,31 @@ export function migrateFailure(context: StepContext, result: CommandResult): Ste
         'command-failed',
         `A ${failure.code === 'seeder_failed' ? 'seeder' : 'migration'} failed (exit code ${result.code}): ${failure.message}`,
         andThen(`Fix it (${log})`),
+        details,
+      )
+    // Docker mode: the command never reached the framework, because Docker itself refused it.
+    case 'container-not-running':
+      return failed(
+        'command-failed',
+        `The app container is not running, so migrations did not run (docker compose said: ${failure.message}).`,
+        retryHint(
+          context,
+          'Start the containers with node strut services:up (setup also starts them again)',
+        ),
+      )
+    case 'docker-engine':
+      // 'command-failed', not 'docker-stopped': that kind offers switching to your own server or
+      // SQLite, which this late (dependencies installed inside the container) would not work.
+      return failed(
+        'command-failed',
+        `Docker stopped answering, so migrations did not run: ${failure.message}`,
+        retryHint(context, 'Start Docker Desktop and wait until it says "running"'),
+      )
+    case 'docker':
+      return failed(
+        'command-failed',
+        `Docker could not run node strut migrate --seed (exit code ${result.code}): ${failure.message}`,
+        retryHint(context, `Fix it (${log})`),
         details,
       )
     case 'other': {
