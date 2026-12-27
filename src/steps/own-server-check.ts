@@ -154,6 +154,11 @@ export const LOGIN_REFUSED: RegExp =
  */
 export function connectionProblem(output: string): ConnectionProblem {
   const envelope = readEnvelope(output)
+  // Framework 0.5.8+ names a refused login by code (PostgreSQL 28P01/28000, MySQL 1045/1698),
+  // and its message shows only the driver's code, so the code is read before the words.
+  if (envelope?.error?.code === 'database_login_failed') return { kind: 'login-refused' }
+  if (envelope?.error?.code === 'database_unreachable')
+    return { kind: 'other', detail: envelope.error.message ?? '' }
   const text = envelope?.error?.message ?? output
   const forbidden = DATABASE_FORBIDDEN.exec(text)
   if (forbidden?.[1] !== undefined) return { kind: 'database-missing', account: forbidden[1] }
@@ -191,6 +196,12 @@ export interface FrameworkDenial {
   readonly message: string
   readonly hint: string
   readonly statements: readonly string[]
+  /**
+   * Whose rights the statements give (`data.grantsFor`, framework 0.5.8+): the app's own login
+   * (`runtime`, DB_USERNAME) or the migrations' login (`migration`, DB_MIGRATION_USERNAME).
+   * Only from the `--json` envelope, and only with the framework's own `data.grants`.
+   */
+  readonly grantsFor?: 'runtime' | 'migration'
 }
 
 /** Terminal colour codes, removed before the human output is read. */
@@ -310,7 +321,16 @@ export function frameworkDenial(output: string): FrameworkDenial | undefined {
     const [joinedMessage = '', joinedHint = ''] = (envelope.error.message ?? '').split(/\n\s*→\s*/)
     const grants: unknown =
       typeof data === 'object' && data !== null ? Reflect.get(data, 'grants') : undefined
-    return denial(field('message') ?? joinedMessage, field('hint') ?? joinedHint, grants)
+    const grantsFor = field('grantsFor')
+    const found = denial(field('message') ?? joinedMessage, field('hint') ?? joinedHint, grants)
+    // Only said when the statements shown are the framework's own grants it describes.
+    return found !== undefined &&
+      (grantsFor === 'runtime' || grantsFor === 'migration') &&
+      Array.isArray(grants) &&
+      found.statements.length > 0 &&
+      found.statements.length === grants.length
+      ? { ...found, grantsFor }
+      : found
   }
   const match = HUMAN_DENIAL.exec(output.replace(ANSI, ''))
   return match?.[1] === undefined || match[2] === undefined ? undefined : denial(match[1], match[2])
