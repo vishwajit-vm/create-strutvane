@@ -36,14 +36,24 @@ fail before the framework ran at all, leaving Docker's line shown as an unexplai
 ## How to verify
 `npm ci && npm run ci`. Just these: `npx vitest run test/command-failure*.test.ts`.
 
-## Gate (2026-12-23, Windows; NOT green yet: run it again on a quiet computer)
-- Targeted: `npx vitest run test/command-failure.test.ts test/command-failure-mysql.test.ts` 41 passed;
-  `test/command-failure-docker.test.ts` 11 passed (agent-reported).
-- `npm run ci` run 1: lint and typecheck green; `docker.e2e` 3 failed when Docker Desktop stopped
-  answering mid-run (every docker call then hung or returned HTTP 500; it was not restarted: it is
-  shared). Stopped after 25 min.
-- Run 2: `e2e.test.ts` (SQLite, no Docker) 3 tests timed out (136 to 221 s each) with about 54
-  node processes from other sessions on the computer; stopped on that first failure.
-- Run 3 (02:45 to 03:25 IST): lint and typecheck green; 42 files passed, 847 tests passed, 18 skipped, type errors none; 2 files failed only in their setup hooks (docker.e2e, stack-cleanup.e2e: "Hook timed out in 180000ms") because Docker Desktop still did not answer. No test of this change failed.
-- Docker leftovers to check once Docker answers: run 1's interrupted docker.e2e stacks carry the
-  `strutvane.test=create-strutvane` label; the global setup's sweep removes them after 6 hours.
+## Gate: GREEN 3x in a row (2026-12-27, Windows, Docker Desktop answering again)
+`npm ci`, then `npm run ci` (lint, typecheck, tests + coverage, build), Docker e2e suites
+included (docker.e2e, stack-cleanup.e2e, own-server.e2e ran; auth-features.e2e and
+framework-integration are opt-in and skipped):
+- 21:21 run: 1 failed, 855 passed: docker.e2e SQLite timed out in `npm install` after the
+  containers took 9 min 17 s to become healthy (load: other agents' gates plus my own capture
+  work for #28). Not a defect of this change; count restarted, timeouts unchanged.
+- Run 1 (22:07): 45 files passed, 2 skipped; 856 passed, 9 skipped; coverage 94.58 / 88.61 /
+  95.39 / 95.33; build OK. 1569 s.
+- Run 2: same counts; 94.55 / 88.61 / 95.39 / 95.33. 1498 s.
+- Run 3: same counts and coverage. 1435 s.
+
+The 2026-12-23 attempts (Docker Desktop hung) are superseded by the runs above.
+
+## Next
+- The coordinator re-runs the gate, versions and merges (#29); then #28 (`fix/framework-058-codes-28`,
+  stacked on this branch) follows.
+- Docker: every stack of these runs was removed by the suites' own teardown, and the global
+  setup's sweep removed the two labelled networks the 23 Dec runs left. Unlabelled `s13-*_default`
+  networks from older test versions (5, 7 and 14 Dec) remain; the sweep never touches unlabelled
+  resources.
