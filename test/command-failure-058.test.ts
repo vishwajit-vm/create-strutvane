@@ -5,8 +5,8 @@
  * `.env` keys the framework gave, and says whose login the GRANTs are for. Older output keeps
  * working (test/command-failure.test.ts, command-failure-mysql.test.ts).
  *
- * Fixtures: test/fixtures/framework-058-output.ts (CAPTURED: unreachable on four engines) and
- * framework-058-derived.ts (DERIVED from the framework's source: login and GRANT cases).
+ * Fixtures: test/fixtures/framework-058-output.ts, all CAPTURED from real servers: unreachable on
+ * four engines (2026-12-23), refused logins and missing GRANTs (2026-12-27).
  */
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -16,20 +16,18 @@ import { commandFailure, usefulHint } from '../src/steps/command-failure.ts'
 import { connectionProblem, frameworkDenial } from '../src/steps/own-server-check.ts'
 import {
   MARIADB_NO_PASSWORD_LOGIN_MIGRATE_058,
-  MYSQL_NO_RIGHTS_STATUS_JSON_058,
-  MYSQL_WRONG_PASSWORD_STATUS_JSON_058,
-  PGSQL_MIGRATION_ROLE_NO_CREATE_JSON_058,
-  PGSQL_NO_ROLE_MIGRATE_058,
-  PGSQL_WRONG_PASSWORD_STATUS_JSON_058,
-} from './fixtures/framework-058-derived.ts'
-import {
   MARIADB_UNREACHABLE_MIGRATE_058,
   MARIADB_UNREACHABLE_STATUS_JSON_058,
   MYSQL_HOST_NOT_FOUND_MIGRATE_058,
+  MYSQL_NO_RIGHTS_STATUS_JSON_058,
   MYSQL_UNREACHABLE_MIGRATE_058,
   MYSQL_UNREACHABLE_STATUS_JSON_058,
+  MYSQL_WRONG_PASSWORD_STATUS_JSON_058,
+  PGSQL_MIGRATION_ROLE_NO_CREATE_JSON_058,
+  PGSQL_NO_ROLE_MIGRATE_058,
   PGSQL_UNREACHABLE_MIGRATE_058,
   PGSQL_UNREACHABLE_STATUS_JSON_058,
+  PGSQL_WRONG_PASSWORD_STATUS_JSON_058,
   SQLITE_UNOPENABLE_MIGRATE_058,
   SQLITE_UNOPENABLE_STATUS_JSON_058,
 } from './fixtures/framework-058-output.ts'
