@@ -211,6 +211,9 @@ export function configAuth(options: ProjectOptions): string {
     twoFactor: has('2fa'),
     passkeys: has('passkeys'),
     apiTokens: options.apiAccess === 'tokens',
+    // Teams turn on tenancy and the tenant role map, so auth's switch must follow the answer on
+    // every kit (basic and api leave it off in their preset).
+    teams: options.teams,
   }
   const mode =
     options.auth === 'magic-link'

@@ -8,6 +8,8 @@ import { createServer } from 'node:net'
 import { join, relative } from 'node:path'
 import fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
+import { KIT_FEATURE_KEYS } from '../src/auth-kit-features.ts'
+import { authKitSpec } from '../src/auth-kits.ts'
 import { parseEnv } from '../src/env-file.ts'
 import { main } from '../src/main.ts'
 import { type Answers, type ProjectOptions, resolveOptions } from '../src/options.ts'
@@ -17,7 +19,13 @@ import { isForbiddenInCommit } from '../src/steps/git.ts'
 import { dependencies, renderProject } from '../src/templates/project.ts'
 import { DOCKERIGNORE } from '../src/templates/workflow-files.ts'
 import { ABSORBED_PACKAGES, FRAMEWORK_RANGE, VERSION } from '../src/version.ts'
-import { CUSTOM_ANSWERS, fakeEnvironment, scriptedPrompter, tempFolder } from './helpers/fakes.ts'
+import {
+  authConfigData,
+  CUSTOM_ANSWERS,
+  fakeEnvironment,
+  scriptedPrompter,
+  tempFolder,
+} from './helpers/fakes.ts'
 import { fakePrograms } from './helpers/programs.ts'
 
 // The catalogue engine (follow-ups, --preview-catalogue, refusals with a plan) is driven here by
@@ -65,10 +73,11 @@ describe('strutvane.json', () => {
     expect(manifest.answers).toMatchObject({
       name: 'acme-portal',
       mode: 'recommended',
+      authKit: 'full',
       stack: 'full',
       design: 'crisp',
       auth: 'email',
-      security: ['2fa', 'verification'],
+      security: ['2fa', 'verification', 'passkeys'],
       teams: true,
       database: 'postgres',
       docker: true,
@@ -110,15 +119,18 @@ describe('strutvane.json', () => {
   it('generated package.json files never name an absorbed package, for any answers', () => {
     fc.assert(
       fc.property(
-        fc.record({
-          stack: fc.constantFrom('full', 'api'),
-          auth: fc.constantFrom('email', 'magic-link', 'none'),
-          database: fc.constantFrom('mysql', 'postgres', 'sqlite'),
-          testing: fc.constantFrom('vitest', 'none'),
-          agents: fc.boolean(),
-          previewCatalogue: fc.boolean(),
-          features: fc.subarray(['log-viewer', 'billing', 'search', 'charts', 'tags']),
-        }),
+        fc
+          .record({
+            stack: fc.constantFrom('full', 'api'),
+            authKit: fc.constantFrom('none', 'api', 'headless', 'basic', 'full'),
+            database: fc.constantFrom('mysql', 'postgres', 'sqlite'),
+            testing: fc.constantFrom('vitest', 'none'),
+            agents: fc.boolean(),
+            previewCatalogue: fc.boolean(),
+            features: fc.subarray(['log-viewer', 'billing', 'search', 'charts', 'tags']),
+          })
+          // A kit without screens is API only (it refuses --stack full).
+          .filter((answers) => answers.stack === 'api' || authKitSpec(answers.authKit).screens),
         (answers) => {
           const resolved = resolveOptions(
             {
@@ -276,13 +288,7 @@ describe('secrets: never asked for, never in a committed file', () => {
 
   it('public registration is off by default; features live in config/auth.ts, not AUTH_* keys (#26)', () => {
     const features = (answers: Answers = {}) =>
-      (
-        JSON.parse(
-          file(files(answers), 'config/auth.ts').replace(/^[\s\S]*?export default /, ''),
-        ) as {
-          features: Record<string, boolean>
-        }
-      ).features
+      authConfigData(file(files(answers), 'config/auth.ts'))['features'] as Record<string, boolean>
     expect(features()['registration']).toBe(false)
     expect(features({ security: ['registration'] })['registration']).toBe(true)
     for (const answers of [{}, { auth: 'magic-link' as const }, { teams: true }]) {
@@ -300,36 +306,18 @@ describe('secrets: never asked for, never in a committed file', () => {
 
   it('config/auth.ts uses the one feature list (#25) with the password switch (#107)', () => {
     const features = (answers: Answers = {}) =>
-      (
-        JSON.parse(
-          file(files(answers), 'config/auth.ts').replace(/^[\s\S]*?export default /, ''),
-        ) as {
-          features: Record<string, boolean>
-        }
-      ).features
-    expect(Object.keys(features()).sort()).toEqual(
-      [
-        'password',
-        'registration',
-        'emailVerification',
-        'passwordReset',
-        'passwordConfirmation',
-        'twoFactor',
-        'passkeys',
-        'emailLink',
-        'apiTokens',
-        'teams',
-        'impersonation',
-      ].sort(),
-    )
+      authConfigData(file(files(answers), 'config/auth.ts'))['features'] as Record<string, boolean>
+    // The kit's switches (auth's KIT_FEATURE_KEYS); passwordReset follows password in auth.
+    expect(Object.keys(features()).sort()).toEqual([...KIT_FEATURE_KEYS].sort())
     expect(features()).toMatchObject({
       password: true,
       emailLink: false,
-      passwordReset: true,
       twoFactor: true,
       emailVerification: true,
-      passkeys: false,
+      passkeys: true,
       apiTokens: true,
+      browserSessions: true,
+      screens: true,
       teams: false,
     })
     // "Email link only" = password: false, emailLink: true.
@@ -341,17 +329,21 @@ describe('secrets: never asked for, never in a committed file', () => {
     expect(file(none, 'package.json')).not.toContain('@strutvane/auth')
   })
 
-  it('no sign-in (a project made with it earlier): the API requires tokens (deny by default)', () => {
-    const project = files({ auth: 'none' })
-    expect(file(project, 'config/api.ts')).toContain('"requireToken": true')
-    expect(file(project, 'config/api.ts')).toContain('"access": "tokens"')
-    expect(file(files(), 'config/api.ts')).toContain('"requireToken": false')
-    expect(file(project, 'README.md')).toMatch(/every request needs an API token/)
+  it('the none kit (also a project stored with "no sign-in"): no tokens, deny by default', () => {
+    for (const answers of [{ authKit: 'none' }, { auth: 'none' }] satisfies Answers[]) {
+      const api = file(files(answers), 'config/api.ts')
+      expect(api).toContain('"access": "none"')
+      expect(api).toContain('the generated')
+      expect(api).toMatch(/model APIs refuse every request/)
+      expect(api).not.toContain('requireToken')
+      expect(file(files(answers), 'README.md')).toContain('node strut install:auth')
+    }
+    expect(file(files(), 'config/api.ts')).toContain('"access": "tokens"')
   })
 
-  // Acceptance B-20: such an app could never be called (no auth, so no token could exist). The
-  // choice is refused until @strutvane/auth can create a token without sign-in; never a public API.
-  it('--sign-in none is refused with its plan, before anything is written', async () => {
+  // Acceptance B-20 said "no sign-in" waits for a token-only mode. RFC-0030 answers it with the
+  // none kit (no auth package, deny by default), so the old spelling points there.
+  it('--sign-in none points to --auth-kit none, before anything is written', async () => {
     const cwd = tempFolder()
     const { environment, output } = fakeEnvironment({
       cwd,
@@ -359,8 +351,8 @@ describe('secrets: never asked for, never in a committed file', () => {
       spawn: fakePrograms().spawn,
     })
     expect(await main(environment)).toBe(1)
-    expect(output()).toContain("--sign-in none: no sign-in isn't available yet")
-    expect(output()).toContain('--stack api --sign-in email')
+    expect(output()).toContain('--sign-in none: no sign-in is now the auth kit "none"')
+    expect(output()).toContain('use --auth-kit none')
     expect(existsSync(join(cwd, 'acme'))).toBe(false)
   })
 
@@ -378,6 +370,7 @@ describe('secrets: never asked for, never in a committed file', () => {
       interactiveTerminal: true,
       prompter: scriptedPrompter({
         mode: 'recommended',
+        authKit: 'full',
         stack: 'full',
         design: 'crisp',
         teams: false,

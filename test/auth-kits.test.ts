@@ -5,6 +5,7 @@
  * auth's table (`src/auth-kit-features.ts`), so these tests check every kit through the same
  * loop instead of one hand-written case per kit.
  */
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { parseCommandLine } from '../src/args.ts'
@@ -170,8 +171,11 @@ describe.each(AUTH_KITS)('the %s kit', (kit: AuthKit) => {
   })
 
   it('the Ready box and the review show the kit; the repeat command keeps it', () => {
-    const resolved = options({ authKit: kit })
-    const lines = readyLines(resolved, [], true, false, join('C:', 'code'))
+    const cwd = tempFolder('s13-kit-ready-')
+    const resolved = resolveOptions({ name: 'acme', database: 'sqlite', authKit: kit }, cwd)
+    mkdirSync(resolved.directory, { recursive: true })
+    writeFileSync(join(resolved.directory, '.env'), 'APP_URL=http://localhost:3000\n')
+    const lines = readyLines(resolved, [], true, false, cwd)
     expect(lines.some((line) => line.startsWith('Admin'))).toBe(signIn)
     expect(lines.some((line) => line.includes('npm install @strutvane/auth'))).toBe(!signIn)
     expect(equivalentCommand(resolved)).toContain(`--auth-kit ${kit}`)
@@ -248,6 +252,14 @@ describe('what a kit refuses (RFC-0030 §1, §4)', () => {
   it('a kit with sign-in refuses "no sign-in"', () => {
     expect(problems({ authKit: 'basic', auth: 'none' }).join('\n')).toContain('--auth-kit none')
   })
+
+  it.each(['api', 'headless', 'basic', 'full'] as const)(
+    "auth's teams switch always follows the teams answer (%s)",
+    (kit) => {
+      for (const teams of [true, false])
+        expect(configAuth(options({ authKit: kit, teams }))).toContain(`    teams: ${teams},`)
+    },
+  )
 
   it('Custom answers still change a kit: teams on basic, 2FA on api, no tokens on full', () => {
     expect(options({ authKit: 'basic', teams: true }).teams).toBe(true)

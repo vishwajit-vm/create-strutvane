@@ -20,13 +20,14 @@ vi.mock('../src/data/catalogue.json', async () => ({
 const context = { cwd: '/code', targetProblem: () => undefined }
 
 describe('Recommended mode (the default)', () => {
-  it('asks the 6 starred questions of 0.2 after the name and the opener (#58)', async () => {
+  it('asks the 7 starred questions of 0.2 after the name and the opener (#58, RFC-0030 auth kit)', async () => {
     const { prompter, asked } = scriptedPrompter({ ...RECOMMENDED_ANSWERS, name: 'my-app' })
     const answers = await askMissing({}, prompter, context)
     // "AI assistants" (★) appears once @strutvane/agent-tools is published (decision #3).
     expect(asked).toEqual([
       'name',
       'mode',
+      'authKit',
       'stack',
       'design',
       'auth',
@@ -38,11 +39,11 @@ describe('Recommended mode (the default)', () => {
     expect(answers).toEqual({ ...rest, name: 'my-app', docker: true })
   })
 
-  it('with --preview-catalogue the 7th starred question (AI assistants) is asked too', async () => {
+  it('with --preview-catalogue the 8th starred question (AI assistants) is asked too', async () => {
     const { prompter, asked } = scriptedPrompter({ ...RECOMMENDED_ANSWERS, name: 'my-app' })
     await askMissing({ previewCatalogue: true }, prompter, context)
     expect(asked.at(-1)).toBe('agents')
-    expect(asked).toHaveLength(9)
+    expect(asked).toHaveLength(10)
   })
 
   it('the opener counts the questions from the registry', async () => {
@@ -68,6 +69,7 @@ describe('Recommended mode (the default)', () => {
     expect(asked).toEqual([
       'name',
       'mode',
+      'authKit',
       'stack',
       'design',
       'auth',
@@ -98,18 +100,25 @@ describe('Recommended mode (the default)', () => {
       auth: 'magic-link',
     })
     await askMissing({}, prompter, context)
-    expect(asked).toEqual(['name', 'mode', 'stack', 'auth', 'teams', 'database', 'docker'])
+    expect(asked).toEqual([
+      'name',
+      'mode',
+      'authKit',
+      'stack',
+      'auth',
+      'teams',
+      'database',
+      'docker',
+    ])
   })
 
-  // Acceptance B-20: "No sign-in" made an app nobody could call, so it is not offered yet.
-  it('does not offer "No sign-in" until a token can be created without sign-in', () => {
+  // Acceptance B-20: "No sign-in" as a sign-in method made an app nobody could call. RFC-0030
+  // makes it the none kit (no auth package, deny by default); the method question points there.
+  it('"No sign-in" is the none kit, not a sign-in method', () => {
     const question = QUESTIONS.find((q) => q.id === 'auth')
     expect(question?.flag?.usage).toBe('--sign-in email|magic-link')
-    expect(question?.availabilityProblem({ auth: 'none' })).toMatch(/isn't available yet/)
-    expect(question?.availabilityProblem({ auth: 'none', previewCatalogue: true })).toMatch(
-      /isn't available yet/,
-    )
-    // A project made with it earlier keeps it on resume (settle only moves off missing packages).
+    expect(question?.availabilityProblem({ auth: 'none' })).toMatch(/use --auth-kit none/)
+    // A project stored with it earlier keeps it on resume (settle only moves off missing packages).
     expect(question?.settle({ auth: 'none' })).toEqual({ auth: 'none' })
     expect(question?.unreleased?.({})).toEqual(['--sign-in none'])
   })
@@ -117,7 +126,14 @@ describe('Recommended mode (the default)', () => {
   it('never asks what was given as a flag', async () => {
     const { prompter, asked } = scriptedPrompter(RECOMMENDED_ANSWERS)
     await askMissing(
-      { name: 'given', mode: 'recommended', database: 'sqlite', docker: false, agents: false },
+      {
+        name: 'given',
+        mode: 'recommended',
+        authKit: 'full',
+        database: 'sqlite',
+        docker: false,
+        agents: false,
+      },
       prompter,
       context,
     )
@@ -143,6 +159,7 @@ describe('Custom mode', () => {
     expect(asked).toEqual([
       'name',
       'mode',
+      'authKit',
       'stack',
       'design',
       'ui',
@@ -181,6 +198,7 @@ describe('Custom mode', () => {
     expect(asked).toEqual([
       'name',
       'mode',
+      'authKit',
       'stack',
       'design',
       'ui',
@@ -300,7 +318,8 @@ describe('review screen', () => {
       /^Database\s+MySQL$/m,
       /^Docker\s+yes/m,
       /^Design\s+crisp \(@strutvane\/design-crisp\)$/m,
-      /^Sign-in security\s+2FA, email verification$/m,
+      /^Auth kit\s+/m,
+      /^Sign-in security\s+2FA, email verification, passkeys$/m,
       /^Extra features\s+none$/m, // nothing pre-selected (DEFAULTS.features, 2026-12-13)
       /^Deploy to\s+decide later$/m,
       /^Dev container\s+no$/m,
@@ -352,6 +371,7 @@ describe('review screen', () => {
     const given = {
       name: 'my-app',
       mode: 'recommended',
+      authKit: 'full',
       stack: 'full',
       design: 'crisp',
       auth: 'email',
@@ -375,8 +395,7 @@ describe('review screen', () => {
     const full = {
       name: 'my-app',
       mode: 'recommended',
-      stack: 'api',
-      auth: 'none',
+      authKit: 'none',
       agents: false,
     } as const
     const answers = await review(
@@ -413,8 +432,7 @@ describe('review screen', () => {
     const full = {
       name: 'my-app',
       mode: 'recommended',
-      stack: 'api',
-      auth: 'none',
+      authKit: 'none',
       agents: false,
     } as const
     const answers = await review({ ...full, database: 'postgres', docker: true }, prompter, context)
@@ -448,7 +466,10 @@ describe('review screen', () => {
         teams: true,
         sso: true,
       }),
-    ).toEqual({ stack: 'api', auth: 'none' })
+    ).toEqual({ authKit: 'none' }) // a stored "no sign-in" keeps the none kit (RFC-0030)
+    expect(
+      pruneAnswers({ authKit: 'basic', stack: 'api', ui: 'admin', design: 'vivid', teams: true }),
+    ).toEqual({ authKit: 'basic', stack: 'api', teams: true })
     expect(pruneAnswers({ ai: false, aiProvider: 'openai' })).toEqual({ ai: false })
   })
 })
@@ -467,6 +488,7 @@ describe('"Change an answer" starts on the current answer', () => {
       {
         name: 'my-app',
         mode: 'recommended',
+        authKit: 'full',
         stack: 'full',
         design: 'vivid',
         auth: 'email',

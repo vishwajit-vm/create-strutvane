@@ -55,6 +55,13 @@ const ROWS: readonly Row[] = [
     fallback: 'recommended',
   },
   {
+    id: 'authKit',
+    argv: ['--auth-kit', 'basic'],
+    answer: { authKit: 'basic' },
+    read: (o) => o.authKit,
+    fallback: 'full',
+  },
+  {
     id: 'stack',
     argv: ['--stack', 'api'],
     answer: { stack: 'api' },
@@ -89,7 +96,7 @@ const ROWS: readonly Row[] = [
     argv: ['--security', 'passkeys,registration'],
     answer: { security: ['passkeys', 'registration'] },
     read: (o) => o.security,
-    fallback: ['2fa', 'verification'],
+    fallback: ['2fa', 'verification', 'passkeys'],
     off: { when: { auth: 'none' }, value: [] },
   },
   {
@@ -118,7 +125,8 @@ const ROWS: readonly Row[] = [
     answer: { apiAccess: 'oauth' },
     read: (o) => o.apiAccess,
     fallback: 'tokens',
-    off: { when: { auth: 'none' }, value: 'tokens' },
+    // Without sign-in there are no tokens (RFC-0030 none kit).
+    off: { when: { auth: 'none' }, value: 'none' },
   },
   {
     id: 'roles',
@@ -517,7 +525,9 @@ describe('every question: flag, default and when-rule', () => {
       }
     }
     expect(problems({ sso: true })).toMatch(/needs teams: drop --sso/)
-    expect(problems({ auth: 'none', apiAccess: 'none' })).toMatch(/always requires API tokens/)
+    expect(problems({ auth: 'none', apiAccess: 'none' })).toBe('')
+    expect(problems({ authKit: 'none', apiAccess: 'oauth' })).toMatch(/--api/)
+    expect(problems({ authKit: 'none', stack: 'full' })).toMatch(/has no admin screens/)
     expect(problems({ tenantResolver: 'subdomain' })).toMatch(/needs teams: drop --tenant/)
     expect(problems({ aiProvider: 'openai' })).toMatch(/needs AI features: drop --ai-provider/)
     expect(problems({ stack: 'api', pwa: true })).toMatch(/no UI: drop --pwa/)

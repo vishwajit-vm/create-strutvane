@@ -127,7 +127,7 @@ describe('CI mode (--yes and flags)', () => {
     expect(output()).not.toContain('shown once')
     // The same project without questions: every question's flag, from the registry.
     expect(output()).toMatch(
-      /npm create strutvane@(?:next|latest) acme -- --stack full --design crisp --ui admin --sign-in email --security 2fa,verification .* --no-teams --db mysql --docker .*--testing vitest --git --ci-workflow .*--deploy later --editor --no-dev-container --yes/,
+      /npm create strutvane@(?:next|latest) acme -- --auth-kit full --stack full --design crisp --ui admin --sign-in email --security 2fa,verification,passkeys .* --no-teams --db mysql --docker .*--testing vitest --git --ci-workflow .*--deploy later --editor --no-dev-container --yes/,
     )
     expect(output()).toMatch(/Mail inbox\s+http:\/\/localhost:8025/)
     const state: unknown = JSON.parse(
@@ -314,7 +314,12 @@ describe('interactive mode', () => {
 
   it('exits 130 and writes nothing when cancelled', async () => {
     const cwd = tempFolder()
-    const { prompter } = scriptedPrompter({ name: 'acme', mode: 'recommended', stack: CANCEL })
+    const { prompter } = scriptedPrompter({
+      name: 'acme',
+      mode: 'recommended',
+      authKit: 'full',
+      stack: CANCEL,
+    })
     const { environment } = fakeEnvironment({ cwd, argv: [], interactiveTerminal: true, prompter })
     expect(await main(environment)).toBe(130)
     expect(existsSync(join(cwd, 'acme'))).toBe(false)

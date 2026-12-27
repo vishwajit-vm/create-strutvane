@@ -24,6 +24,7 @@ The v2 installer: `npm create strutvane@latest my-app` (hub blueprint `docs/18-v
 | File | Role |
 |---|---|
 | `question-registry.ts` | ONE array of every question (id, group, flag, default, `when`, packages, ★). Engine, flags, help, review, resume, package list and availability all loop over it |
+| `auth-kits.ts`, `auth-kit-features.ts` | The auth kits (`none`, `api`, `headless`, `basic`, `full`; hub RFC-0030): ONE table of what each kit asks and installs, and the adapter mirroring `@strutvane/auth/kits` switches (B8: no run-time import; add a contract test once auth 0.5.7+ is published). `config/auth.ts` is written from these switches |
 | `options.ts` | Defaults and the rules about which answers go together → frozen `ProjectOptions` |
 | `catalogue.ts` (+ `catalogue/`) | Internal adapter for the hub's format-2 `catalogue.json` (untrusted input), "published and compatible", `--preview-catalogue`, follow-up questions. The snapshot `src/data/catalogue.json` is built by the hub catalogue tool from live npm data: rebuild it whenever the framework line moves (#14). Engine tests use the spike 21 seed (`test/fixtures/catalogue-preview.json`, mocked in) |
 | `add-ons.ts` | The picked catalogue add-ons and the `node strut add <package> --yes` runs the migrate step makes for them (N-06; social login gets `--providers`). The Ready box names them; it never prints "Finish" lines |

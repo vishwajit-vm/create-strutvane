@@ -1095,24 +1095,31 @@ export const QUESTIONS: readonly Question[] = [
     choices: modeChoices,
     default: () => DEFAULTS.mode,
   }),
-  select('authKit', {
-    row: 5,
-    group: 'App',
-    title: 'Auth kit',
-    recommended: true,
-    flag: 'auth-kit',
-    help: 'none, api (Sanctum-like), headless (Fortify-like), basic (Breeze-like), full (Jetstream-like)',
-    message: 'Which auth kit?',
-    // Straight from the kit table (auth-kits.ts): a kit is a preset, so adding one is one entry
-    // there. Every kit with sign-in brings @strutvane/auth; `none` leaves it out (RFC-0030 §3.1).
-    choices: AUTH_KIT_SPECS.map((kit) => ({
-      value: kit.value,
-      label: kit.label,
-      short: kit.short,
-      packages: kit.authKit === undefined ? [] : ['@strutvane/auth'],
-    })),
-    default: () => DEFAULTS.authKit,
-  }),
+  {
+    ...select('authKit', {
+      row: 5,
+      group: 'App',
+      title: 'Auth kit',
+      recommended: true,
+      flag: 'auth-kit',
+      help: 'none, api (Sanctum-like), headless (Fortify-like), basic (Breeze-like), full (Jetstream-like)',
+      message: 'Which auth kit?',
+      // Straight from the kit table (auth-kits.ts): a kit is a preset, so adding one is one entry
+      // there. Every kit with sign-in brings @strutvane/auth; `none` leaves it out (RFC-0030 §3.1).
+      choices: AUTH_KIT_SPECS.map((kit) => ({
+        value: kit.value,
+        label: kit.label,
+        short: kit.short,
+        packages: kit.authKit === undefined ? [] : ['@strutvane/auth'],
+      })),
+      // A project stored before kits with "no sign-in" shows the none kit, not the default.
+      default: (a) => authKitOf(a),
+    }),
+    // A project stored before kits with "no sign-in" (auth: none) keeps the none kit once its
+    // sign-in answer is pruned (the sign-in question no longer applies without a kit).
+    tidy: (a: Answers): Answers =>
+      a.authKit === undefined && a.auth === 'none' ? { ...a, authKit: 'none' } : a,
+  },
   select('stack', {
     row: 2,
     group: 'App',

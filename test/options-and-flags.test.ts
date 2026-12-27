@@ -21,8 +21,9 @@ describe('defaults (user decisions 2026-11-14 + security review)', () => {
       stack: 'full',
       ui: 'admin',
       auth: 'email',
-      // 2FA and email verification on; public registration OFF (security review F-02).
-      security: ['2fa', 'verification'],
+      // The full kit: 2FA, email verification and passkeys on; public registration OFF (F-02).
+      security: ['2fa', 'verification', 'passkeys'],
+      authKit: 'full',
       // The log viewer is the default extra, but it is not published yet, so nothing is added (#3).
       features: [],
       teams: false,
@@ -375,7 +376,7 @@ describe('renamed flags: --sign-in and --ci-workflow', () => {
     const help = helpText('x')
     expect(help).toContain('--sign-in email|magic-link')
     expect(help).toContain('--ci-workflow / --no-ci-workflow')
-    expect(help).not.toMatch(/--auth\b|--ci\b(?!-)/)
+    expect(help).not.toMatch(/--auth(?![-\w])|--ci\b(?!-)/)
   })
 
   it('the old names still work after "--", each with a one-line rename hint', () => {
@@ -392,8 +393,12 @@ describe('renamed flags: --sign-in and --ci-workflow', () => {
   })
 
   it('old and new name together is refused', () => {
-    expect(() => parseCommandLine(['a', '--auth', 'none', '--sign-in', 'email'])).toThrow(
+    expect(() => parseCommandLine(['a', '--auth', 'email', '--sign-in', 'email'])).toThrow(
       /--auth is the old name of --sign-in: give only --sign-in/,
+    )
+    // A kit name goes to --auth-kit, so it clashes with that one instead.
+    expect(() => parseCommandLine(['a', '--auth', 'none', '--auth-kit', 'full'])).toThrow(
+      /--auth is the old name of --auth-kit/,
     )
   })
 
@@ -414,6 +419,6 @@ describe('renamed flags: --sign-in and --ci-workflow', () => {
     const command = equivalentCommand(resolveOptions({ name: 'a', database: 'sqlite' }, '/c'))
     expect(command).toContain('--sign-in email')
     expect(command).toContain('--ci-workflow')
-    expect(command).not.toMatch(/--auth\b|--ci\b(?!-)/)
+    expect(command).not.toMatch(/--auth(?![-\w])|--ci\b(?!-)/)
   })
 })

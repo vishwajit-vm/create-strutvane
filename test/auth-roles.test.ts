@@ -20,6 +20,7 @@ import {
   WILDCARD_EXCLUDE,
 } from '../src/templates/auth-roles.ts'
 import { renderProject } from '../src/templates/project.ts'
+import { authConfigData } from './helpers/fakes.ts'
 
 const options = (answers: Answers = {}): ProjectOptions =>
   resolveOptions({ name: 'acme-portal', ...answers }, '/code')
@@ -32,9 +33,7 @@ const fileOf = (answers: Answers, path: string): string => {
 
 /** The data of a generated `config/auth.ts` (JSON after `export default`). */
 const authConfig = (answers: Answers = {}): RoleMap & { features: Record<string, boolean> } =>
-  JSON.parse(
-    fileOf(answers, 'config/auth.ts').replace(/^[\s\S]*?export default /, ''),
-  ) as RoleMap & {
+  authConfigData(fileOf(answers, 'config/auth.ts')) as unknown as RoleMap & {
     features: Record<string, boolean>
   }
 

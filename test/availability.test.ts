@@ -61,13 +61,13 @@ describe('questions about unreleased packages (0.2)', () => {
     }
   })
 
-  it('Recommended asks 6 questions in 0.2 (#58), and 7 with the preview', () => {
+  it('Recommended asks 7 questions in 0.2 (#58, plus the auth kit of RFC-0030), and 8 with the preview', () => {
     const starred = (answers: Answers) =>
       QUESTIONS.filter(
         (q) => q.recommended && q.id !== 'name' && q.id !== 'mode' && q.visible(answers),
       ).length
-    expect(starred({})).toBe(6)
-    expect(starred({ previewCatalogue: true })).toBe(7)
+    expect(starred({})).toBe(7)
+    expect(starred({ previewCatalogue: true })).toBe(8)
   })
 
   it('the remaining choices drop what needs an unreleased package (#108: vitest or none)', () => {

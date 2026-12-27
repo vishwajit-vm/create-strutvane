@@ -77,6 +77,7 @@ const CASES: readonly Case[] = [
     label: 'Custom: Vivid, email link, teams, own PostgreSQL, production image and dev container',
     answers: {
       mode: 'custom',
+      authKit: 'full',
       design: 'vivid',
       auth: 'magic-link',
       teams: true,
