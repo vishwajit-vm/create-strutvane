@@ -613,7 +613,7 @@
     {
       "id": "crisp",
       "name": "Crisp",
-      "description": "Clean, minimal and business-first (default)",
+      "description": "Clean, minimal and business-first",
       "category": "design",
       "popular": false,
       "published": true,
@@ -1964,6 +1964,47 @@
       "status": "planned",
       "phase": 5,
       "repo": "https://github.com/vishwajit-vm/strutvane-sso"
+    },
+    {
+      "id": "strata",
+      "name": "Strata",
+      "description": "Bold, clear and clean: ink outlines on paper (default)",
+      "category": "design",
+      "popular": false,
+      "published": true,
+      "frameworkRange": "^0.5.0",
+      "package": "@strutvane/design-strata",
+      "followUps": [],
+      "kind": "design",
+      "origin": "first-party",
+      "tags": ["bold", "clear"],
+      "docs": "https://github.com/vishwajit-vm/strutvane-design-strata#readme",
+      "version": "0.5.0",
+      "verified": false,
+      "versions": [
+        {
+          "version": "0.5.0",
+          "framework": "^0.5.0"
+        }
+      ],
+      "compatibility": {
+        "0.5": "0.5.0"
+      },
+      "requires": [],
+      "conflicts": [],
+      "installs": {
+        "config": [],
+        "env": [],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
+        "sidebar": [],
+        "commands": [],
+        "providers": []
+      },
+      "status": "available",
+      "since": "0.5",
+      "repo": "https://github.com/vishwajit-vm/strutvane-design-strata"
     },
     {
       "id": "strutvane",

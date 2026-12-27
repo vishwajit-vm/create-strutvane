@@ -171,7 +171,7 @@ export function packageFolder(packageName: string): string {
  * list), the framework first.
  *
  * @example
- * packagesFor(options) // ['@strutvane/framework', '@strutvane/auth', '@strutvane/design-crisp', ...]
+ * packagesFor(options) // ['@strutvane/framework', '@strutvane/auth', '@strutvane/design-strata', ...]
  */
 export function packagesFor(options: ProjectOptions): string[] {
   return projectPackages(answersOf(options))

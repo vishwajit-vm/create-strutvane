@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/vishwajit-vm/strutvane-skeleton",
-  "ref": "6e604003a2fdbc0165b1275e7ef3d73ae934b601",
-  "commit": "6e604003a2fdbc0165b1275e7ef3d73ae934b601",
+  "ref": "02db4be4834e10c48e172210ae33ae0f92757d9f",
+  "commit": "02db4be4834e10c48e172210ae33ae0f92757d9f",
   "files": [
     {
       "path": "LICENSE",
@@ -11,7 +11,7 @@
     {
       "path": "skeleton.json",
       "stored": "skeleton.json",
-      "blob": "3332960fc883949770f11b0707a5db00af9ec00c"
+      "blob": "92f1680f0fc4a94ac659a2a10a89f99bcf4acadc"
     },
     {
       "path": "src/manifest.ts",
@@ -31,7 +31,7 @@
     {
       "path": "template/.env.example",
       "stored": "template/.env.example",
-      "blob": "e12113391c3f5aff3d3f602d31b431b3042a0d9c"
+      "blob": "93f0bad46a3cc2548ff9a5b90aa378e8fe3c7429"
     },
     {
       "path": "template/.gitattributes",
@@ -176,7 +176,7 @@
     {
       "path": "template/bootstrap/app.ts",
       "stored": "template/bootstrap/app.ts",
-      "blob": "a7b63846f7a1e420a6b797e92be33c00e3009ef6"
+      "blob": "7bb729859cfd93275bfcf05ecb2aada6d39cc1df"
     },
     {
       "path": "template/bootstrap/cache/.gitignore",
@@ -236,7 +236,7 @@
     {
       "path": "template/config/ui.ts",
       "stored": "template/config/ui.ts",
-      "blob": "dcd3330bc688be1c6861eaa48d762f642c6fabc0"
+      "blob": "69d5a1337e1de28de8f19f52fe897df0c1832236"
     },
     {
       "path": "template/database/.gitignore",
@@ -266,7 +266,7 @@
     {
       "path": "template/package.json",
       "stored": "template/package.json",
-      "blob": "85189194c1d4f03ec99171b3e8c5359eb19e37b6"
+      "blob": "988d46c8d14583f1783d1bb07c18e81945199159"
     },
     {
       "path": "template/public/robots.txt",

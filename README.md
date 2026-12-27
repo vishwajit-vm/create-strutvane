@@ -144,7 +144,7 @@ STRUT_SKELETON_REPO=<skeleton clone> npm run ci   # also compares the record wit
 | [`@strutvane/framework`](https://github.com/vishwajit-vm/strutvane-framework) | The framework: MVC, ORM, migrations, CLI (`strutvane`), security, logging |
 | [`@strutvane/auth`](https://github.com/vishwajit-vm/strutvane-auth) | Sign-in, tokens, 2FA, passkeys, teams |
 | [`@strutvane/ui`](https://github.com/vishwajit-vm/strutvane-ui) | React admin UI built from your models |
-| `@strutvane/design-crisp`, `@strutvane/design-vivid` | The looks of the UI |
+| `@strutvane/design-strata` (the default), `@strutvane/design-crisp`, `@strutvane/design-vivid` | The looks of the UI: Strata, the official design, unless you pick another with `--design` |
 | [`create-strutvane`](https://github.com/vishwajit-vm/create-strutvane) | This installer |
 
 ## Documentation

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "framework": "^0.5.0",
+  "framework": "^0.5.7",
   "templateDir": "template",
   "answers": {
     "name": {
@@ -20,8 +20,8 @@
     "design": {
       "description": "The look of the UI (question 3; ignored when ui is none).",
       "type": "enum",
-      "values": ["crisp", "vivid"],
-      "default": "crisp",
+      "values": ["strata", "crisp", "vivid"],
+      "default": "strata",
       "installerOption": "options.design"
     },
     "auth": {
@@ -113,7 +113,11 @@
     "DESIGN_PACKAGE": {
       "description": "The design's npm package.",
       "from": "design",
-      "map": { "crisp": "@strutvane/design-crisp", "vivid": "@strutvane/design-vivid" }
+      "map": {
+        "strata": "@strutvane/design-strata",
+        "crisp": "@strutvane/design-crisp",
+        "vivid": "@strutvane/design-vivid"
+      }
     }
   },
   "files": [
@@ -182,7 +186,11 @@
       "when": { "auth": { "not": ["none"] } },
       "note": "Binds AuthMailerToken; listed before auth in bootstrap/providers.ts."
     },
-    { "path": "bootstrap/app.ts", "mode": "copy" },
+    {
+      "path": "bootstrap/app.ts",
+      "mode": "template",
+      "note": "The apiPrefix comment names @strutvane/auth only with sign-in and VITE_API_URL only with a UI (an API-only app has no Vite; acceptance B-18, #20)."
+    },
     { "path": "bootstrap/cache/.gitignore", "mode": "copy" },
     {
       "path": "bootstrap/providers.ts",
@@ -270,13 +278,18 @@
   ],
   "packageJson": {
     "dependencies": [
-      { "name": "@strutvane/framework", "value": "^0.5.0" },
+      { "name": "@strutvane/framework", "value": "^0.5.7" },
       {
         "name": "@strutvane/auth",
-        "value": "^0.5.0",
+        "value": "^0.5.4",
         "when": { "auth": { "not": ["none"] } }
       },
       { "name": "@strutvane/ui", "value": "^0.5.0", "when": { "ui": { "not": ["none"] } } },
+      {
+        "name": "@strutvane/design-strata",
+        "value": "^0.5.0",
+        "when": { "ui": { "not": ["none"] }, "design": { "is": ["strata"] } }
+      },
       {
         "name": "@strutvane/design-crisp",
         "value": "^0.5.0",

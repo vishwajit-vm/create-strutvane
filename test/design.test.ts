@@ -1,11 +1,13 @@
 /**
  * The "choose a design" question (project lead decision, 2026-11-15): the React UI's look ships as
- * separate design packages on top of @strutvane/ui. Crisp is the default, Vivid the alternative.
+ * separate design packages on top of @strutvane/ui. Strata, the official design, is the default
+ * (project lead decision, 2026-12-21); Crisp and Vivid stay available.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ArgsError, helpText, parseCommandLine } from '../src/args.ts'
+import { installerCatalogue } from '../src/catalogue.ts'
 import { main } from '../src/main.ts'
 import {
   DESIGN_NAMES,
@@ -19,7 +21,13 @@ import { askMissing, pruneAnswers, review, reviewLines } from '../src/questions.
 import { loadState } from '../src/setup-state.ts'
 import { findSwallowedFlags } from '../src/swallowed-flags.ts'
 import { renderProject } from '../src/templates/project.ts'
-import { UI_RANGE } from '../src/version.ts'
+import {
+  CORE_RANGES,
+  CORE_TRAIN,
+  DESIGN_PACKAGES,
+  MINIMUM_VERSIONS,
+  UI_RANGE,
+} from '../src/version.ts'
 import { fakeEnvironment, scriptedPrompter, tempFolder } from './helpers/fakes.ts'
 import { fakePrograms } from './helpers/programs.ts'
 
@@ -47,39 +55,70 @@ const REST = {
 }
 
 describe('the design list', () => {
-  it('has Crisp first (the default) and Vivid, each with its own package and a short label', () => {
-    expect(DESIGN_NAMES).toEqual(['crisp', 'vivid'])
+  it('has Strata first (the default), then Crisp and Vivid, each with its own package and a short label', () => {
+    expect(DESIGN_NAMES).toEqual(['strata', 'crisp', 'vivid'])
     expect(DESIGNS.map((d) => d.packageName)).toEqual([
+      '@strutvane/design-strata',
       '@strutvane/design-crisp',
       '@strutvane/design-vivid',
     ])
-    expect(DESIGNS[0]?.label).toMatch(/^Crisp\s+Clean, minimal and business-first \(recommended\)$/)
+    expect(DESIGNS[0]?.label).toMatch(
+      /^Strata\s+Bold, clear and clean: ink outlines and paper layers \(recommended\)$/,
+    )
+    // Only the default says "recommended".
+    expect(DESIGNS.filter((d) => d.label.includes('(recommended)')).map((d) => d.value)).toEqual([
+      'strata',
+    ])
     // Labels fit an 80-column terminal (the Laravel Prompts rule used by every question).
     for (const design of DESIGNS) expect(design.label.length, design.value).toBeLessThanOrEqual(74)
   })
 
-  it('defaults to crisp for a full-stack project and has no design for an API-only one', () => {
-    expect(options().design).toBe('crisp')
-    expect(options({ ui: 'blank' }).design).toBe('crisp')
+  it('every design package is on the core train, and every core-train design is offered', () => {
+    expect(DESIGNS.map((d) => d.packageName)).toEqual([...DESIGN_PACKAGES])
+    for (const name of DESIGN_PACKAGES) {
+      expect(CORE_TRAIN, name).toContain(name)
+      expect(CORE_RANGES[name], name).toBe(UI_RANGE)
+      expect(`^${MINIMUM_VERSIONS[name] ?? ''}`, name).toBe(UI_RANGE)
+    }
+  })
+
+  it('every design is in the shipped catalogue as a design entry, under its own id', () => {
+    const catalogue = installerCatalogue()
+    for (const design of DESIGNS) {
+      const entry = catalogue.entries.find((e) => e.package === design.packageName)
+      expect(entry, design.packageName).toMatchObject({ id: design.value, kind: 'design' })
+    }
+    // The default is the only design the catalogue calls the default.
+    const defaults = catalogue.entries.filter(
+      (e) => e.kind === 'design' && e.description.endsWith('(default)'),
+    )
+    expect(defaults.map((e) => e.id)).toEqual([DESIGN_NAMES[0]])
+  })
+
+  it('defaults to strata for a full-stack project and has no design for an API-only one', () => {
+    expect(options().design).toBe('strata')
+    expect(options({ ui: 'blank' }).design).toBe('strata')
+    expect(options({ design: 'crisp' }).design).toBe('crisp')
     expect(options({ design: 'vivid' }).design).toBe('vivid')
     expect(options({ stack: 'api' }).design).toBeUndefined()
   })
 })
 
 describe('--design flag', () => {
-  it('parses crisp and vivid, and leaves the answer out when not given', () => {
+  it('parses each design, and leaves the answer out when not given', () => {
     expect(parseCommandLine(['a', '--design', 'vivid']).answers).toEqual({
       name: 'a',
       design: 'vivid',
     })
     expect(parseCommandLine(['a', '--design', 'crisp']).answers.design).toBe('crisp')
+    expect(parseCommandLine(['a', '--design', 'strata']).answers.design).toBe('strata')
     expect(parseCommandLine(['a']).answers.design).toBeUndefined()
   })
 
   it('refuses an unknown design and lists the valid ones', () => {
     expect(() => parseCommandLine(['a', '--design', 'glass'])).toThrow(ArgsError)
     expect(() => parseCommandLine(['a', '--design', 'glass'])).toThrow(
-      '--design "glass" is not a choice. Use one of: crisp, vivid',
+      '--design "glass" is not a choice. Use one of: strata, crisp, vivid',
     )
   })
 
@@ -98,7 +137,7 @@ describe('--design flag', () => {
 
   it('is in the help text with its default', () => {
     expect(helpText('x')).toMatch(
-      /--design crisp\|vivid\s+Look of the React UI \(a design package\)\s+\[crisp\]/,
+      /--design strata\|crisp\|vivid\s+Look of the React UI \(a design package\)\s+\[strata\]/,
     )
   })
 
@@ -139,7 +178,7 @@ describe('the design question', () => {
 describe('review screen', () => {
   it('shows the design and its package, including the default', () => {
     expect(reviewLines({ name: 'my-app' }, '/code').join('\n')).toMatch(
-      /^Design\s+crisp \(@strutvane\/design-crisp\)$/m,
+      /^Design\s+strata \(@strutvane\/design-strata\)$/m,
     )
     expect(reviewLines({ name: 'my-app', design: 'vivid' }, '/code').join('\n')).toMatch(
       /^Design\s+vivid \(@strutvane\/design-vivid\)$/m,
@@ -226,7 +265,7 @@ describe('generated files per design', () => {
 })
 
 describe('--yes path (no questions)', () => {
-  it('installs Crisp, writes it to the files and setup.json, and names it in the summary', async () => {
+  it('installs Strata, writes it to the files and setup.json, and names it in the summary', async () => {
     const cwd = tempFolder()
     const world = fakePrograms()
     const { environment, output } = fakeEnvironment({
@@ -239,15 +278,15 @@ describe('--yes path (no questions)', () => {
     const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
     }
-    expect(manifest.dependencies['@strutvane/design-crisp']).toBe(UI_RANGE)
-    expect(readFileSync(join(directory, 'config', 'ui.ts'), 'utf8')).toContain("design: 'crisp',")
+    expect(manifest.dependencies['@strutvane/design-strata']).toBe(UI_RANGE)
+    expect(readFileSync(join(directory, 'config', 'ui.ts'), 'utf8')).toContain("design: 'strata',")
     expect(existsSync(join(directory, 'resources', 'ui', 'theme.css'))).toBe(true)
-    expect(loadState(directory).options.design).toBe('crisp')
-    expect(output()).toMatch(/Design\s+crisp \(@strutvane\/design-crisp\)/)
+    expect(loadState(directory).options.design).toBe('strata')
+    expect(output()).toMatch(/Design\s+strata \(@strutvane\/design-strata\)/)
     expect(output()).toMatch(
-      /Restyle:\s+resources\/ui\/theme\.css, or switch: node strut design:use vivid/,
+      /Restyle:\s+resources\/ui\/theme\.css, or switch: node strut design:use crisp/,
     )
-    expect(output()).toContain('--stack full --design crisp --ui admin --sign-in')
+    expect(output()).toContain('--stack full --design strata --ui admin --sign-in')
   })
 
   it('--design vivid --yes installs Vivid instead', async () => {
@@ -262,6 +301,6 @@ describe('--yes path (no questions)', () => {
     expect(readFileSync(join(cwd, 'acme', 'package.json'), 'utf8')).toContain(
       '@strutvane/design-vivid',
     )
-    expect(output()).toMatch(/switch: node strut design:use crisp/)
+    expect(output()).toMatch(/switch: node strut design:use strata/)
   })
 })

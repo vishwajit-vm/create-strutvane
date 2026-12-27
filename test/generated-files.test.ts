@@ -66,7 +66,7 @@ describe('strutvane.json', () => {
       name: 'acme-portal',
       mode: 'recommended',
       stack: 'full',
-      design: 'crisp',
+      design: 'strata',
       auth: 'email',
       security: ['2fa', 'verification'],
       teams: true,

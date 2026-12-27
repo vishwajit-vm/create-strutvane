@@ -60,6 +60,25 @@ export const AUTH_RANGE = '^0.5.4'
 export const UI_RANGE = '^0.5.0'
 
 /**
+ * The first-party design packages, all on the core train at {@link UI_RANGE}. `options.ts`
+ * `DESIGNS` says how each is offered (label, order, default); this list only says which packages
+ * belong to the train, and a test keeps the two in step. Strata (2026-12-21, the default) leads.
+ *
+ * @example
+ * DESIGN_PACKAGES[0] // '@strutvane/design-strata'
+ */
+export const DESIGN_PACKAGES: readonly string[] = Object.freeze([
+  '@strutvane/design-strata',
+  '@strutvane/design-crisp',
+  '@strutvane/design-vivid',
+])
+
+/** Each design package with the same value, for the per-package tables below. */
+function forEachDesign(value: string): Record<string, string> {
+  return Object.fromEntries(DESIGN_PACKAGES.map((name) => [name, value]))
+}
+
+/**
  * The range written for each core-train package (blueprint §3.3 item 5): each is released with
  * this installer and always available, but they move at their own pace inside the 0.5 line, so
  * each has the floor of its own newest release.
@@ -71,8 +90,7 @@ export const CORE_RANGES: Readonly<Record<string, string>> = Object.freeze({
   '@strutvane/framework': FRAMEWORK_RANGE,
   '@strutvane/auth': AUTH_RANGE,
   '@strutvane/ui': UI_RANGE,
-  '@strutvane/design-crisp': UI_RANGE,
-  '@strutvane/design-vivid': UI_RANGE,
+  ...forEachDesign(UI_RANGE),
 })
 
 /**
@@ -93,8 +111,7 @@ export const CORE_TRAIN: readonly string[] = Object.freeze([
   '@strutvane/framework',
   '@strutvane/auth',
   '@strutvane/ui',
-  '@strutvane/design-crisp',
-  '@strutvane/design-vivid',
+  ...DESIGN_PACKAGES,
 ])
 
 /**
@@ -113,8 +130,8 @@ export const MINIMUM_VERSIONS: Readonly<Record<string, string>> = Object.freeze(
   '@strutvane/framework': '0.5.7',
   '@strutvane/auth': '0.5.4',
   '@strutvane/ui': '0.5.0',
-  '@strutvane/design-crisp': '0.5.0',
-  '@strutvane/design-vivid': '0.5.0',
+  // Strata's first release is 0.5.0 (the core-train line), like Crisp's and Vivid's newest.
+  ...forEachDesign('0.5.0'),
 })
 
 /**

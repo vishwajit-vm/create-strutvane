@@ -299,7 +299,7 @@ describe('review screen', () => {
     for (const line of [
       /^Database\s+MySQL$/m,
       /^Docker\s+yes/m,
-      /^Design\s+crisp \(@strutvane\/design-crisp\)$/m,
+      /^Design\s+strata \(@strutvane\/design-strata\)$/m,
       /^Sign-in security\s+2FA, email verification$/m,
       /^Extra features\s+none$/m, // nothing pre-selected (DEFAULTS.features, 2026-12-13)
       /^Deploy to\s+decide later$/m,

@@ -31,7 +31,7 @@ import { DIST_TAG } from './version.ts'
  *
  * @example
  * equivalentCommand(options)
- * // 'npm create strutvane@latest my-app -- --stack full --design crisp --ui admin --sign-in email ... --yes'
+ * // 'npm create strutvane@latest my-app -- --stack full --design strata --ui admin --sign-in email ... --yes'
  */
 export function equivalentCommand(options: ProjectOptions): string {
   const answers = answersOf(options)

@@ -22,7 +22,7 @@ export type Script = object
 export const RECOMMENDED_ANSWERS: Readonly<Record<string, unknown>> = Object.freeze({
   mode: 'recommended',
   stack: 'full',
-  design: 'crisp',
+  design: 'strata',
   auth: 'email',
   teams: false,
   database: 'mysql',

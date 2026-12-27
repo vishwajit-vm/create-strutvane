@@ -66,7 +66,7 @@ const ROWS: readonly Row[] = [
     argv: ['--design', 'vivid'],
     answer: { design: 'vivid' },
     read: (o) => o.design,
-    fallback: 'crisp',
+    fallback: 'strata',
     off: { when: { stack: 'api' }, value: undefined },
   },
   {
@@ -638,14 +638,14 @@ describe('the registry as one list', () => {
     expect(projectPackages(answersOf(resolve()))).toEqual([
       '@strutvane/framework',
       '@strutvane/auth',
-      '@strutvane/design-crisp',
+      '@strutvane/design-strata',
       '@strutvane/ui',
     ])
     expect(projectPackages(answersOf(resolve({ previewCatalogue: true })))).toEqual([
       '@strutvane/framework',
       '@strutvane/agent-tools',
       '@strutvane/auth',
-      '@strutvane/design-crisp',
+      '@strutvane/design-strata',
       '@strutvane/ui',
     ])
     // No sign-in: no auth package at all (decision #107).

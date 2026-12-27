@@ -823,7 +823,7 @@
     {
       "id": "crisp",
       "name": "Crisp",
-      "description": "Clean, minimal and business-first (default)",
+      "description": "Clean, minimal and business-first",
       "category": "design",
       "popular": false,
       "published": false,
@@ -2660,6 +2660,46 @@
       },
       "status": "planned",
       "phase": 5
+    },
+    {
+      "id": "strata",
+      "name": "Strata",
+      "description": "Bold, clear and clean: ink outlines on paper (default)",
+      "category": "design",
+      "popular": false,
+      "published": false,
+      "frameworkRange": "^0.2",
+      "package": "@strutvane/design-strata",
+      "followUps": [],
+      "kind": "design",
+      "origin": "first-party",
+      "tags": ["bold", "clear"],
+      "docs": "https://github.com/vishwajit-vm/strutvane-design-strata#readme",
+      "version": "0.5.0",
+      "verified": false,
+      "versions": [
+        {
+          "version": "0.5.0",
+          "framework": "^0.5.0"
+        }
+      ],
+      "compatibility": {
+        "0.5": "0.5.0"
+      },
+      "requires": ["ui"],
+      "conflicts": [],
+      "installs": {
+        "config": ["resources/ui/theme.css"],
+        "env": [],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
+        "sidebar": [],
+        "commands": []
+      },
+      "status": "in-development",
+      "phase": 1,
+      "since": "0.5"
     },
     {
       "id": "strutvane",

@@ -161,9 +161,9 @@ describe('local packages (STRUT_LOCAL_PACKAGES)', () => {
     writeFileSync(join(folder, 'strutvane-ui', 'node_modules', 'x', 'index.js'), '')
     const paths = renderProject(options, {}, { localPackages: folder }).map((f) => f.path)
     expect(paths.some((p) => p.includes('node_modules'))).toBe(false)
-    rmSync(join(folder, 'strutvane-design-crisp'), { recursive: true })
+    rmSync(join(folder, 'strutvane-design-strata'), { recursive: true })
     expect(() => renderProject(options, {}, { localPackages: folder })).toThrow(
-      /STRUT_LOCAL_PACKAGES has no strutvane-design-crisp folder/,
+      /STRUT_LOCAL_PACKAGES has no strutvane-design-strata folder/,
     )
   })
 

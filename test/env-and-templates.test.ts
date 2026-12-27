@@ -410,7 +410,7 @@ describe('Docker mode files (everything in containers, like Sail)', () => {
     ).toMatchObject({
       '@strutvane/framework': FRAMEWORK_RANGE,
       '@strutvane/auth': AUTH_RANGE, // the first auth with createFirstAdmin and auth:migration
-      '@strutvane/design-crisp': UI_RANGE,
+      '@strutvane/design-strata': UI_RANGE,
       '@strutvane/ui': UI_RANGE,
     })
     const sqliteDeps = Object.keys(

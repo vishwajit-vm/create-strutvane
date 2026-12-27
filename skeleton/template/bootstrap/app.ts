@@ -13,9 +13,14 @@ import providers from './providers.ts'
 export default Application.configure({ basePath: dirname(import.meta.dirname) })
   .withConfig(config)
   .withProviders(providers)
-  // The API lives under /api, like Laravel (@strutvane/auth answers at /api/auth and the UI's
-  // VITE_API_URL is /api). To version it, change it here, in config/api.ts and in VITE_API_URL,
-  // together (for example /api/v2).
+  // The API lives under /api, like Laravel. To version it (for example /api/v2), change it here
+  // and in config/api.ts, together.
+  // @strut:if auth not none
+  // @strutvane/auth answers under it, at /api/auth.
+  // @strut:endif
+  // @strut:if ui not none
+  // The UI calls /api while VITE_API_URL is unset: set VITE_API_URL in .env to the new path too.
+  // @strut:endif
   .withRouting({ web, api, apiPrefix: '/api', health: '/up' })
   .withMiddleware((_middleware) => {
     // App-wide middleware settings. CSRF exceptions match the full path, /api included, for
