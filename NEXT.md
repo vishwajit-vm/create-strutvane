@@ -62,8 +62,20 @@ combines a UI with "no sign-in" (see the guard below).
 - Auth identifies callers through an `HTTP_HOOKS.request` handler; there is no container token
   that says "sign-in is installed".
 
-## Status
-- [ ] RFC read and followed
-- [ ] installer kits
-- [ ] framework production guard
-- [ ] gates 3x, security review, PRs
+## Status (2026-12-28)
+- [x] RFC-0030 read (hub#78, branch `rfc/auth-optional-recovery`) and followed, with the differences below
+- [x] installer kits: `src/auth-kits.ts` (the one kit table), `src/auth-kit-features.ts` (adapter), question `authKit`, `--auth-kit`, `--auth <kit>` (after `--`), `config/auth.ts` from the kit switches, none kit without auth
+- [x] tests: `test/auth-kits.test.ts` (every kit: packages, files, migrate steps, Ready box, README, flags, refusals, resume of old projects)
+- [ ] existing tests updated for the new texts (targeted runs under the gate lock; full verification on GitHub CI)
+- [ ] security review, draft PR
+- framework guard: separate PR, framework `feat/admin-requires-auth`
+
+## Adapter: switch to `@strutvane/auth/kits` once auth 0.5.7+ is published
+`src/auth-kit-features.ts` mirrors auth#45 (`feat/auth-kits` 1497afa, `src/kits.ts`): `kitFeatures(kit, {registration, teams, method})` and the marker line. The installer may not import auth at run time (B8), so the adapter stays; once auth 0.5.7+ is on npm, add a dev-only contract test that compares this table with the published `@strutvane/auth/kits`, and raise `AUTH_RANGE` in `version.ts` to `^0.5.7` (passkeys on in `full` needs auth's `passkeysFromAppUrl`). The PR stays a draft until then.
+
+## Where this differs from RFC-0030
+1. `--auth` is swallowed by npm before `--` (npm 11.19, decision #120), so the primary flag is `--auth-kit`; `--auth <kit>` works after `--` or with npx/node, with a rename notice.
+2. §3.1 allows `none` + the admin UI after a confirmation: refused here (ui has no auth detection yet, rollout step 5); the none kit is API-only.
+3. §3.2 `install:auth` on a none app also needs `config/auth.ts` registered in `config/index.ts` (auth's `assertAuthConfigLoaded`): the README of a none app says so; auth should do it itself.
+4. The full kit now turns on passkeys and browser sessions (auth's preset), which changes today's default.
+5. `auth:recover` is not printed anywhere yet: it is not published, and `test/printed-commands.test.ts` refuses unknown commands.
