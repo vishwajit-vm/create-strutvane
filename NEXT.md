@@ -66,8 +66,9 @@ combines a UI with "no sign-in" (see the guard below).
 - [x] RFC-0030 read (hub#78, branch `rfc/auth-optional-recovery`) and followed, with the differences below
 - [x] installer kits: `src/auth-kits.ts` (the one kit table), `src/auth-kit-features.ts` (adapter), question `authKit`, `--auth-kit`, `--auth <kit>` (after `--`), `config/auth.ts` from the kit switches, none kit without auth
 - [x] tests: `test/auth-kits.test.ts` (every kit: packages, files, migrate steps, Ready box, README, flags, refusals, resume of old projects)
-- [ ] existing tests updated for the new texts (targeted runs under the gate lock; full verification on GitHub CI)
-- [ ] security review, draft PR
+- [x] existing tests updated; e2e for --auth-kit none and headless (test/e2e.test.ts; full is the default run). Local runs under the CPU cap: every non-e2e file green across runs (last full pass 825/856 before the final fixes, then the 7 failing files 351/353 + design 18/18), kit e2e 2/2. Full verification: GitHub CI
+- [x] security review: teams switch now follows the answer, kit default from stored answers; a "none allows all in local" finding applies only to the v1 createHttpApp path (generated apps use the v2 Application, where generated resources refuse without a provider)
+- [ ] draft PR until auth 0.5.7 is published
 - framework guard: separate PR, framework `feat/admin-requires-auth`
 
 ## Adapter: switch to `@strutvane/auth/kits` once auth 0.5.7+ is published
