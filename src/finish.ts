@@ -162,9 +162,10 @@ export function readyLines(
   const token = tokenLine(options, email)
   if (token !== undefined) lines.push(token)
   if (options.auth === 'none') {
-    // No sign-in is still deny by default: say how to get the token the API now requires.
+    // The `none` kit is still deny by default: say what that means and how sign-in comes later.
     lines.push(
-      `${'API'.padEnd(13)}every request needs an API token (no command creates one yet; public routes are listed in config/api.ts)`,
+      `${'Sign-in'.padEnd(13)}none (auth kit "none"): the generated model APIs refuse every request`,
+      `${''.padEnd(13)}add it later: npm install @strutvane/auth, then node strut install:auth`,
     )
   }
   lines.push(...addOnLines(options))

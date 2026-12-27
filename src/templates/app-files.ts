@@ -17,6 +17,9 @@
  *
  * @module
  */
+
+import { KIT_FEATURE_KEYS, type KitFeatures, kitFeatures, kitMarker } from '../auth-kit-features.ts'
+import { authKitSpec } from '../auth-kits.ts'
 import type { ProjectOptions } from '../options.ts'
 import { authRoleMap, ROLE_PRESETS } from './auth-roles.ts'
 
@@ -80,9 +83,8 @@ function dataConfig(
  * - only an app with a UI is told about `VITE_API_URL` (the UI's API base, read by Vite; an
  *   API-only app has no Vite at all);
  * - the token line says how a token is made: `node strut auth:token:create` (@strutvane/auth
- *   0.5.3+) when API tokens are on, nothing when they are off, and the old "no command" note only
- *   for a project made without sign-in (no auth package, so no token store; `--sign-in none` is
- *   refused for new projects since 0.5.4, B-20).
+ *   0.5.3+) when API tokens are on, nothing when they are off; without sign-in (the `none` auth
+ *   kit, RFC-0030) it says what deny by default means there and how sign-in is added later.
  *
  * @example
  * apiConfigComment(apiOnlyOptions, '/api')
@@ -97,8 +99,9 @@ export function apiConfigComment(options: ProjectOptions, apiPrefix: string): st
   const version = `// version '': the prefix is the whole API base, nothing is added to it (so auth is at ${apiPrefix}/auth).`
   const tokens =
     options.auth === 'none'
-      ? `// Deny by default: without sign-in every request needs an API token
-// (no command creates one yet); a route opts out only explicitly, one by one.`
+      ? `// No sign-in (auth kit "none"): no accounts, so no API tokens. Deny by default stays: the generated
+// model APIs refuse every request, and each route you write decides for itself. Sign-in later:
+// npm install @strutvane/auth, then node strut install:auth.`
       : options.apiAccess === 'tokens'
         ? `// API tokens: node strut auth:token:create <email> --name <name> makes one for an account (printed
 // once; ${options.teams ? "add --team <slug> to reach that team's data, " : ''}send it as Authorization: Bearer <token>).`
@@ -121,7 +124,6 @@ function answerConfigFiles(options: ProjectOptions, apiPrefix: string): Generate
     dataConfig('config/api.ts', apiConfigComment(options, apiPrefix), {
       prefix: apiPrefix,
       version: '',
-      requireToken: options.auth === 'none',
       access: options.apiAccess,
       publicRoutes: [`${apiPrefix}/health`],
     }),
@@ -175,45 +177,47 @@ function answerConfigFiles(options: ProjectOptions, apiPrefix: string): Generate
 
 /**
  * `config/auth.ts` (the skeleton's `configAuth` generator). Sign-in settings (decision #26): the
- * features live here, written from the installer's answers, never in `AUTH_*` keys. The names
- * are the one list of decisions #25 and #107; every optional feature is stated explicitly (#28).
- * Plain data, so the file loads without the auth package. It also holds the role map
- * ({@link authRoleMap}): every role states its scope, team roles are `scope: 'tenant'` with the
- * reserved `owner` for a team's creator, and `admin` stays a platform role (auth 0.2.0-next.2).
+ * features live here, written from the installer's answers, never in `AUTH_*` keys.
+ *
+ * The `features` block is the auth kit's switches (RFC-0030 §1.1, auth's own table through
+ * `auth-kit-features.ts`), with the answers on top: the sign-in method, sign-up, teams, and in
+ * Custom mode the security and API-access choices, so a kit is only where the answers start.
+ * Every key is explicit (#28), unquoted and preceded by auth's marker comment, which is the shape
+ * `node strut auth:kit` reads and edits. Plain data, so the file loads without the auth package.
+ * It also holds the role map ({@link authRoleMap}): every role states its scope, team roles are
+ * `scope: 'tenant'` with the reserved `owner` for a team's creator, and `admin` stays a platform
+ * role (auth 0.2.0-next.2).
+ *
+ * Fails closed for the `none` kit, which has no `config/auth.ts` (the skeleton leaves it out).
  *
  * @example
- * configAuth(options) // "// Sign-in features ...\nexport default { features: { password: true, ..."
+ * configAuth(options) // "// Sign-in features ...\nexport default {\n  features: {\n    // Auth kit: full. ..."
  */
 export function configAuth(options: ProjectOptions): string {
+  const kit = authKitSpec(options.authKit).authKit
+  if (kit === undefined)
+    throw new Error('config/auth.ts is only written for an auth kit with sign-in, never for none')
   const has = (feature: string): boolean => options.security.some((picked) => picked === feature)
-  const password = options.auth === 'email'
-  const features = {
-    password,
-    emailLink: options.auth === 'magic-link',
+  const preset = kitFeatures(kit, {
     registration: has('registration'),
+    teams: options.teams,
+    method: options.auth === 'magic-link' ? 'email-link' : 'password',
+  })
+  const features: KitFeatures = {
+    ...preset,
+    // The answers win over the kit's preset (they start from it, so nothing changes unless a
+    // Custom answer or a flag changed them).
     emailVerification: has('verification'),
-    // Always on with passwords (Fortify's model): nobody can be locked out for good.
-    passwordReset: password,
-    passwordConfirmation: password,
     twoFactor: has('2fa'),
     passkeys: has('passkeys'),
     apiTokens: options.apiAccess === 'tokens',
-    teams: options.teams,
-    impersonation: false,
   }
   const mode =
     options.auth === 'magic-link'
       ? '// Email link only: single-use links, valid 15 minutes, bound to the browser that asked.\n'
       : ''
-  return `// Sign-in features, read by @strutvane/auth and chosen in the installer. Change them here, not in
-// .env: APP_KEY is the one root secret, and every signing and encryption key is derived from it.
-// Plain data on purpose, so the file loads without the auth package.
-// passwords.rejectCommon: common passwords are refused (decision #142); false turns that off.
-// passwords.min (default 12) and max (256) also go there.
-${mode}//
-${options.teams ? ROLES_COMMENT_TEAMS : ROLES_COMMENT}export default ${JSON.stringify(
+  const rest = JSON.stringify(
     {
-      features,
       passwords: { rejectCommon: true },
       // Client ids and secrets for these come from .env, never from this file.
       social: options.social,
@@ -223,7 +227,23 @@ ${options.teams ? ROLES_COMMENT_TEAMS : ROLES_COMMENT}export default ${JSON.stri
     },
     null,
     2,
-  )}
+  )
+  const switches = KIT_FEATURE_KEYS.map((key) => `    ${key}: ${features[key]},`).join('\n')
+  return `// Sign-in features, read by @strutvane/auth and chosen in the installer. Change them here, not in
+// .env: APP_KEY is the one root secret, and every signing and encryption key is derived from it.
+// Plain data on purpose, so the file loads without the auth package.
+// features: the auth kit's switches plus your answers. The kit (named in the first line inside
+// features) is only a starting point: turn any switch on or off here. "screens" tells the UI
+// whether to show the sign-in screens.
+// passwords.rejectCommon: common passwords are refused (decision #142); false turns that off.
+// passwords.min (default 12) and max (256) also go there.
+${mode}//
+${options.teams ? ROLES_COMMENT_TEAMS : ROLES_COMMENT}export default {
+  features: {
+    ${kitMarker(kit)}
+${switches}
+  },
+${rest.slice(2)}
 `
 }
 

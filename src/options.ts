@@ -11,6 +11,14 @@
  */
 import { resolve } from 'node:path'
 import {
+  type AuthKit,
+  type AuthKitSpec,
+  authKitSpec,
+  kitApiAccess,
+  kitSecurity,
+  kitsWithScreens,
+} from './auth-kits.ts'
+import {
   type Catalogue,
   type CatalogueEntry,
   installerCatalogue,
@@ -262,6 +270,8 @@ export interface Answers {
   readonly stack?: Stack | undefined
   readonly design?: Design | undefined
   readonly ui?: UiStarter | undefined
+  /** The auth kit (RFC-0030): a preset of the sign-in answers below, or no auth at all. */
+  readonly authKit?: AuthKit | undefined
   readonly auth?: AuthMode | undefined
   readonly security?: readonly SignInSecurity[] | undefined
   readonly social?: readonly SocialProvider[] | undefined
@@ -386,13 +396,19 @@ export interface ProjectOptions {
   readonly stack: Stack
   readonly design: Design | undefined
   readonly ui: UiStarter | undefined
+  /** The auth kit (RFC-0030); `none` means no `@strutvane/auth`, so {@link auth} is `'none'`. */
+  readonly authKit: AuthKit
   readonly auth: AuthMode
   /** Always empty without sign-in. */
   readonly security: readonly SignInSecurity[]
   /** Always empty without sign-in. */
   readonly social: readonly SocialProvider[]
   readonly sso: boolean
-  /** Without sign-in this is always `'tokens'`: the API stays deny-by-default (blueprint §2.1). */
+  /**
+   * Always `'none'` without sign-in: API tokens live in `@strutvane/auth`. Such an app is still
+   * deny-by-default: the framework refuses to start outside local development until sign-in is
+   * installed or the API is made public on purpose (`publicApi`).
+   */
   readonly apiAccess: ApiAccess
   readonly roles: RoleSet | undefined
   readonly teams: boolean
@@ -451,6 +467,7 @@ export interface Defaults {
   readonly stack: Stack
   readonly design: Design
   readonly ui: UiStarter
+  readonly authKit: AuthKit
   readonly auth: AuthMode
   readonly security: readonly SignInSecurity[]
   readonly social: readonly SocialProvider[]
@@ -498,6 +515,8 @@ export const DEFAULTS: Defaults = Object.freeze({
   // The first design in DESIGNS (Crisp), so the default and the list can never disagree.
   design: 'crisp',
   ui: 'admin',
+  // The Jetstream-like kit: exactly what new apps got before kits existed (RFC-0030 §1).
+  authKit: 'full',
   auth: 'email',
   // Two-factor and email verification on; public registration OFF (security review F-02): only
   // invited accounts sign in until the developer opts in to public sign-up.
@@ -553,16 +572,36 @@ export class OptionsError extends Error {
 
 // ── Effective values and "does this apply?" rules, shared by resolveOptions and the registry ──
 
-/** The stack: the answer, or the default. */
-export const stackOf = (a: Answers): Stack => a.stack ?? DEFAULTS.stack
-/** Sign-in mode: the answer, or the default. */
-export const authOf = (a: Answers): AuthMode => a.auth ?? DEFAULTS.auth
+/**
+ * The auth kit: the answer, else `none` for a project stored before kits with "no sign-in"
+ * (`auth: 'none'` in its strutvane.json), else the default.
+ */
+export const authKitOf = (a: Answers): AuthKit =>
+  a.authKit ?? (a.auth === 'none' ? 'none' : DEFAULTS.authKit)
+/** Everything the chosen kit decides (`auth-kits.ts`). */
+export const kitOf = (a: Answers): AuthKitSpec => authKitSpec(authKitOf(a))
+/** The stack: the answer, else the default (API-only for a kit without admin screens). */
+export const stackOf = (a: Answers): Stack => a.stack ?? (kitOf(a).screens ? DEFAULTS.stack : 'api')
+/** Sign-in mode: the answer, else the default (`none` for a kit without sign-in). */
+export const authOf = (a: Answers): AuthMode =>
+  a.auth ?? (kitOf(a).authKit !== undefined ? DEFAULTS.auth : 'none')
 /** Is there a React UI (and so a design and a UI starter)? */
 export const hasUi = (a: Answers): boolean => stackOf(a) === 'full'
 /** Do people sign in at all? */
 export const hasSignIn = (a: Answers): boolean => authOf(a) !== 'none'
 /** Do people sign in with a password (so the first admin needs one)? */
 export const hasPasswords = (a: Answers): boolean => authOf(a) === 'email'
+/** Is the sign-in method asked (the kit has sign-in and lets you pick password or email link)? */
+export const methodAsked = (a: Answers): boolean =>
+  kitOf(a).authKit !== undefined && kitOf(a).methodAsked
+/** May social login be added (the kit has sign-in and allows it)? */
+export const socialApplies = (a: Answers): boolean => hasSignIn(a) && kitOf(a).social
+/**
+ * Does the teams question apply? With sign-in, in Custom mode always; in Recommended mode only
+ * for kits that ask it (headless, full), or when it was answered already (a flag).
+ */
+export const teamsApplies = (a: Answers): boolean =>
+  hasSignIn(a) && (kitOf(a).teamsAsked || a.mode === 'custom' || a.teams !== undefined)
 /** Teams are on (they need sign-in). */
 export const teamsOf = (a: Answers): boolean => hasSignIn(a) && (a.teams ?? DEFAULTS.teams)
 /** The database: the answer, or the default for the teams answer. */
@@ -716,6 +755,8 @@ export function resolveOptions(
   const name = answers.name?.trim() ?? ''
   problems.push(...validateProjectName(name))
 
+  const authKit = authKitOf(answers)
+  problems.push(...kitProblems(answers))
   const stack = stackOf(answers)
   const ui = onlyIf(
     hasUi(answers),
@@ -733,21 +774,32 @@ export function resolveOptions(
   )
   const auth = authOf(answers)
   const signIn = hasSignIn(answers)
-  const security = signInList(signIn, answers.security, DEFAULTS.security, '--security', problems)
-  const social = signInList(signIn, answers.social, DEFAULTS.social, '--social', problems)
+  const security = signInList(
+    signIn,
+    answers.security,
+    kitSecurity(authKit),
+    '--security',
+    problems,
+  )
+  // A kit with sign-in but without social login refuses --social itself (kitProblems).
+  const social = signInList(
+    socialApplies(answers),
+    answers.social,
+    DEFAULTS.social,
+    signIn ? undefined : '--social',
+    problems,
+  )
   if (!signIn && answers.teams === true) {
-    problems.push(
-      'teams need sign-in (a team is a group of users): drop --teams, or use --sign-in email',
-    )
+    problems.push(`teams need sign-in (a team is a group of users): drop --teams, ${WITH_SIGN_IN}`)
   }
   const teams = teamsOf(answers)
   const sso = resolveSso(teams, answers.sso, problems)
-  const apiAccess = resolveApiAccess(signIn, answers.apiAccess, problems)
+  const apiAccess = resolveApiAccess(answers, problems)
   const roles = onlyIf(
     signIn,
     answers.roles,
     DEFAULTS.roles,
-    'starting roles need sign-in: drop --roles, or use --sign-in email',
+    `starting roles need sign-in: drop --roles, ${WITH_SIGN_IN}`,
     problems,
   )
   const tenantResolver = onlyIf(
@@ -856,6 +908,7 @@ export function resolveOptions(
     stack,
     design,
     ui,
+    authKit,
     auth,
     security,
     social,
@@ -915,17 +968,67 @@ function onlyIf<T>(
   return undefined
 }
 
-/** A list that needs sign-in. Sorted in list order so the output never depends on typing order. */
+/** How every "needs sign-in" problem ends: the kits that have it. */
+const WITH_SIGN_IN = 'or use an --auth-kit with sign-in (api, headless, basic or full)'
+
+/**
+ * What the auth kit refuses (RFC-0030 §1, §4): admin screens on a kit made for your own frontend
+ * or without sign-in, a sign-in method on the `none` kit, an email link on the `api` kit (a SPA
+ * signs in with a password, Sanctum-style), and "no sign-in" under a kit that has it.
+ *
+ * Why refused instead of quietly adjusted: a flag that silently does nothing is how a user ends
+ * up with a different app than the one they asked for (acceptance B-21).
+ *
+ * @example
+ * kitProblems({ authKit: 'api', stack: 'full' })
+ * // ['the api auth kit has no admin screens (it is for your own frontend): drop --stack full, or use --auth-kit basic or full']
+ */
+export function kitProblems(answers: Answers): string[] {
+  const kit = kitOf(answers)
+  const signIn = kit.authKit !== undefined
+  const problems: string[] = []
+  if (!kit.screens && answers.stack === 'full') {
+    const why = signIn
+      ? 'it is for your own frontend'
+      : 'admin screens without sign-in are never served outside development'
+    problems.push(
+      `the ${kit.value} auth kit has no admin screens (${why}): drop --stack full, or use --auth-kit ${kitsWithScreens()}`,
+    )
+  }
+  if (!signIn && answers.auth !== undefined && answers.auth !== 'none')
+    problems.push(
+      `the none auth kit has no sign-in: drop --sign-in, ${WITH_SIGN_IN.replace('or use', 'or pick')}`,
+    )
+  if (signIn && answers.auth === 'none')
+    problems.push(
+      `the ${kit.value} auth kit has sign-in: drop --sign-in none, or use --auth-kit none for no sign-in at all`,
+    )
+  if (signIn && !kit.methodAsked && answers.auth === 'magic-link')
+    problems.push(
+      `the ${kit.value} auth kit signs in with a password only (a SPA signs in like Sanctum): drop --sign-in, or use --auth-kit headless, basic or full`,
+    )
+  if (signIn && !kit.social && (answers.social ?? []).length > 0)
+    problems.push(
+      `the ${kit.value} auth kit has no social login: drop --social, or use --auth-kit headless, basic or full`,
+    )
+  return problems
+}
+
+/**
+ * A list that needs sign-in. Sorted in list order so the output never depends on typing order.
+ * `flag` names the flag in the "needs sign-in" problem; `undefined` when another rule already
+ * explains why the list does not apply.
+ */
 function signInList<T extends string>(
-  signIn: boolean,
+  applies: boolean,
   given: readonly T[] | undefined,
   fallback: readonly T[],
-  flag: string,
+  flag: string | undefined,
   problems: string[],
 ): readonly T[] {
-  if (!signIn) {
-    if (given !== undefined && given.length > 0)
-      problems.push(`${flag} needs sign-in: drop ${flag}, or use --sign-in email`)
+  if (!applies) {
+    if (flag !== undefined && given !== undefined && given.length > 0)
+      problems.push(`${flag} needs sign-in: drop ${flag}, ${WITH_SIGN_IN}`)
     return Object.freeze([])
   }
   return Object.freeze([...new Set(given ?? fallback)])
@@ -941,21 +1044,24 @@ function resolveSso(teams: boolean, sso: boolean | undefined, problems: string[]
 }
 
 /**
- * Without sign-in the API must still refuse strangers: it always requires API tokens (deny by
- * default, blueprint §2.1), so "no API access" or an OAuth server (which needs users) is refused.
+ * API access: the answer, or the kit's default. Without sign-in there is none: API tokens and an
+ * OAuth server both need `@strutvane/auth`'s accounts. The API still refuses strangers (deny by
+ * default): outside local development the framework does not start without sign-in unless the
+ * API is made public on purpose.
+ *
+ * A project stored before kits with "no sign-in" recorded `apiAccess: 'tokens'` (the old rule);
+ * it never had a token store, so that stored value is read as `none` instead of breaking its
+ * `npm run setup`. A new answer (any project with an explicit kit) is refused instead.
  */
-function resolveApiAccess(
-  signIn: boolean,
-  given: ApiAccess | undefined,
-  problems: string[],
-): ApiAccess {
-  if (signIn) return given ?? DEFAULTS.apiAccess
-  if (given !== undefined && given !== 'tokens') {
+function resolveApiAccess(answers: Answers, problems: string[]): ApiAccess {
+  const given = answers.apiAccess
+  if (hasSignIn(answers)) return given ?? kitApiAccess(authKitOf(answers))
+  const storedBeforeKits = answers.authKit === undefined && given === 'tokens'
+  if (given !== undefined && given !== 'none' && !storedBeforeKits)
     problems.push(
-      'without sign-in the API always requires API tokens (deny by default): drop --api, or use --api tokens',
+      `API access needs sign-in (tokens are accounts' keys): drop --api, ${WITH_SIGN_IN}`,
     )
-  }
-  return 'tokens'
+  return 'none'
 }
 
 /** The first admin's email: only with sign-in; checked strictly because it lands in `.env`. */
@@ -968,7 +1074,7 @@ function resolveAdminEmail(
   if (!signIn) {
     if (given !== undefined)
       problems.push(
-        'there is no admin account without sign-in: drop --admin-email, or use --sign-in email',
+        `there is no admin account without sign-in: drop --admin-email, ${WITH_SIGN_IN}`,
       )
     return undefined
   }

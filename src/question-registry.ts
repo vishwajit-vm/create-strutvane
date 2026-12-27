@@ -15,6 +15,7 @@
  * @module
  */
 import { basename } from 'node:path'
+import { AUTH_KIT_SPECS, kitApiAccess, kitSecurity } from './auth-kits.ts'
 import {
   type Catalogue,
   type CatalogueEntry,
@@ -35,6 +36,7 @@ import {
   type AnswerKey,
   type Answers,
   aiOf,
+  authKitOf,
   DATABASE_LABELS,
   DEFAULT_DATABASE_PORTS,
   DEFAULTS,
@@ -55,9 +57,13 @@ import {
   isLocale,
   isLocalHost,
   isTimeZone,
+  kitOf,
   MIN_ADMIN_PASSWORD,
+  methodAsked,
   needsConnection,
   parseDatabaseUrl,
+  socialApplies,
+  teamsApplies,
   teamsNote,
   teamsOf,
   UI_LANGUAGE_CHOICES,
@@ -255,12 +261,12 @@ function base(id: AnswerKey, spec: Common, flag: Omit<FlagSpec, 'name' | 'help' 
 }
 
 /**
- * Why `--sign-in none` is refused (acceptance B-20), and what works today. Secure by default: a
- * public API without any check is never the fallback (blueprint §2.1: "no sign-in" keeps the API
- * deny-by-default with API tokens).
+ * Why `--sign-in none` is refused: since the auth kits (RFC-0030) the sign-in question only picks
+ * the method, and "no sign-in at all" is the `none` kit, which leaves `@strutvane/auth` out.
+ * (Projects stored with `auth: 'none'` earlier still resume: they read as the `none` kit.)
  */
 export const NO_SIGN_IN_PLAN =
-  "no sign-in isn't available yet: such an app must require API tokens, and without @strutvane/auth nothing can create one, so every request would be refused. It returns once @strutvane/auth has a token-only mode with a command that creates the first token. For an API that other programs call today, use --stack api --sign-in email: public registration stays off, and each user creates personal access tokens through the API."
+  'no sign-in is now the auth kit "none": use --auth-kit none (framework only, no @strutvane/auth; node strut install:auth adds sign-in later).'
 
 /** `--preview-catalogue`: unreleased packages count as available. */
 const previewOf = (answers: Answers): boolean => answers.previewCatalogue === true
@@ -1089,12 +1095,32 @@ export const QUESTIONS: readonly Question[] = [
     choices: modeChoices,
     default: () => DEFAULTS.mode,
   }),
+  select('authKit', {
+    row: 5,
+    group: 'App',
+    title: 'Auth kit',
+    recommended: true,
+    flag: 'auth-kit',
+    help: 'none, api (Sanctum-like), headless (Fortify-like), basic (Breeze-like), full (Jetstream-like)',
+    message: 'Which auth kit?',
+    // Straight from the kit table (auth-kits.ts): a kit is a preset, so adding one is one entry
+    // there. Every kit with sign-in brings @strutvane/auth; `none` leaves it out (RFC-0030 §3.1).
+    choices: AUTH_KIT_SPECS.map((kit) => ({
+      value: kit.value,
+      label: kit.label,
+      short: kit.short,
+      packages: kit.authKit === undefined ? [] : ['@strutvane/auth'],
+    })),
+    default: () => DEFAULTS.authKit,
+  }),
   select('stack', {
     row: 2,
     group: 'App',
     title: 'Stack',
     recommended: true,
     flag: 'stack',
+    // A kit without admin screens (none, api, headless) makes the app API-only.
+    when: (a) => kitOf(a).screens,
     help: 'Full app (API + admin UI) or API only',
     message: 'What are you building?',
     choices: [
@@ -1151,12 +1177,11 @@ export const QUESTIONS: readonly Question[] = [
     title: 'Sign-in',
     recommended: true,
     flag: 'sign-in',
-    help: 'Email + password, or email link only (no sign-in is not available yet)',
+    // The method only: whether there is sign-in at all is the auth kit. The api kit signs in with
+    // a password only (Sanctum-style), so it is not asked there either (RFC-0030 §1).
+    when: methodAsked,
+    help: 'Email + password, or email link only (no sign-in at all: --auth-kit none)',
     message: 'How do people sign in?',
-    // Both sign-in modes bring @strutvane/auth. "No sign-in" is not offered yet (acceptance B-20):
-    // the blueprint (§2.1, question 5) keeps the API deny-by-default with API tokens, but nothing
-    // can create a token without auth installed, so that app could never be called. It returns
-    // once @strutvane/auth has a token-only mode and a command that creates the first token.
     choices: [
       {
         value: 'email',
@@ -1172,10 +1197,10 @@ export const QUESTIONS: readonly Question[] = [
       },
       {
         value: 'none',
-        // No sign-in means no auth package (decision #107); the API stays closed with tokens.
-        // Projects made with it earlier still resume (strutvane.json is not checked against this).
-        label: 'No sign-in (the API then requires API tokens)',
-        short: 'No sign-in (API needs tokens)',
+        // No sign-in means no auth package (decision #107). Never offered here: it is the `none`
+        // kit. Projects made with it earlier still resume (they read as that kit).
+        label: 'No sign-in',
+        short: 'No sign-in',
         notYet: NO_SIGN_IN_PLAN,
       },
     ],
@@ -1199,14 +1224,15 @@ export const QUESTIONS: readonly Question[] = [
         short: 'public registration',
       },
     ],
-    default: () => DEFAULTS.security,
+    // The kit's preset (RFC-0030 §1.1); Custom changes any of them.
+    default: (a) => kitSecurity(authKitOf(a)),
   }),
   multi('social', {
     row: 7,
     group: 'Sign-in',
     title: 'Social login',
     flag: 'social',
-    when: hasSignIn,
+    when: socialApplies,
     help: 'google,microsoft,github,apple',
     message: 'Social login? (space to toggle, enter for none)',
     choices: [
@@ -1251,7 +1277,7 @@ export const QUESTIONS: readonly Question[] = [
       },
       { value: 'none', label: 'None', short: 'none' },
     ],
-    default: () => DEFAULTS.apiAccess,
+    default: (a) => kitApiAccess(authKitOf(a)),
   }),
   select('roles', {
     row: 10,
@@ -1277,7 +1303,7 @@ export const QUESTIONS: readonly Question[] = [
     title: 'Teams',
     recommended: true,
     flag: 'teams',
-    when: hasSignIn,
+    when: teamsApplies,
     help: 'Teams (each customer company sees its data)',
     message: 'Teams? (each customer company sees only its own data)',
     default: () => DEFAULTS.teams,

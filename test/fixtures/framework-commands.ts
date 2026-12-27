@@ -142,6 +142,12 @@ export const AUTH_COMMANDS: readonly string[] = [
   'auth:token:create',
   'auth:token:list',
   'auth:token:revoke',
+  // `node strut auth:kit <api|headless|basic|full>` (RFC-0030 §2): switches the kit's switches in
+  // config/auth.ts. Read 2026-12-28 from auth branch `feat/auth-kits` 1497afa
+  // (auth#45), `src/kit-command.ts`; to be first released in auth 0.5.7, not on npm on 2026-12-28. The marker comment in
+  // the generated config/auth.ts names it, so this installer must not be released before auth
+  // 0.5.7 is published and AUTH_RANGE requires it (the PR stays a draft until then).
+  'auth:kit',
   'install:auth',
   'tenant:create',
   'tenant:member:add',
