@@ -30,3 +30,12 @@ for new apps; Crisp and Vivid stay available.
 
 ## How to verify
 `npm ci && npm run ci`. Just these: `npx vitest run test/design.test.ts test/catalogue.test.ts`.
+
+## Verification (2026-12-28, Windows, CPU-capped; no full local gate tonight, the lead's PC overheated)
+- `tsc --noEmit` clean; `biome check .` clean apart from main's existing 1 warning / 1 info.
+- Targeted `vitest run` (design, catalogue, questions, registry, install-versions, skeleton-render,
+  state-and-files, env-and-templates, generated-files, generated-apps, main-flow, acceptance-0-5-5,
+  acceptance-1215, vendored-skeleton, env-keys, printed-commands, availability, options-and-flags):
+  18 files, 522 passed, 3 skipped.
+- The full gate (Linux, Windows, macOS, repeat-3x) is GitHub CI on the draft PR; run the local gate
+  3x before taking it out of draft.
