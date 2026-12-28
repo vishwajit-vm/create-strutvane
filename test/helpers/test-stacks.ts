@@ -37,6 +37,13 @@ export const FOLDER_LABEL = 'strutvane.test-folder'
 /** The environment variable that hands the run id to child processes (and the label hook). */
 export const RUN_ID_ENV = 'STRUT_TEST_RUN_ID'
 
+/**
+ * The folder (in the temp folder) where the label hook keeps its Compose override files. The
+ * global setup removes it when the run ends, because test/support/run-hygiene.ts fails a run that
+ * leaves anything in its temp folder.
+ */
+export const LABELS_FOLDER = 'create-strutvane-e2e-labels'
+
 /** How old a resource of an earlier run must be before the next run may remove it: 6 hours. */
 export const STALE_AFTER_MS: number = 6 * 60 * 60 * 1000
 

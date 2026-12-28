@@ -30,6 +30,7 @@ import {
   composeCall,
   composeOverride,
   isRunId,
+  LABELS_FOLDER,
   RUN_ID_ENV,
   testLabels,
   withOverride,
@@ -109,7 +110,7 @@ function overrideFor(
   // The Compose working folder (the first file's folder): gone once the project folder is.
   const override = composeOverride(model, testLabels(id, dirname(first)))
   if (override === undefined) return undefined
-  const folder = join(tmpdir(), 'create-strutvane-e2e-labels')
+  const folder = join(tmpdir(), LABELS_FOLDER)
   mkdirSync(folder, { recursive: true })
   const path = join(folder, `${key}.json`)
   writeFileSync(path, `${JSON.stringify(override, null, 2)}\n`)

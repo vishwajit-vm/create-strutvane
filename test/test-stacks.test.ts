@@ -2,11 +2,11 @@
  * Issue #26: the labels on the real-Docker tests' stacks, and which of them may be removed. Pure
  * functions only (no Docker); the Docker proof is `stack-cleanup.e2e.test.ts`.
  */
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import fc from 'fast-check'
 import { afterEach, describe, expect, it } from 'vitest'
+import { tempFolder } from './helpers/fakes.ts'
 import {
   composeCall,
   composeOverride,
@@ -353,7 +353,8 @@ describe('which resources may be removed', () => {
 
 describe('the run folder', () => {
   it('runFolder creates the folder with its start time once, and refuses a bad id', () => {
-    const root = mkdtempSync(join(tmpdir(), 'strut-runs-'))
+    // Removed after the file by tempFolder (run-hygiene fails the run on anything left behind).
+    const root = tempFolder('cs-runs-')
     const folder = runFolder(RUN, root, 1234)
     expect(JSON.parse(readFileSync(join(folder, 'run.json'), 'utf8'))).toEqual({ startedAt: 1234 })
     runFolder(RUN, root, 9999)
