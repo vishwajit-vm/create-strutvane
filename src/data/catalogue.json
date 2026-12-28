@@ -131,7 +131,7 @@
     {
       "id": "agent-tools",
       "name": "AI coding assistants",
-      "description": "AGENTS.md, skills and a local docs MCP server",
+      "description": "AGENTS.md generated from your app, and a local read-only MCP server",
       "category": "developer",
       "popular": false,
       "published": false,

@@ -1665,9 +1665,10 @@ export const QUESTIONS: readonly Question[] = [
     title: 'AI assistants',
     recommended: true,
     flag: 'agents',
-    help: 'AGENTS.md, skills and local docs for AI coding assistants',
-    message: 'Set up AI coding assistants? (AGENTS.md, skills, local docs MCP)',
-    // AGENTS.md is the installer's own file; the skills and local docs come with the package.
+    help: 'AGENTS.md and a local read-only MCP server for AI coding assistants',
+    message: 'Set up AI coding assistants? (AGENTS.md, local read-only MCP server)',
+    // AGENTS.md is the installer's own file; @strutvane/agent-tools adds its generated block and
+    // the read-only MCP server (0.1 ships no skills).
     optionalPackages: ['@strutvane/agent-tools'],
     default: () => DEFAULTS.agents,
   }),
