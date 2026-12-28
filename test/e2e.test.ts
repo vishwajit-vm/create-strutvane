@@ -147,7 +147,7 @@ describe('real end-to-end run (SQLite, no Docker)', () => {
     expect(result.output).toMatch(/git config --global user.name/)
     for (const file of AUTH_MIGRATION_FILES)
       expect(existsSync(join(directory, 'database', 'migrations', file)), file).toBe(true)
-    expect(result.output).toContain('cd acme-e2e; npm run setup')
+    expect(result.output).toContain('cd ./acme-e2e; npm run setup')
 
     const state = JSON.parse(
       readFileSync(join(directory, '.strutvane', 'local', 'setup.json'), 'utf8'),

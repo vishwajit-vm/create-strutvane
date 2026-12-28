@@ -78,6 +78,15 @@ export const FRAMEWORK_DIRECT_KEYS: readonly string[] = [
 ]
 
 /**
+ * Optional keys the framework reads straight from the environment that the env files only
+ * document, commented out (`# KEY=value`): setting them changes behaviour a new app should not get
+ * by default. `APP_REQUIRE_HTTPS`: framework 0.5.7 `src/runtime/server.ts` and
+ * `src/security/boot-guards.ts` (`requiresHttps`; unset, empty or false/0/no/off is off), read
+ * 2026-12-20 at 6e21c65, the published 0.5.7's gitHead. 0.6 makes the refusal the default.
+ */
+export const FRAMEWORK_DOCUMENTED_KEYS: readonly string[] = ['APP_REQUIRE_HTTPS']
+
+/**
  * Read by the framework but never written to `.env` on purpose: process settings, and
  * `STRUT_ENV_KEY`, the key of `node strut env:encrypt` / `env:decrypt`, which must never sit in
  * a file next to what it protects.

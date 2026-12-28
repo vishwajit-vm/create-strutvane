@@ -14,6 +14,8 @@
 
 import type { Answers, ProjectOptions } from '../options.ts'
 import { teamsNote } from '../options.ts'
+import { printableLine } from '../printable.ts'
+import { jsonPath, shellWord } from '../project-target.ts'
 import type { Reporter } from '../reporter.ts'
 import { projectOptions, type SetupState, STEP_IDS, type StepId, withStep } from '../setup-state.ts'
 import { databaseStep } from './database.ts'
@@ -24,7 +26,14 @@ import { portsStep } from './ports.ts'
 import type { Recoverer } from './recovery.ts'
 import { secretsStep } from './secrets.ts'
 import { switchToSqlite, useOwnServer } from './sqlite-fallback.ts'
-import type { ShowOnce, Step, StepContext, StepFailure, StepOutcome } from './types.ts'
+import {
+  failed,
+  type ShowOnce,
+  type Step,
+  type StepContext,
+  type StepFailure,
+  type StepOutcome,
+} from './types.ts'
 
 /**
  * The setup steps after "files", in order. "database" comes before "install" because in Docker
@@ -302,7 +311,7 @@ async function undoneSince(
   try {
     return await step.stillDone(settings.context(options))
   } catch (error) {
-    return `${step.title}: its earlier result could not be checked (${error instanceof Error ? error.message : String(error)}), so it runs again.`
+    return `${step.title}: its earlier result could not be checked (${printableLine(error instanceof Error ? error.message : String(error))}), so it runs again.`
   }
 }
 
@@ -312,14 +321,13 @@ async function runSafely(step: Step, context: StepContext): Promise<StepOutcome>
     return await step.run(context)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    return {
-      status: 'failed',
-      failure: {
-        kind: 'command-failed',
-        message: `${step.title} stopped unexpectedly: ${message}`,
-        hint: `Please report this with the log at ${context.logFile}. Then run: npm run setup`,
-      },
-    }
+    // failed() prints the message through printableLine: an exception's text can quote a
+    // program's output.
+    return failed(
+      'command-failed',
+      `${step.title} stopped unexpectedly: ${message}`,
+      `Please report this with the log at ${context.logFile}. Then run: npm run setup`,
+    )
   }
 }
 
@@ -350,8 +358,20 @@ export function sameFailureMessage(
   return [
     `The same error happened again (${repeats} times in a row): nothing changed since the last try, so Retry alone will fail the same way.`,
     `Read the full log: ${logFile}`,
-    `Check the app${when}: cd ${directory}; node strut doctor`,
+    `Check the app${when}: ${doctorIn(directory)}`,
   ].join(' ')
+}
+
+/**
+ * `node strut doctor` in `directory` (absolute): after a `cd` that is one literal word in
+ * PowerShell, Git Bash and POSIX shells, or, for a folder name no quoting keeps literal, the
+ * folder in JSON to open by hand (project-target.ts `shellWord`).
+ */
+function doctorIn(directory: string): string {
+  const word = shellWord(directory)
+  return word === undefined
+    ? `open the folder ${jsonPath(directory)} and run node strut doctor there`
+    : `cd ${word}; node strut doctor`
 }
 
 /** Print the hint and the evidence under a failed step. */

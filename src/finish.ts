@@ -13,9 +13,11 @@ import {
   DATABASE_LABELS,
   type Design,
   designInfo,
+  isEmail,
   otherDesign,
   type ProjectOptions,
 } from './options.ts'
+import { commandAfterCd, commandIn } from './project-target.ts'
 import { QUESTIONS, type Question } from './question-registry.ts'
 import { STATE_FILE, type StepId } from './setup-state.ts'
 import { readEnvFile } from './steps/env-io.ts'
@@ -51,6 +53,39 @@ function isDefault(question: Question, answers: Answers): boolean {
 }
 
 /**
+ * The options with your own server's connection as `.env` has it now. Why: the command that
+ * repeats the project is printed again on every `npm run setup`, and after you moved `.env` to
+ * another login or server, repeating the answers from creation (`--db-user postgres`) printed a
+ * setup that is no longer yours (acceptance B-15). Only well-formed values are taken; anything
+ * else keeps the answer.
+ *
+ * @example
+ * withCurrentConnection(options, new Map([['DB_USERNAME', 'c2app_user']])).connection?.username // 'c2app_user'
+ */
+export function withCurrentConnection(
+  options: ProjectOptions,
+  env: ReadonlyMap<string, string>,
+): ProjectOptions {
+  const connection = options.connection
+  if (connection === undefined) return options
+  const text = (key: string, fallback: string): string => {
+    const value = env.get(key) ?? ''
+    return value === '' || /[\s'"`\\]/.test(value) ? fallback : value
+  }
+  const port = Number(env.get('DB_PORT') ?? '')
+  return {
+    ...options,
+    connection: {
+      ...connection,
+      host: text('DB_HOST', connection.host),
+      port: Number.isInteger(port) && port > 0 && port < 65536 ? port : connection.port,
+      database: text('DB_DATABASE', connection.database),
+      username: text('DB_USERNAME', connection.username),
+    },
+  }
+}
+
+/**
  * The "Restyle" next step: where your own colours go, and how to switch to another design.
  * Why in the summary: the design was picked in a few seconds, so say right away it is not final.
  */
@@ -80,6 +115,9 @@ function databaseLine(options: ProjectOptions, env: Map<string, string>): string
  * @param withheld - setup made a one-time password but this run is not interactive (`--yes`, CI,
  *   no terminal), so it was not printed. The box says so plainly and gives the command that sets
  *   one, instead of the old "shown once" promise the run could not keep (acceptance H-07).
+ * @param cwd - where the user is: the "Every day" line's `cd` is relative to it, and left out
+ *   when they are in the project already (B-22 `.`, B-23 a clone with another folder name).
+ *   Without it, `cd <name>` as before.
  *
  * @example
  * readyLines(options, [{ label: 'Password', value: 'q7Vd-3kPz-Xm2c-8RtL' }])
@@ -90,6 +128,7 @@ export function readyLines(
   showOnce: readonly ShowOnce[],
   typedUsed = true,
   withheld = false,
+  cwd?: string,
 ): string[] {
   const env = parseEnv(readEnvFile(options.directory))
   const lines = [
@@ -104,9 +143,13 @@ export function readyLines(
     lines.push(
       `${'Mail inbox'.padEnd(13)}http://localhost:${env.get('FORWARD_MAILPIT_PORT') ?? '8025'}`,
     )
-  const email = env.get('SEED_ADMIN_EMAIL') ?? ''
+  // From .env, which the user may have edited since: only a plain address is printed (it lands
+  // in commands to paste), else the placeholder <email>.
+  const email = commandEmail(env.get('SEED_ADMIN_EMAIL') ?? '')
   if (options.auth === 'email') {
-    lines.push(`${'Admin'.padEnd(13)}${email}`)
+    lines.push(
+      `${'Admin'.padEnd(13)}${email === '<email>' ? 'SEED_ADMIN_EMAIL in .env (not a plain email address)' : email}`,
+    )
     for (const value of showOnce) {
       lines.push(
         `${value.label.padEnd(13)}${value.value}   (shown once; change it at first sign-in)`,
@@ -116,6 +159,8 @@ export function readyLines(
   }
   if (options.auth === 'magic-link')
     lines.push(`${'Admin'.padEnd(13)}${email} (signs in with an emailed link; no password)`)
+  const token = tokenLine(options, email)
+  if (token !== undefined) lines.push(token)
   if (options.auth === 'none') {
     // No sign-in is still deny by default: say how to get the token the API now requires.
     lines.push(
@@ -125,15 +170,50 @@ export function readyLines(
   lines.push(...addOnLines(options))
   lines.push(
     '',
-    `${'Every day:'.padEnd(13)}cd ${options.name}; npm run dev`,
+    `${'Every day:'.padEnd(13)}${inProject(options, cwd, 'npm run dev')}`,
     `${'Commands:'.padEnd(13)}node strut list`,
     ...(options.design === undefined ? [] : [restyleLine(options.design)]),
     `${'Teammates:'.padEnd(13)}npm run setup   (after git clone)`,
     '',
     'The same project without questions:',
-    equivalentCommand(options),
+    equivalentCommand(withCurrentConnection(options, env)),
   )
   return lines
+}
+
+/**
+ * How to get the first API token, for an app with sign-in and API tokens on (acceptance B-16:
+ * calling the API from a script took four hand-made HTTP calls). `node strut auth:token:create`
+ * comes with @strutvane/auth 0.5.3+ (`AUTH_RANGE`), prints the token once and never logs it. With
+ * teams, a token reaches a team's data only when it is bound to that team (`--team`, B-19), so
+ * the line says so. `undefined` without tokens (or without sign-in: no auth package, no command).
+ *
+ * @example
+ * tokenLine(options, 'admin@acme.test')
+ * // 'API token    node strut auth:token:create admin@acme.test --name "CI"   (printed once)'
+ */
+export function tokenLine(options: ProjectOptions, email: string): string | undefined {
+  if (options.auth === 'none' || options.apiAccess !== 'tokens' || email === '') return undefined
+  const team = options.teams ? ' --team <slug>' : ''
+  const why = options.teams
+    ? '(printed once; --team binds it to one team, without it the token reaches no team data)'
+    : '(printed once; send it as Authorization: Bearer <token>)'
+  return `${'API token'.padEnd(13)}node strut auth:token:create ${commandEmail(email)} --name "CI"${team}   ${why}`
+}
+
+/**
+ * `email` as it may appear in a printed command: itself when it is a plain address
+ * (`isEmail`, the rule the installer writes it with), `<email>` otherwise, `''` when unset. The
+ * value comes from `.env`, which can change between runs (`--resume`), and a pasted command must
+ * never carry anything but the address.
+ *
+ * @example
+ * commandEmail('admin@acme.test') // 'admin@acme.test'
+ * commandEmail('a@b.test; rm x')  // '<email>'
+ */
+export function commandEmail(email: string): string {
+  if (email === '') return ''
+  return isEmail(email) ? email : '<email>'
 }
 
 /**
@@ -152,6 +232,34 @@ function addOnLines(options: ProjectOptions): string[] {
   if (names.length === 0) return []
   const lines = [`${'Add-ons'.padEnd(13)}${names.join(', ')} (installed by setup)`]
   if (options.cache === 'redis') lines.push(`${'Cache'.padEnd(13)}${redisCacheNote(options)}`)
+  if (options.docker) lines.push(...dockerAccessLines(options, names))
+  return lines
+}
+
+/**
+ * Docker mode: the log viewer and the inspector stay closed from your browser until you open
+ * them (issue #20). Both open on their own only for a loopback connection in local development,
+ * and Docker delivers a published port's requests from the container network's gateway, never
+ * from loopback; trusting that gateway would open them to the whole network after a one-word
+ * compose edit, so the add-ons refuse it on purpose. The box says the one thing to do instead,
+ * with the keys from each add-on's README (`LOG_VIEWER_TOKEN`; the inspector's gate and
+ * `INSPECTOR_ENABLED`).
+ *
+ * @example
+ * dockerAccessLines(options, ['@strutvane/log-viewer'])
+ * // ['Log viewer   http://localhost:3000/_strutvane/logs: in Docker it opens with a token ...']
+ */
+function dockerAccessLines(options: ProjectOptions, names: readonly string[]): string[] {
+  const appUrl = (parseEnv(readEnvFile(options.directory)).get('APP_URL') ?? '').replace(/\/+$/, '')
+  const lines: string[] = []
+  if (names.includes('@strutvane/log-viewer'))
+    lines.push(
+      `${'Log viewer'.padEnd(13)}${appUrl}/_strutvane/logs: in Docker it opens with a token. Set LOG_VIEWER_TOKEN in .env (16+ random characters), then sign in with it on that page.`,
+    )
+  if (names.includes('@strutvane/inspector'))
+    lines.push(
+      `${'Inspector'.padEnd(13)}off until INSPECTOR_ENABLED=true in .env. In Docker it opens only through a gate: bind permissionGate() from @strutvane/inspector/provider in app/providers/app.provider.ts and grant inspector.view (see its README).`,
+    )
   return lines
 }
 
@@ -178,9 +286,9 @@ function passwordLine(
   if (options.adminPasswordMode === 'type' && typedUsed)
     return `${label}the one you typed (never saved in a file)`
   if (withheld)
-    return `${label}not printed (runs with --yes, in CI or without a terminal never print it). Set one with: node strut auth:user:password ${email}`
+    return `${label}not printed (runs with --yes, in CI or without a terminal never print it). Set one with: node strut auth:user:password ${commandEmail(email) || '<email>'}`
   // The admin existed already, or setup was resumed after the seed: nothing new to show.
-  return `${label}not shown here. Set one with: node strut auth:user:password ${email}`
+  return `${label}not shown here. Set one with: node strut auth:user:password ${commandEmail(email) || '<email>'}`
 }
 
 /**
@@ -191,17 +299,40 @@ function passwordLine(
  * (acceptance D-21). The exit code stays (CI relies on it); the last line says in advance what
  * that block means, so the installer's message is the one that explains.
  *
+ * @param cwd - where the user is (see {@link readyLines}); without it, `cd <name>`.
  * @example
  * unfinishedLines(options, ['database', 'migrate'])
  */
-export function unfinishedLines(options: ProjectOptions, unfinished: readonly StepId[]): string[] {
+export function unfinishedLines(
+  options: ProjectOptions,
+  unfinished: readonly StepId[],
+  cwd?: string,
+): string[] {
   return [
     `The project is in ${options.directory}, but these steps are not done: ${unfinished.join(', ')}.`,
     `Progress is saved in ${join(...STATE_FILE)}. Fix the cause shown above, then run:`,
     '',
-    `  cd ${options.name}; npm run setup`,
+    `  ${inProject(options, cwd, 'npm run setup')}`,
     '',
     'Setup continues from the first unfinished step.',
     'If npm prints "npm error code 2" below, that only repeats this: the project exists, setup is not finished.',
   ]
+}
+
+/**
+ * `command`, run in the project: after a `cd` relative to where the user is, alone when they are
+ * in the project folder already, `cd <name>; ` when that is not known, and with no runnable `cd`
+ * for a folder no shell quoting keeps literal (project-target.ts `commandIn`).
+ *
+ * @example
+ * inProject(options, options.directory, 'npm run dev') // 'npm run dev'
+ */
+export function inProject(
+  options: ProjectOptions,
+  cwd: string | undefined,
+  command: string,
+): string {
+  return cwd === undefined
+    ? commandAfterCd(options.name, command)
+    : commandIn(options.directory, cwd, command)
 }

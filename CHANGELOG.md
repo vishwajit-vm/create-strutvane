@@ -1,5 +1,68 @@
 # create-strutvane
 
+## 0.5.7
+
+### Patch Changes
+
+- a40d3e3: Setup reads framework 0.5.8's own codes for a database that can't be reached (`database_unreachable`) and a refused login (`database_login_failed`) before the driver's words, so PostgreSQL `28000` and MySQL/MariaDB errno 1698 are now named as a refused login, and an unreachable server or an unopenable SQLite file is no longer shown as an unexplained failure. The messages name the `.env` keys the framework gave (`data.keys`), and a GRANT now says whose login it is for (`data.grantsFor`: the app's own login or the migrations' login). Older frameworks are still read as before (issue #28).
+
+## 0.5.6
+
+### Patch Changes
+
+- c3a4984: Setup names more failures by their cause (issue #25). In Docker mode, when `docker compose exec` never reaches the app (a stopped or missing app container, an engine that does not answer, Compose refusing its input), setup now says so with the fix (`node strut services:up`, start Docker Desktop) instead of showing Docker's line as an unexplained failure. On MySQL and MariaDB, a migration the framework reports as `migration_interrupted` is named as a failed migration with the framework's hint. Captured MySQL 8.4 and MariaDB 11.8 outputs (server down, refused login, no rights, a refused migration) are now tested like the PostgreSQL ones.
+
+## 0.5.5
+
+### Patch Changes
+
+- b3e9793: Acceptance fixes on the 0.5 line (2026-12-15 run), installer side:
+  
+  - A login that connects but lacks rights (PostgreSQL 42501, MySQL access denied) now shows the framework's own `database_permission_denied` report (framework 0.5.6+, exit code 5): its message, the GRANT statements from its hint one per line, the hint itself, a note that the test database needs the same rights, and the command that continues setup. The framework offers the app's runtime role only CONNECT (ADR-0007 rule 4), so the installer no longer proposes making that role the database owner when the framework has spoken; its own SQL stays as the fallback for older output (B-14).
+  - `config/api.ts` mentions `VITE_API_URL` only in apps with a UI, and says how to make an API token (`node strut auth:token:create`, with `--team` in a teams app) when API tokens are on (B-18, B-16).
+  - The "Ready" box has an "API token" line with `node strut auth:token:create <admin> --name "CI"` for apps with API tokens (B-16, B-19).
+  - Every printed `cd` uses forward slashes and one shell word: a relative folder always starts with `./` (a name like `3d` stays a path in PowerShell), plain paths bare, anything else in single quotes (with "In PowerShell or Git Bash:" before the command, never after it), and no runnable `cd` at all for a folder name with a quote, control or bidi character (the folder is named in JSON, to open by hand), for every target form: a name, `.`, and `--resume` with a relative, nested or absolute folder; the "same error again" hint quotes a folder with spaces (B-23).
+  - New apps depend on `@strutvane/framework` `^0.5.7` and `@strutvane/auth` `^0.5.4` (ui and the designs stay `^0.5.0`); setup moves an older installed framework or auth up to those versions. The generated `.env.example` and `.env` document `APP_REQUIRE_HTTPS` (commented out): when set, production refuses to start with an APP_URL that is not https (framework 0.5.7+; 0.6 makes that the default).
+- Setup names a failed `node strut migrate --seed` / `migrate:status` by its cause, not its exit code. It reads the `--json` problem code first, then the shape of the human output. Exit code 3 is the framework's validation code (an invalid `.env`, a migration the replay refuses), so it now shows the framework's own message and hint instead of "The database could not be reached". An unreachable server and a refused login (both exit 1, an unexpected driver error) are named as such. A migration or seeder the database refused gets its own message and hint. Anything else is shown in the framework's words. The mapping is tested against output captured from framework 0.5.6 on PostgreSQL 17.
+- Output from programs setup runs (the framework's CLI, database drivers) is printed as plain text: escape sequences, control and bidi characters are removed, and each failure line stays one line.
+- The `--json` envelope is checked field by field (the last envelope-shaped block, a boolean `ok`, string error fields); the human output is read from the framework's own final report.
+- The SQL shown for a missing database right comes from the framework's `data.grants` when present, else from its hint read quote-aware; when a statement does not end cleanly, only the hint is shown.
+- The admin address in the printed `auth:token:create` and `auth:user:password` commands is re-checked from `.env`; anything but a plain address prints as `<email>`. An email address can no longer start with `-`.
+- Only `GRANT … TO …` and `ALTER TABLE … OWNER TO …` statements from the framework are shown as SQL to run; anything else shows the hint alone.
+
+## 0.5.4
+
+### Patch Changes
+
+- 8f07efc: Acceptance fixes from the 2026-12-15 run (no Docker, API-only, CI flags):
+  
+  - `--sign-in none` is refused with its plan (B-20): such an app could never be called, because nothing could create the API token it requires. Use `--stack api --sign-in email` meanwhile.
+  - Your own server: a login that connects but has no rights (PostgreSQL `permission denied for database/schema`, MySQL `CREATE command denied`) gets the SQL that grants them, in the database and the migrate step, instead of "Unexpected error … report the bug" (B-14).
+  - Without a terminal, failure hints say `npm run setup` instead of "choose Retry"; the PostgreSQL row-level-security warning is given only when `node strut security:check` finds the role bypasses it; the "same project" command follows the connection in `.env` (B-15).
+  - A single-value flag given twice with different values is refused; unknown flags get "did you mean"; a bad project name is reported once, with a fixed name to use (B-21).
+  - `npm create strutvane@latest .` creates the app in the current folder when it is empty or holds only `.git`; a failed write keeps what was there (B-22).
+  - A teammate's `npm run setup` in a fresh clone works the same day an installer is released (B-23). The app's `.npmrc` holds new releases back a day and exempts Strutvane's own packages, but `npm exec` ignored that exemption for the installer it runs, so setup failed with "No matching version found for create-strutvane@… with a date before …" and needed `npm_config_min_release_age=0`. `strut.js` now fetches the exact recorded installer version with `npm pack` (which honours the exemption) and runs that tarball; its dependencies still follow the one-day rule (skeleton vendored at 6e60400, skeleton `main`).
+  - The `cd` in the summaries is relative to where you are, and left out inside the project (for example a clone whose folder has another name).
+  - Docker's "What's next" and "Ask Gordon" hints no longer appear in setup output or logs: everything the installer runs gets `DOCKER_CLI_HINTS=false`.
+
+## 0.5.3
+
+### Patch Changes
+
+- 98bb044: Several Strutvane projects on one computer in Docker mode (issue #20):
+
+  - a new project's Docker name (`COMPOSE_PROJECT_NAME` in `.env`) is its folder name plus a random six-digit code, written once, so two projects called `shop` never share containers, volumes or a network, not even a new one made where a moved project used to be; the session cookie name carries the same code, so projects on `localhost` never share a sign-in; existing projects keep the name in their `.env`; names must be lowercase letters, digits and `-`;
+  - leftover Docker data under a new project's name is never deleted by default: setup reads each container's state and project folder, and data that a running container or another folder uses is never offered for removal (the project takes a new name instead); volumes alone are described as possibly belonging to a moved project; containers are never force-removed;
+  - the generated app's `strut.js` (skeleton) checks every published port at `services:up`, `npm run dev` and `npm start`, moves a taken one to a free port (saved in `.env`, printed) and never shows Docker's raw "port is already allocated"; a second `npm run dev` of the same project replaces only the dev server (no container restarts) and the old terminal says so; when a command's container is stopped underneath it, a line says so; Docker's "What's next" hints are off;
+  - setup records which folder the Docker name was generated for (`.strutvane/local/docker-name.json`, git-ignored); a copied folder (`cp -r`) is refused before it touches the original's data, and a moved one is confirmed once (a question in a terminal, or `--adopt-moved`), after which deletes from the new folder still need the name typed; a recorded folder this computer cannot check (a drive that is not connected) is never taken over without `--adopt-moved`; a record from another computer, or one committed to git, is refused as machine-local with the fix (`git rm --cached`);
+  - containers under the same name from another folder are refused; a folder this computer cannot check (another system's path, a drive or share that is not connected, strut.js inside a container, Docker on another machine) is refused until `--adopt-moved`; a moved project's containers are never taken over without that confirmation;
+  - new `node strut services:destroy [--yes]`: lists and removes exactly this project's containers, volumes and network, after asking; volumes the compose file marks external or names itself, and volumes of another project, are kept (`services:down --volumes` keeps the same ones); unless the name was generated for this folder, the name must be typed;
+  - new `node strut services:rename [--yes]`: gives a project its own name, copying its data first (refused while it runs; only volumes it created are removed if a step fails); an invalid name in `.env` points here;
+  - `.env` updates from `strut.js` are locked against a second run, keep a symlinked `.env` a link, and never leave a temporary copy behind;
+  - the compose file mounts a named volume at every path its images declare (no anonymous volumes);
+  - the Ready box tells Docker users how the log viewer (`LOG_VIEWER_TOKEN`) and the inspector (a gate) open;
+  - the vendored skeleton also brings skeleton#16 (a half-migrated test database is rebuilt instead of failing every `npm test`).
+
 ## 0.5.2
 
 ### Patch Changes

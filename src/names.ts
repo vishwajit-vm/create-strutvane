@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { randomBytes } from 'node:crypto'
 
 /**
  * `my-app` → `my_app`: safe as a database or user name everywhere. MySQL user names are limited to
@@ -35,14 +36,40 @@ export function testDatabaseName(name: string): string {
 }
 
 /**
- * The Docker Compose project name (`-p`): lowercase letters, digits, `-` and `_` only.
- * One name per app keeps two apps' containers and volumes apart.
+ * The plain Docker Compose project name for an app (`.env.example`): lowercase letters, digits and
+ * `-` only (`_` becomes `-`, leading dashes go), so it always matches {@link COMPOSE_NAME_PATTERN}.
  *
  * @example
  * composeProjectName('acme.portal') // 'acme-portal'
  */
 export function composeProjectName(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9_-]/g, '-')
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '-')
+      .replace(/^-+/, '') || 'app'
+  )
+}
+
+/** Docker's rule for a Compose project name, kept stricter: no `_`, never a leading `-`. */
+export const COMPOSE_NAME_PATTERN: RegExp = /^[a-z0-9][a-z0-9-]*$/
+
+/**
+ * A NEW project's Docker Compose name (create-strutvane issue #20): the folder name plus six
+ * random hex digits, written into `.env` once. Two projects never share containers, volumes or a
+ * network, even with the same folder name, and even when a new project is made at the path an
+ * older (moved) project used: a name derived from the path would point it at that project's data.
+ * Moving the folder keeps the stored name (and its data); a restored `.env` gets a new name.
+ *
+ * @example
+ * newComposeName('Shop') // 'shop-' + six random hex digits, like 'shop-3fa91c'
+ */
+export function newComposeName(
+  name: string,
+  code: string = randomBytes(3).toString('hex'),
+): string {
+  const base = composeProjectName(name).replace(/^-+/, '').replace(/-+$/, '') || 'app'
+  return `${base}-${code}`
 }
 
 /**

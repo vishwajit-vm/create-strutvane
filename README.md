@@ -13,7 +13,7 @@
 </div>
 
 > [!NOTE]
-> **0.5, on the 0.5 core train.** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). It releases in lockstep with the core train (framework, auth, ui and the designs, decision #128), and the apps it creates depend on `@strutvane/framework` `^0.5.0`, with `@strutvane/auth`, `@strutvane/ui` and the chosen design on the same line. Releases before 1.0 are plain 0.x versions published under the `latest` dist-tag (decisions #131, #137), so `@latest` installs the newest one. If a package the app needs cannot be installed, the install step stops with the reason and `npm run setup` finishes later.
+> **0.5, on the 0.5 core train.** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). It releases in lockstep with the core train (framework, auth, ui and the designs, decision #128), and the apps it creates depend on `@strutvane/framework` `^0.5.7` and `@strutvane/auth` `^0.5.4` (the newest on npm when this installer was released), with `@strutvane/ui` and the chosen design at `^0.5.0`. Releases before 1.0 are plain 0.x versions published under the `latest` dist-tag (decisions #131, #137), so `@latest` installs the newest one. If a package the app needs cannot be installed, the install step stops with the reason and `npm run setup` finishes later.
 
 ## Quick start
 
@@ -23,6 +23,8 @@ cd my-app
 npm run dev
 ```
 
+The summaries print the commands to run next with a `cd` relative to where you are, written for PowerShell or Git Bash (and macOS/Linux shells): a relative folder always starts with `./` (so a name like `3d` stays a path in PowerShell), plain paths are printed as is, and anything else is in single quotes, with "In PowerShell or Git Bash:" before the command. A folder name with a quote, control or bidi character gets no runnable `cd`; the summary names the folder for you to open instead.
+
 It asks **how much you want to decide**: *Recommended* (a few starred questions, sensible defaults for the rest) or *Custom* (every question, grouped). A review screen lists every answer, defaults included, with *Create / Change an answer / Cancel*.
 
 Every question has a flag, so CI (or `--yes`) never needs a prompt:
@@ -31,6 +33,10 @@ Every question has a flag, so CI (or `--yes`) never needs a prompt:
 npm create strutvane@latest acme -- --stack full --design vivid --sign-in magic-link --teams --db postgres --docker --yes
 npx create-strutvane@latest acme --db sqlite --yes            # npx needs no "--"
 ```
+
+To create the app in the folder you are in, give `.` as the name (`npm create strutvane@latest .`): the folder must be empty or hold only `.git`, and its name becomes the project name. A flag that takes one value may be given once (`--db sqlite --db postgres` is refused, never "last one wins").
+
+"No sign-in" (`--sign-in none`) is not offered yet: such an app must require API tokens, and without `@strutvane/auth` nothing can create one, so every request would be refused. It returns once `@strutvane/auth` has a token-only mode with a command that creates the first token. For an API that other programs call today, use `--stack api --sign-in email`: public registration stays off, and each user creates personal access tokens.
 
 Every command the installer prints names `@latest`, the only dist-tag npm has for it. `npm create` needs `--` before flags. Without it, npm swallows some of them; the installer notices the traces npm leaves and prints the exact command to run instead. `--help` lists every flag.
 
@@ -45,16 +51,16 @@ Every command the installer prints names `@latest`, the only dist-tag npm has fo
 7. **Makes the first git commit**, after checking that secrets and local data are ignored.
 8. Offers to run `npm run dev`.
 
-Progress is saved after every step. If one fails, it explains why in plain words and offers a fix; `npm run setup` continues from the first unfinished step. Exit codes: `0` ready, `1` nothing created, `2` created but setup unfinished, `130` cancelled.
+Progress is saved after every step. If one fails, it explains why in plain words and offers a fix (on your own server, a missing database or a login without rights gets the exact SQL an administrator runs once); `npm run setup` continues from the first unfinished step. Exit codes: `0` ready, `1` nothing created, `2` created but setup unfinished, `130` cancelled.
 
 ## What the app gets
 
 | File | Why |
 |---|---|
 | `package.json` | The skeleton's scripts (`npm start` is `node strut start`) with `@strutvane/framework` plus only the packages your answers bring (never `@strutvane/core`, `contracts`, `cli`, `devkit` or `logs`: they were merged into the framework); the database driver pinned exactly; `engines.node >=24.3`; `devEngines` npm `>=11.19`; scripts that all go through `node strut` |
-| `.npmrc` | npm's supply-chain guards: `ignore-scripts`, `strict-allow-scripts` (only the `allowScripts` list may run), `min-release-age=1` (except `@strutvane/*`), `allow-git=none`, `engine-strict` |
+| `.npmrc` | npm's supply-chain guards: `ignore-scripts`, `strict-allow-scripts` (only the `allowScripts` list may run), `min-release-age=1` (except `@strutvane/*`, `strutvane` and `create-strutvane`), `allow-git=none`, `engine-strict` |
 | `strut.js` | `node strut <command>`, the project CLI. It runs the framework's `strutvane` program, forwards into the app container in Docker mode, and handles `setup`, `services:*`, `db:shell` and the `npm`/`npx`/`node`/`shell` pass-throughs |
-| `strutvane.json` | Every answer (never a secret), committed. `npm run setup` sets up a fresh clone from it, and `node strut install:<name>` reads it |
+| `strutvane.json` | Every answer (never a secret), committed. `npm run setup` sets up a fresh clone from it (with the exact installer version it records, fetched by `npm pack` so the `.npmrc` exemption applies), and `node strut install:<name>` reads it |
 | `.strutvane/local/` | Machine-local state, git-ignored: setup progress, logs, a per-computer Docker override (`env.json`). The rest of `.strutvane/` is generated and committed |
 | `config/auth.ts` | The sign-in features you picked (`password`, `emailLink`, `registration`, `emailVerification`, `passwordReset`, `passwordConfirmation`, `twoFactor`, `passkeys`, `apiTokens`, `teams`, `impersonation`), and `passwords.rejectCommon: true` (common passwords are refused, decision #142; `false` turns it off). Not env keys |
 | `.env`, `.env.example` | The skeleton's `.env.example` lists every key the config files read, production-safe and without secrets; `.env` gets this machine's values (`APP_ENV=local`, `APP_DEBUG=true`, `LOG_LEVEL=debug`, ports, secrets). Logging channels come from `LOG_CHANNEL`, `LOG_STACK`, `LOG_LEVEL` (ADR-0022). `CACHE_STORE` and `QUEUE_CONNECTION` follow the cache answer that `strutvane.json` records (`database`: the database store and queue) |
@@ -62,6 +68,8 @@ Progress is saved after every step. If one fails, it explains why in plain words
 | `Dockerfile`, `.dockerignore` | Only with `--deploy docker` (ADR-0021): multi-stage, non-root, no secrets, runs `node strut start` from the sources, `HEALTHCHECK` on `/up`, logs as JSON to stderr |
 | `.devcontainer/` | Only with `--dev-container` (ADR-0021) |
 | `docker/compose.yaml` | Docker mode only, git-ignored (ADR-0006): every port on 127.0.0.1 |
+
+**Several projects on one computer (Docker mode).** Each new project gets its own Docker name (`COMPOSE_PROJECT_NAME` in `.env`: the name plus a random code, kept when you move the folder) and its own session cookie name, so same-named projects never share containers, data or a sign-in. Ports can move: when another program holds a port at `node strut services:up`, `npm run dev` or `npm start`, the project moves to the next free one, saves it in `.env` (`APP_PORT`, `APP_URL`, `FORWARD_*_PORT`) and prints the new address, so check the printed URL after a start. `node strut services:destroy` removes only this project's Docker data; `node strut services:rename` gives an older project with a plain name its own name, keeping its data.
 
 `/up` is built in and answers `{"status":"ok"}`. The API is served under `/api`, like Laravel (the skeleton's `apiPrefix` in `bootstrap/app.ts`; `@strutvane/auth` answers under `/api/auth`). Tests use Vitest.
 
@@ -85,7 +93,7 @@ v1 (the `0.1.0` pre-release with presets) and v2 have nothing in common but the 
 |---|---|
 | A pre-release dist-tag, another package manager by default | `npm create strutvane@latest`, npm only |
 | `--preset full\|api\|ui` | `--stack full\|api` (a UI-only preset is gone: the UI ships with the full app) |
-| `--auth email,google` | `--sign-in email\|magic-link\|none`, `--security`, `--social` |
+| `--auth email,google` | `--sign-in email\|magic-link`, `--security`, `--social` |
 | `--tenancy` | `--teams` (`--tenant switcher\|subdomain`) |
 | `--docker=commit` | `--docker` (local stack, git-ignored), `--deploy docker` and `--dev-container` (committed, ADR-0021) |
 | `--dry-run` | Gone: the review screen shows every answer before anything is written |

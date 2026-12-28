@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { parseEnv } from '../src/env-file.ts'
 import { checkNodeVersion, main } from '../src/main.ts'
 import { CANCEL } from '../src/prompter.ts'
 import {
@@ -63,12 +64,13 @@ describe('CI mode (--yes and flags)', () => {
       'git commit',
     ])
     for (const call of world.calls) expect(call.command).not.toMatch(/\.(cmd|bat|ps1)$/i)
-    // Compose is always scoped to this project; npm runs in the container, as the app user.
+    // Compose is always scoped to this project (its own name from .env: the folder name plus a
+    // random code, issue #20); npm runs in the container, as the app user.
     const up = world.calls.find((call) => call.args.includes('up'))
     expect(up?.args).toEqual([
       'compose',
       '-p',
-      'acme',
+      parseEnv(readFileSync(join(cwd, 'acme', '.env'), 'utf8')).get('COMPOSE_PROJECT_NAME'),
       '--env-file',
       '.env',
       '-f',

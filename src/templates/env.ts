@@ -21,8 +21,15 @@
  *
  * @module
  */
+import { randomBytes } from 'node:crypto'
 import { formatEnvValue, setEnvValue } from '../env-file.ts'
-import { composeProjectName, postgresRoles, sqlIdentifier, testDatabaseName } from '../names.ts'
+import {
+  composeProjectName,
+  newComposeName,
+  postgresRoles,
+  sqlIdentifier,
+  testDatabaseName,
+} from '../names.ts'
 import { aiProviderInfo, DEFAULT_DATABASE_PORTS, type ProjectOptions } from '../options.ts'
 import { serviceContainers } from './compose.ts'
 
@@ -45,6 +52,12 @@ export interface EnvVar {
    * skeleton's comments). Plain text, no line breaks.
    */
   readonly comment?: string
+  /**
+   * Documented, not set: written as `# KEY=value` under its {@link comment}, right below the
+   * previous key of its section (else appended), in both files. Skipped when the skeleton has the
+   * key already, set or commented out, so a later skeleton that documents it is not repeated.
+   */
+  readonly commentedOut?: boolean
 }
 
 /** A titled block of variables. */
@@ -102,15 +115,19 @@ export function secretKeys(options: ProjectOptions): string[] {
  * buildEnvSections(options).map((s) => s.title) // ['Application', 'Database', 'Logging', 'Cache, files and sessions', 'Mail', ...]
  */
 export function buildEnvSections(options: ProjectOptions, typed: TypedSecrets = {}): EnvSection[] {
+  // This project's own code (issue #20): in its Docker name and its session cookie, so two
+  // projects named alike never share containers, nor sign each other out on localhost (cookies
+  // are kept per host, not per port).
+  const code = randomBytes(3).toString('hex')
   const sections: (EnvSection | undefined)[] = [
     application(options),
     database(options, typed),
     logging(),
-    storage(options),
+    storage(options, code),
     redis(options),
     search(options),
     mail(options),
-    docker(options),
+    docker(options, code),
     auth(options),
     ai(options),
   ]
@@ -132,6 +149,13 @@ function application(options: ProjectOptions): EnvSection {
         value: '0',
         comment:
           'Proxies you run in front of the app (0 = none). Never empty: that stops the boot.',
+      },
+      {
+        key: 'APP_REQUIRE_HTTPS',
+        value: 'true',
+        commentedOut: true,
+        comment:
+          'When set, production refuses to start with an APP_URL that is not https (framework 0.5.7+; 0.6 makes that the default).',
       },
     ],
   }
@@ -212,13 +236,21 @@ export function frameworkTables(options: ProjectOptions): readonly FrameworkTabl
  * Cache, queues and file storage. `FILESYSTEM_DISK` stays `local` for the S3 answer as well:
  * `@strutvane/files` adds the s3 disk and switches it (`node strut add files`).
  */
-function storage(options: ProjectOptions): EnvSection {
+function storage(options: ProjectOptions, code: string): EnvSection {
   return {
     title: 'Cache, files and sessions',
     vars: [
       { key: 'CACHE_STORE', value: cacheStore(options) },
       { key: 'QUEUE_CONNECTION', value: queueConnection(options) },
       { key: 'FILESYSTEM_DISK', value: 'local' },
+      // The example keeps the skeleton's `<name>_session` (production has its own host).
+      {
+        key: 'SESSION_COOKIE',
+        value: `${sqlIdentifier(options.name)}_${code}_session`,
+        localOnly: true,
+        comment:
+          'Session cookie name: with this project’s own code, so projects on localhost never share a session.',
+      },
     ],
   }
 }
@@ -419,12 +451,21 @@ function mail(options: ProjectOptions): EnvSection {
   }
 }
 
-function docker(options: ProjectOptions): EnvSection | undefined {
+function docker(options: ProjectOptions, code: string): EnvSection | undefined {
   if (!options.docker) return undefined
   return {
     title: 'Docker (local only)',
     vars: [
-      { key: 'COMPOSE_PROJECT_NAME', value: composeProjectName(options.name) },
+      {
+        key: 'COMPOSE_PROJECT_NAME',
+        // This project's own Docker name (issue #20): a random code, written once, so two
+        // projects named alike (or a new one at a moved project's old path) never share
+        // containers or data. The example keeps the plain name; setup writes .env.
+        value: newComposeName(options.name, code),
+        example: composeProjectName(options.name),
+        comment:
+          'Docker name of this project: the folder name plus a random code, so same-named projects never share containers. Keep it when you move the folder (your data is under it).',
+      },
       // The container runs as this user id on Linux, so files it writes are yours, not root's.
       // Docker Desktop (Windows, macOS) maps ownership itself; 1000 is the image's "node" user.
       { key: 'STRUT_UID', value: '1000' },
@@ -476,6 +517,31 @@ export interface EnvFiles {
 const hasKey = (text: string, key: string): boolean =>
   text.split('\n').some((line) => line.startsWith(`${key}=`))
 
+/** Does the text have a `KEY=` line, active or commented out (`# KEY=`)? */
+const mentionsKey = (text: string, key: string): boolean =>
+  text.split('\n').some((line) => line.replace(/^#\s*/, '').startsWith(`${key}=`))
+
+/**
+ * `text` with `lines` inserted below the active `after=` line; `undefined` when there is none.
+ *
+ * @example
+ * insertBelow('A=1\nB=2\n', 'A', ['# x', '# C=3']) // 'A=1\n# x\n# C=3\nB=2\n'
+ */
+function insertBelow(text: string, after: string, lines: readonly string[]): string | undefined {
+  const all = text.split('\n')
+  const index = all.findIndex((line) => line.startsWith(`${after}=`))
+  if (index === -1) return undefined
+  all.splice(index + 1, 0, ...lines)
+  return all.join('\n')
+}
+
+/** The lines of a documented, commented-out key: its comment, then `# KEY=value`. */
+function commentedLines(variable: EnvVar): string[] {
+  const comment =
+    variable.comment === undefined ? [] : [`# ${variable.comment.replace(/\s+/g, ' ')}`]
+  return [...comment, `# ${variable.key}=${formatEnvValue(variable.value)}`]
+}
+
 /** The heading every `.env` starts with, instead of the example's "Copy to .env" header. */
 const LOCAL_HEADER = '# Local settings for this machine. Never commit this file (it holds secrets).'
 
@@ -496,7 +562,18 @@ export function renderEnvFiles(template: string, sections: readonly EnvSection[]
     const appended: string[] = []
     for (const section of sections) {
       const lines: string[] = []
-      for (const variable of section.vars) {
+      for (const [index, variable] of section.vars.entries()) {
+        if (variable.commentedOut === true) {
+          if (mentionsKey(text, variable.key)) continue
+          const previous = section.vars[index - 1]?.key
+          const placed =
+            previous === undefined
+              ? undefined
+              : insertBelow(text, previous, commentedLines(variable))
+          if (placed === undefined) lines.push(...commentedLines(variable))
+          else text = placed
+          continue
+        }
         const present = hasKey(text, variable.key)
         if (example && variable.localOnly === true && present) continue
         const value = !example

@@ -317,11 +317,11 @@ describe('setup checks your own server with `node strut migrate:status --json` (
     expect(result.output()).toMatch(/row-level security does not apply to a superuser/)
   })
 
-  it('anything else fails closed with the framework message and the log, never a guess', async () => {
+  it('a server that does not answer fails closed with the framework message and the log', async () => {
     const result = await create(own, failing('connect ETIMEDOUT 127.0.0.1:3306'))
     expect(result.code).toBe(2)
     expect(result.output()).toMatch(
-      /node strut migrate:status could not use MySQL at 127\.0\.0\.1:3306 \(exit code 1\): connect ETIMEDOUT/,
+      /node strut migrate:status could not reach MySQL at 127\.0\.0\.1:3306 \(exit code 1\): connect ETIMEDOUT/,
     )
     expect(loadState(result.directory).steps.database.status).toBe('failed')
   })

@@ -653,9 +653,13 @@ export function isTimeZone(value: string): boolean {
 export const isLocale = (value: string): boolean => /^[a-z]{2,3}(-[A-Z]{2})?$/.test(value)
 /** An ISO 4217 currency code such as `USD` or `EUR`. */
 export const isCurrency = (value: string): boolean => /^[A-Z]{3}$/.test(value)
-/** A plain email address (one @, no spaces or quotes; strict on purpose, it lands in .env). */
+/**
+ * A plain email address (one @, no spaces or quotes; strict on purpose, it lands in .env and in
+ * printed commands). No leading `-`: in a command it would read as an option.
+ */
 export const isEmail = (value: string): boolean =>
   value.length <= 254 &&
+  !value.startsWith('-') &&
   /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63})+$/.test(value)
 
 /** The shortest password a user may type for the first admin. */
@@ -969,7 +973,11 @@ function resolveAdminEmail(
     return undefined
   }
   const email = given?.trim() ?? defaultAdminEmail(name)
-  if (!isEmail(email)) problems.push(`"${email}" is not a valid email address for the first admin`)
+  // An address derived from a bad name is not a second problem: the name's own message covers
+  // it, and fixing the name fixes the address (acceptance B-21).
+  const derivedFromBadName = given === undefined && validateProjectName(name).length > 0
+  if (!isEmail(email) && !derivedFromBadName)
+    problems.push(`"${email}" is not a valid email address for the first admin`)
   return email
 }
 

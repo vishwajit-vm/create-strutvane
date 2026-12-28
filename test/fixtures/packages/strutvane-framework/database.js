@@ -86,25 +86,73 @@ export function defineFactory(model, define) {
 }
 
 /**
- * The framework 0.3 database API the skeleton's tests/support/test-database.ts uses
- * (databaseSettings, migrationSettings, openDatabase, replayInSandbox, runMigrations), with the
- * stand-in's own connections: SQLite (the file is created, like the real driver) or a server.
+ * The framework database API the skeleton's tests/support/test-database.ts uses
+ * (databaseSettings, migrationSettings, openDatabase, replayInSandbox, runMigrations, and since
+ * strutvane-skeleton#16 schemaMigrationStatus, freshMigrations, MigrationError, sql and a
+ * connection's `grammar.dialect` / `run`), with the stand-in's own connections: SQLite (the file
+ * is created, like the real driver) or a server.
  */
 export function databaseSettings(env, root) {
-  return { env, root }
+  return { env, root, connection: env.DB_CONNECTION }
 }
 
 export function migrationSettings(settings) {
   return settings
 }
 
+/** A migration failure with a stable code, like the framework's. */
+export class MigrationError extends Error {
+  constructor(code, message) {
+    super(message)
+    this.name = 'MigrationError'
+    this.code = code
+  }
+}
+
+/** A piece of SQL that renders itself for a dialect. */
+const FRAGMENT = Symbol.for('strutvane.stand-in.sql')
+
+/** `sql\`SELECT ${sql.id('name')}\``: fragments are inlined, other values become literals. */
+export function sql(strings, ...values) {
+  return {
+    [FRAGMENT]: (dialect) =>
+      strings.reduce((text, part, index) => {
+        if (index === 0) return part
+        const value = values[index - 1]
+        const rendered =
+          typeof value?.[FRAGMENT] === 'function' ? value[FRAGMENT](dialect) : sqlValue(value)
+        return `${text}${rendered}${part}`
+      }, ''),
+  }
+}
+
+/** A quoted identifier. */
+sql.id = (name) => ({
+  [FRAGMENT]: (dialect) =>
+    dialect === 'mysql'
+      ? `\`${String(name).replaceAll('`', '``')}\``
+      : `"${String(name).replaceAll('"', '""')}"`,
+})
+
+/** The connection the stand-in hands out: the driver calls plus `grammar` and `run(sql)`. */
+function withRun(connection) {
+  return {
+    ...connection,
+    grammar: { dialect: connection.dialect },
+    run: async (fragment) => ({
+      rows: await connection.rows(fragment[FRAGMENT](connection.dialect)),
+    }),
+  }
+}
+
 export async function openDatabase(settings) {
   const { env, root } = settings
   const dialect = dialectOf(env.DB_CONNECTION)
-  if (dialect !== 'sqlite') return { root, ...(await connect(connectionSettings(env, 'migrate'))) }
+  if (dialect !== 'sqlite')
+    return withRun({ root, ...(await connect(connectionSettings(env, 'migrate'))) })
   const { DatabaseSync } = await import('node:sqlite')
   const db = new DatabaseSync(join(root, env.DB_DATABASE))
-  return {
+  return withRun({
     root,
     dialect,
     exec: async (sql) => void db.exec(sql),
@@ -113,15 +161,37 @@ export async function openDatabase(settings) {
         .prepare(sql)
         .all()
         .map((row) => String(Object.values(row)[0])),
+    rows: async (sql) => db.prepare(sql).all(),
     close: async () => db.close(),
-  }
+  })
 }
 
 export async function replayInSandbox(folder) {
   return folder
 }
 
+/** The stand-in records no checksums, so it never reports drift. */
+export async function schemaMigrationStatus() {
+  return { drift: [] }
+}
+
 export async function runMigrations(connection) {
   const { migrate } = await import('./cli.js')
   await migrate(connection.root, connection)
+}
+
+/** Every table dropped, then every migration run again (`migrate:fresh`). */
+export async function freshMigrations(connection) {
+  const list = {
+    sqlite: "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+    mysql: 'SHOW TABLES',
+    postgres: "SELECT tablename FROM pg_tables WHERE schemaname = 'public'",
+  }[connection.dialect]
+  for (const table of await connection.column(list)) {
+    const name = sql.id(table)[FRAGMENT](connection.dialect)
+    await connection.exec(
+      `DROP TABLE IF EXISTS ${name}${connection.dialect === 'postgres' ? ' CASCADE' : ''}`,
+    )
+  }
+  await runMigrations(connection)
 }

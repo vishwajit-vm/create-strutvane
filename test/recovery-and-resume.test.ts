@@ -94,7 +94,7 @@ describe('npm install failures', () => {
     expect(failing.code).toBe(2)
     expect(failing.output()).toMatch(/npm install failed \(exit code 1\)/)
     expect(failing.output()).toMatch(/npm config get registry.*Full log: .*setup-.*\.log/)
-    expect(failing.output()).toContain('cd acme; npm run setup')
+    expect(failing.output()).toContain('cd ./acme; npm run setup')
     // Without Docker npm runs first; the database step waits for it.
     expect(statusOf(failing.directory)).toMatchObject({
       files: 'done',
@@ -185,7 +185,7 @@ describe('Docker failures', () => {
         '--stack',
         'api',
         '--sign-in',
-        'none',
+        'magic-link',
         '--db',
         'postgres',
         '--docker',
@@ -342,7 +342,7 @@ describe('migrate and git failures', () => {
         '--stack',
         'api',
         '--sign-in',
-        'none',
+        'magic-link',
         '--db',
         'postgres',
         '--no-docker',
@@ -381,7 +381,13 @@ describe('migrate and git failures', () => {
     const result = await create(['--yes'], {
       strut: (spec) =>
         spec.args.includes('migrate')
-          ? { code: 3, output: 'Cannot reach MySQL at db:3306 (ECONNREFUSED)' }
+          ? // What framework 0.5.6 really prints (exit 1, an unexpected driver error), not exit 3:
+            // 3 is its validation code (test/fixtures/framework-output.ts).
+            {
+              code: 1,
+              output:
+                'Database: mysql://shop@db:3306/shop\nerror Unexpected error: connect ECONNREFUSED 172.18.0.2:3306\nhint: Run again with --verbose for the stack trace, and report the bug.\n',
+            }
           : undefined,
     })
     expect(result.code).toBe(2)
@@ -407,14 +413,6 @@ describe('migrate and git failures', () => {
     expect(calls).toContain('strut auth:migration')
     expect(calls).not.toContain('strut migrate')
     expect(statusOf(result.directory)).toMatchObject({ migrate: 'failed', git: 'pending' })
-  })
-
-  it('without sign-in there is no auth, so no auth:migration', async () => {
-    const result = await create(['--yes', '--db', 'sqlite', '--sign-in', 'none', '--no-git'])
-    expect(result.code).toBe(0)
-    const calls = result.world.calls.map(describeCall)
-    expect(calls).not.toContain('strut auth:migration')
-    expect(calls).toContain('strut migrate')
   })
 
   it('resume after an auth:migration failure runs it again (it is idempotent), then migrates', async () => {
@@ -536,7 +534,18 @@ describe('resume safety', () => {
       dev: false,
     })
     const result = await create(
-      ['--stack', 'api', '--sign-in', 'none', '--db', 'sqlite', '--testing', 'none', '--no-git'],
+      [
+        '--stack',
+        'api',
+        '--sign-in',
+        'magic-link',
+        '--no-teams',
+        '--db',
+        'sqlite',
+        '--testing',
+        'none',
+        '--no-git',
+      ],
       { npm: () => ({ code: 1, output: 'boom' }) },
       { interactiveTerminal: true, prompter },
     )
@@ -553,6 +562,18 @@ describe('resume safety', () => {
     expect(result.code).toBe(2)
     expect(result.output()).toMatch(/stopped unexpectedly: kaboom/)
   })
+
+  it('an unexpected error whose text holds escape or bidi characters prints as plain text', async () => {
+    const result = await create(['--yes', '--db', 'sqlite'], {
+      strut: () => {
+        throw new Error('kaboom\u001b[2J\u001b]0;x\u0007 \u202eup\nDone')
+      },
+    })
+    expect(result.code).toBe(2)
+    expect(result.output()).toMatch(/stopped unexpectedly: kaboom up Done/)
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: checking for control characters
+    expect(result.output()).not.toMatch(/[\u001b\u0007\u202e]/)
+  })
 })
 
 // Regression (class: a secret kept in memory only, lost across resume). A typed first-admin
@@ -563,7 +584,9 @@ describe('resume with a typed first-admin password', () => {
   const TYPED = 'Typed-Admin-Pass-4711'
   const failMigrate = {
     strut: (spec: { args: readonly string[] }) =>
-      spec.args.includes('migrate') ? { code: 3, output: 'Cannot reach MySQL' } : undefined,
+      spec.args.includes('migrate')
+        ? { code: 1, output: 'error Unexpected error: connect ECONNREFUSED 127.0.0.1:3306\n' }
+        : undefined,
   }
 
   async function failedCreate() {

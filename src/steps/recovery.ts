@@ -11,13 +11,7 @@ import type { FailureKind, Step, StepFailure } from './types.ts'
 
 /** A recovery decision. `sqlite` switches the project to SQLite and runs the step again. */
 export type RecoveryChoice =
-  | 'retry'
-  | 'skip'
-  | 'stop'
-  | 'sqlite'
-  | 'own-server'
-  | 'start-docker'
-  | 'edit-connection'
+  'retry' | 'skip' | 'stop' | 'sqlite' | 'own-server' | 'start-docker' | 'edit-connection'
 
 /**
  * Decides what to do after a failure. Absent in CI mode: then a failure stops the run.

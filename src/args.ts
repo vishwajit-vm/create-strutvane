@@ -106,8 +106,8 @@ export const FLAGS: ParseArgsOptionsConfig = {
  * parseCommandLine(['my-app', '--no-git']).answers.git // false
  */
 export function parseCommandLine(argv: readonly string[]): ParsedArgs {
-  const { values, positionals } = parseStrict(argv)
-  const problems: string[] = []
+  const { values, positionals, tokens } = parseStrict(argv)
+  const problems: string[] = [...repeatedFlagProblems(tokens)]
   let answers: Answers = {}
 
   for (const question of QUESTIONS) {
@@ -162,11 +162,99 @@ function parseStrict(argv: readonly string[]) {
       // Lets `--no-git`, `--no-docker`, `--no-teams`, `--no-dev` mean "false".
       allowNegative: true,
       strict: true,
+      // The tokens show a flag given twice (`parseArgs` itself keeps only the last value).
+      tokens: true,
     })
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
-    throw new ArgsError([`${detail}. Run with --help to see every option.`])
+    throw new ArgsError([parseErrorMessage(error)])
   }
+}
+
+/**
+ * `parseArgs`'s error in our words. Its unknown-option text advises "place it at the end of the
+ * command after '--'", which is parser-internal advice that misleads `npm create` users, who
+ * already need one `--` (acceptance B-21). An unknown flag gets the closest real one instead.
+ */
+function parseErrorMessage(error: unknown): string {
+  const detail = error instanceof Error ? error.message : String(error)
+  const code = error instanceof Error ? Reflect.get(error, 'code') : undefined
+  const unknown = /^Unknown option '([^']+)'/.exec(detail)?.[1]
+  if (code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION' && unknown !== undefined) {
+    const near = closestFlag(unknown)
+    return `"${unknown}" is not an option.${near === undefined ? '' : ` Did you mean --${near}?`}`
+  }
+  return detail.replace(/\.$/, '')
+}
+
+/** Edit distance between two short strings (flag names), for "did you mean". */
+function distance(a: string, b: string): number {
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index)
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = [i]
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      current.push(
+        Math.min((previous[j] ?? 0) + 1, (current[j - 1] ?? 0) + 1, (previous[j - 1] ?? 0) + cost),
+      )
+    }
+    previous = current
+  }
+  return previous[b.length] ?? 0
+}
+
+/** The real flag closest to a mistyped one (at most 2 edits away), or `undefined`. */
+function closestFlag(typed: string): string | undefined {
+  const name = typed.replace(/^-+/, '').replace(/^no-/, '')
+  let best: { flag: string; cost: number } | undefined
+  for (const flag of Object.keys(FLAGS)) {
+    const cost = distance(name, flag)
+    if (cost <= 2 && (best === undefined || cost < best.cost)) best = { flag, cost }
+  }
+  return best?.flag
+}
+
+/** One parsed token, as much of it as the repeat check reads. */
+interface FlagToken {
+  readonly kind: string
+  readonly name?: string
+  readonly rawName?: string
+  readonly value?: string | undefined
+}
+
+/**
+ * Flags that take one value but were given more than once with different values
+ * (`--db sqlite --db postgres`, `--docker --no-docker`). `parseArgs` silently keeps the last one,
+ * which once started Docker containers the user did not expect (acceptance B-21), so a conflict
+ * is refused. The same value twice is harmless and accepted; list flags (`multiple`) repeat by
+ * design.
+ *
+ * @example
+ * repeatedFlagProblems(parseArgs({ ..., tokens: true }).tokens)
+ * // ['--db was given twice ("sqlite" and "postgres"): keep one']
+ */
+export function repeatedFlagProblems(tokens: readonly FlagToken[]): string[] {
+  const seen = new Map<string, string[]>()
+  for (const token of tokens) {
+    if (token.kind !== 'option' || token.name === undefined) continue
+    const spec = FLAGS[token.name]
+    if (spec === undefined || spec.multiple === true) continue
+    const value =
+      spec.type === 'boolean'
+        ? token.rawName?.startsWith('--no-') === true
+          ? `--no-${token.name}`
+          : `--${token.name}`
+        : `"${token.value ?? ''}"`
+    const values = seen.get(token.name) ?? []
+    if (!values.includes(value)) values.push(value)
+    seen.set(token.name, values)
+  }
+  return [...seen]
+    .filter(([, values]) => values.length > 1)
+    .map(([name, values]) =>
+      FLAGS[name]?.type === 'boolean'
+        ? `${values.join(' and ')} were both given: keep one`
+        : `--${name} was given more than once (${values.join(' and ')}): keep one`,
+    )
 }
 
 /** The help/version flags win over everything else, like in every CLI people know. */
@@ -237,12 +325,13 @@ export function helpText(version: string): string {
     )
     return lines.length === 0 ? '' : `${group}\n${lines.join('\n')}\n`
   }).filter((block) => block !== '')
-  // Flags whose packages are not released yet (decisions #3, #109), straight from the registry.
+  // Flags whose packages are not released yet (decisions #3, #109), and choices that are not
+  // offered yet for another reason (`--sign-in none`, B-20), straight from the registry.
   const waiting = QUESTIONS.flatMap((q) => q.unreleased?.({}) ?? [])
   const unreleased =
     waiting.length === 0
       ? ''
-      : `Not released yet (refused with their plan; try them with --preview-catalogue):\n${wrap(waiting.join(', '))}\n\n`
+      : `Not available yet (refused with their plan; --preview-catalogue lets you try the ones that wait for a package):\n${wrap(waiting.join(', '))}\n\n`
   const secrets = QUESTIONS.filter((q) => q.secretEnv !== undefined).map(
     (q) => `  ${q.secretEnv ?? ''}`.padEnd(29) + q.title,
   )

@@ -252,7 +252,13 @@
       "path": "tests/support/test-database.ts",
       "mode": "copy",
       "when": { "testing": { "not": ["none"] } },
-      "note": "Migrates DB_TEST_DATABASE before a feature test boots the app (0.3 acceptance F-25)."
+      "note": "Migrates DB_TEST_DATABASE before a feature test boots the app (0.3 acceptance F-25); rebuilds it from scratch when an interrupted run left it half-migrated (S-01)."
+    },
+    {
+      "path": "tests/support/test-database-guard.ts",
+      "mode": "copy",
+      "when": { "testing": { "not": ["none"] } },
+      "note": "The checks test-database.ts runs before it may drop tables: only a database named as a test database (S-01)."
     },
     {
       "path": "tests/unit/health.controller.test.ts",

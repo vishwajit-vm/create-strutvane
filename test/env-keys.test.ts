@@ -18,6 +18,7 @@ import { renderProject } from '../src/templates/project.ts'
 import {
   DEFAULT_CONNECTION_KEYS,
   FRAMEWORK_DIRECT_KEYS,
+  FRAMEWORK_DOCUMENTED_KEYS,
   NOT_ENV_FILE_KEYS,
   REDIS_KEYS,
 } from './fixtures/framework-env-keys.ts'
@@ -86,6 +87,12 @@ describe('.env and .env.example list every key (decision #132)', () => {
         expect(new Set(keys).size, `${file}: a key appears twice`).toBe(keys.length)
         for (const key of REQUIRED) expect(keys, `${file} (${name})`).toContain(key)
         for (const key of NOT_ENV_FILE_KEYS) expect(keys, `${file} (${name})`).not.toContain(key)
+        // Documented, never set: one commented-out line each.
+        for (const key of FRAMEWORK_DOCUMENTED_KEYS) {
+          expect(keys, `${file} (${name})`).not.toContain(key)
+          const documented = text.split('\n').filter((line) => line.startsWith(`# ${key}=`))
+          expect(documented, `${file} (${name}): # ${key}=`).toHaveLength(1)
+        }
       }
     })
 

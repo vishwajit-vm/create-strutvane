@@ -6,6 +6,7 @@
  */
 import type { ProjectOptions } from '../options.ts'
 import type { PortProbe } from '../ports.ts'
+import { printableLine } from '../printable.ts'
 import type { Prompter } from '../prompter.ts'
 import type { Reporter } from '../reporter.ts'
 import type { StepId } from '../setup-state.ts'
@@ -157,6 +158,9 @@ export interface Step {
  *
  * @example
  * return failed('docker-missing', 'Docker is not installed.', 'Install Docker Desktop, or use SQLite.')
+ *
+ * Message, hint and each line of details go through `printableLine` (printable.ts): no escape
+ * sequences, control or bidi characters, one line each.
  */
 export function failed(
   kind: FailureKind,
@@ -164,7 +168,25 @@ export function failed(
   hint: string,
   details?: readonly string[],
 ): StepOutcome {
+  // Every failure is printed, and its text often comes from programs setup ran (driver messages,
+  // the framework's hints, the last lines of a log): made safe for the terminal here, once.
+  const text = { kind, message: printableLine(message), hint: printableLine(hint) }
   const failure: StepFailure =
-    details === undefined ? { kind, message, hint } : { kind, message, hint, details }
+    details === undefined ? text : { ...text, details: details.map(printableLine) }
   return { status: 'failed', failure }
+}
+
+/**
+ * The end of a failure hint: "choose Retry" only when someone can choose (an interactive
+ * terminal, where the recovery menu is shown); with `--yes`, in CI or without a terminal there
+ * is no menu, so the hint names the command that continues (acceptance B-15).
+ *
+ * @example
+ * retryHint(context, 'Fix it') // 'Fix it, then choose Retry. Later: npm run setup.' (terminal)
+ * retryHint(context, 'Fix it') // 'Fix it, then run: npm run setup' (--yes, CI)
+ */
+export function retryHint(context: Pick<StepContext, 'prompter'>, fix: string): string {
+  return context.prompter === undefined
+    ? `${fix}, then run: npm run setup`
+    : `${fix}, then choose Retry. Later: npm run setup.`
 }
