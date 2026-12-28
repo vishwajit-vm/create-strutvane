@@ -1,6 +1,6 @@
 {
   "name": "create-strutvane",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "description": "Start a new Strutvane app in one command: npm create strutvane@latest my-app. Asks how you want it set up, then writes the project, generates secrets, picks ports, starts the database (your own server or Docker), installs, migrates, seeds and makes the first commit.",
   "keywords": [
     "strutvane",
@@ -75,14 +75,14 @@
     "@clack/prompts": "1.9.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.7",
-    "@changesets/cli": "3.0.3",
+    "@biomejs/biome": "2.6.12",
+    "@changesets/cli": "3.2.0",
     "@types/node": "24.19.2",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/coverage-v8": "5.1.2",
     "fast-check": "4.10.2",
-    "tsdown": "0.23.7",
+    "tsdown": "0.23.12",
     "typescript": "6.0.3",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   },
   "strutvane": {
     "allowConsole": []

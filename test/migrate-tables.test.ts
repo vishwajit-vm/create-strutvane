@@ -19,7 +19,7 @@ function context(
   answers: Answers,
   exitCodes: Readonly<Record<string, number>> = {},
 ): { context: StepContext; calls: string[] } {
-  const directory = tempFolder('s13-migrate-')
+  const directory = tempFolder('cs-migrate-')
   const calls: string[] = []
   const spawn = async (spec: CommandSpec): Promise<CommandResult> => {
     const command = spec.args[1] ?? ''

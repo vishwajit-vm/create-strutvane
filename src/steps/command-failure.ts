@@ -83,7 +83,35 @@ export interface CommandFailure {
   readonly message: string
   /** The framework's hint, when it gave one. */
   readonly hint?: string
+  /**
+   * The `.env` keys to check, as the framework named them (`data.keys` of
+   * `database_unreachable` / `database_login_failed`, framework 0.5.8+; for example
+   * "DB_HOST / DB_PORT"). Only from the `--json` envelope.
+   */
+  readonly keys?: string
 }
+
+/**
+ * Framework 0.5.8+ gives a database that can't be reached and a refused login their own codes
+ * (exit 5), so they are read by code first; older frameworks are still read by the driver's words.
+ */
+const CONNECTION_CAUSES: ReadonlyMap<string, FailureCause> = new Map([
+  ['database_unreachable', 'unreachable'],
+  ['database_login_failed', 'login-refused'],
+])
+
+/**
+ * The same two failures in 0.5.8's human output, which carries no code: the catalog's message
+ * shapes (`cli.error.database_unreachable`, its SQLite variant, `cli.error.database_login_failed`),
+ * each followed by the catalog's hint.
+ */
+const HUMAN_CONNECTION: readonly { readonly cause: FailureCause; readonly shape: RegExp }[] = [
+  {
+    cause: 'unreachable',
+    shape: /^Could not (?:reach the \S+ server at |open the SQLite database )/,
+  },
+  { cause: 'login-refused', shape: /^The \S+ server at \S+ refused the login for user "/ },
+]
 
 /** Problem codes of a run that failed against the database. */
 const FAILED_RUN_CODES: ReadonlySet<string> = new Set([
@@ -151,6 +179,8 @@ function dockerFailure(output: string, report: Report | undefined): CommandFailu
 /** The framework's report: code (when known), message and hint. */
 interface Report {
   readonly code?: string
+  /** `data.keys` of a connection failure (framework 0.5.8+). */
+  readonly keys?: string
   readonly message: string
   readonly hint?: string
 }
@@ -185,8 +215,10 @@ function envelopeReport(output: string): Report | undefined {
         .filter((text) => text !== '')
     : []
   const fixedHint = field('hint') ?? arrow ?? hint
+  const keys = code !== undefined && CONNECTION_CAUSES.has(code) ? field('keys') : undefined
   return {
     ...(code === undefined ? {} : { code }),
+    ...(keys === undefined ? {} : { keys }),
     message: [field('message') ?? joined, ...listed].join('; '),
     ...(fixedHint === undefined ? {} : { hint: fixedHint }),
   }
@@ -252,9 +284,18 @@ export function commandFailure(output: string, exitCode: number): CommandFailure
   const message = (report?.message ?? lastLine).replace(UNEXPECTED, '').trim()
   const base = {
     ...(report?.code === undefined ? {} : { code: report.code }),
+    ...(report?.keys === undefined ? {} : { keys: report.keys }),
     message,
     ...(report?.hint === undefined ? {} : { hint: report.hint }),
   }
+  // Framework 0.5.8+: the connection codes, or (human output) their catalog shapes with a hint.
+  const connection =
+    report?.code === undefined
+      ? report?.hint === undefined
+        ? undefined
+        : HUMAN_CONNECTION.find(({ shape }) => shape.test(message))?.cause
+      : CONNECTION_CAUSES.get(report.code)
+  if (connection !== undefined) return { cause: connection, ...base }
   // The driver's own words only count where the framework did not explain the error itself: a
   // migration's message may quote a timeout, and that is still a failed migration.
   const unexplained =
