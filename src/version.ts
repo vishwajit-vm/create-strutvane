@@ -39,9 +39,14 @@ export const VERSION: string = manifest.version
 export const FRAMEWORK_RANGE = '^0.5.7'
 
 /**
- * The @strutvane/auth range generated apps install: the newest on npm, 0.5.4 (checked 2026-12-20;
- * it lets team wildcards and `{ own: true }` grants reach generated resources once an app opts in
- * with `generatedResources: 'role-map'` in `config/auth.ts`, off by default). 0.5.3 added
+ * The @strutvane/auth range generated apps install: the newest on npm, 0.5.7 (`npm view
+ * @strutvane/auth dist-tags.latest`, checked 2026-12-28). 0.5.7 brought the auth kits (RFC-0030):
+ * `@strutvane/auth/kits`, whose switches `auth-kit-features.ts` mirrors (contract test
+ * `test/auth-kit-contract.test.ts`), `node strut auth:kit`, which the marker line in the
+ * generated `config/auth.ts` names, and passkeys from `APP_URL` (`passkeysFromAppUrl`), which the
+ * `full` and `headless` kits turn on. 0.5.4 lets team wildcards and `{ own: true }` grants reach
+ * generated resources once an app opts in with `generatedResources: 'role-map'` in
+ * `config/auth.ts` (off by default). 0.5.3 added
  * `node strut auth:token:create`, the first API token without four hand-made HTTP calls
  * (acceptance B-16), which the "Ready" box and `config/api.ts` name; with `--team` the token
  * reaches that team's data (B-19). Its `strutvane.compat` and framework peer range accept 0.5.
@@ -51,7 +56,7 @@ export const FRAMEWORK_RANGE = '^0.5.7'
  * `createFirstAdmin()`, `auth:migration`, team `owner` scopes and `node strut auth:user:password`,
  * which the seeder, the role map and the printed commands rely on.
  */
-export const AUTH_RANGE = '^0.5.4'
+export const AUTH_RANGE = '^0.5.7'
 
 /**
  * The range of the rest of the core train (@strutvane/ui and the first-party designs): their
@@ -104,14 +109,14 @@ export const CORE_TRAIN: readonly string[] = Object.freeze([
  * Compose name) satisfied `^0.5.0` with framework 0.5.1, so `npm install` said "up to date" while
  * the app got an old CLI without `auth:migration`. Each floor must satisfy the range written into
  * apps (`test/install-versions.test.ts`), or setup could never reach it. Raise them with every
- * installer release; the versions below were the npm `latest` on 2026-12-20.
+ * installer release; the versions below were the npm `latest` on 2026-12-20 (auth: 2026-12-28).
  *
  * @example
  * MINIMUM_VERSIONS['@strutvane/framework'] // '0.5.7'
  */
 export const MINIMUM_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
   '@strutvane/framework': '0.5.7',
-  '@strutvane/auth': '0.5.4',
+  '@strutvane/auth': '0.5.7',
   '@strutvane/ui': '0.5.0',
   '@strutvane/design-crisp': '0.5.0',
   '@strutvane/design-vivid': '0.5.0',

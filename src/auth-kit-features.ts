@@ -5,11 +5,11 @@
  * reads), so `config/auth.ts` from the installer and from `node strut install:auth --kit` agree.
  *
  * Why a copy of auth's table instead of an import: the installer has no runtime dependency
- * besides `@clack/prompts` (decision B8: it runs before any app exists and must stay small), and
- * `@strutvane/auth/kits` is not published yet (it comes with auth 0.5.7). Everything else in the
- * installer reads kits through this one module, so the swap is local: once auth 0.5.7+ is on npm,
- * a test compares this table with the published `@strutvane/auth/kits` (or the installer imports
- * it, if decision B8 is changed for it).
+ * besides `@clack/prompts` (decision B8: it runs before any app exists and must stay small).
+ * `test/auth-kit-contract.test.ts` compares this table with the published `@strutvane/auth/kits`
+ * (auth 0.5.7+, a pinned devDependency), so the copy cannot drift. Everything else in the
+ * installer reads kits through this one module, so if decision B8 is ever changed for it, the
+ * swap to an import is local.
  *
  * @module
  */

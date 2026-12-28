@@ -77,6 +77,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@changesets/cli": "3.2.0",
+    "@strutvane/auth": "0.5.7",
     "@types/node": "24.19.2",
     "@vitest/coverage-v8": "5.1.2",
     "fast-check": "4.10.2",
@@ -88,6 +89,9 @@
     "allowConsole": []
   },
   "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
     "fsevents": false
   }
 }

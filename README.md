@@ -13,7 +13,7 @@
 </div>
 
 > [!NOTE]
-> **0.5, on the 0.5 core train.** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). It releases in lockstep with the core train (framework, auth, ui and the designs, decision #128), and the apps it creates depend on `@strutvane/framework` `^0.5.7` and `@strutvane/auth` `^0.5.4` (the newest on npm when this installer was released), with `@strutvane/ui` and the chosen design at `^0.5.0`. Releases before 1.0 are plain 0.x versions published under the `latest` dist-tag (decisions #131, #137), so `@latest` installs the newest one. If a package the app needs cannot be installed, the install step stops with the reason and `npm run setup` finishes later.
+> **0.5, on the 0.5 core train.** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). It releases in lockstep with the core train (framework, auth, ui and the designs, decision #128), and the apps it creates depend on `@strutvane/framework` `^0.5.7` and, with sign-in, `@strutvane/auth` `^0.5.7` (the first auth with the kits below), with `@strutvane/ui` and the chosen design at `^0.5.0`. Releases before 1.0 are plain 0.x versions published under the `latest` dist-tag (decisions #131, #137), so `@latest` installs the newest one. If a package the app needs cannot be installed, the install step stops with the reason and `npm run setup` finishes later.
 
 ## Quick start
 
@@ -46,7 +46,7 @@ To create the app in the folder you are in, give `.` as the name (`npm create st
 | `basic` | Sign-in, reset and verification with simple screens | Breeze |
 | `full` | Basic plus 2FA, passkeys, API tokens and teams | Jetstream |
 
-`config/auth.ts` is written from the kit's switches; every switch stays yours to change, and the Custom questions (security, API access, teams) still change a kit. `api`, `headless` and `none` have no admin screens, so `--stack full` and `--design` are refused with them. The admin is never served without sign-in outside local development (the framework stops the boot). npm keeps `--auth` for itself before `--`, so `--auth-kit` is the flag; `--auth <kit>` works after `--` or with npx. `--sign-in none` is now `--auth-kit none`.
+`config/auth.ts` is written from the kit's switches; every switch stays yours to change, and the Custom questions (security, API access, teams) still change a kit. `api`, `headless` and `none` have no admin screens, so `--stack full` and `--design` are refused with them. The installer never creates an admin without sign-in; a framework guard that also stops such an app from booting outside local development is proposed (strutvane-framework#73) and not released yet. npm keeps `--auth` for itself before `--`, so `--auth-kit` is the flag; `--auth <kit>` works after `--` or with npx. `--sign-in none` is now `--auth-kit none`.
 
 Every command the installer prints names `@latest`, the only dist-tag npm has for it. `npm create` needs `--` before flags. Without it, npm swallows some of them; the installer notices the traces npm leaves and prints the exact command to run instead. `--help` lists every flag.
 

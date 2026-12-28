@@ -68,11 +68,21 @@ combines a UI with "no sign-in" (see the guard below).
 - [x] tests: `test/auth-kits.test.ts` (every kit: packages, files, migrate steps, Ready box, README, flags, refusals, resume of old projects)
 - [x] existing tests updated; e2e for --auth-kit none and headless (test/e2e.test.ts; full is the default run). Local runs under the CPU cap: every non-e2e file green across runs (last full pass 825/856 before the final fixes, then the 7 failing files 351/353 + design 18/18), kit e2e 2/2. Full verification: GitHub CI
 - [x] security review: teams switch now follows the answer, kit default from stored answers; a "none allows all in local" finding applies only to the v1 createHttpApp path (generated apps use the v2 Application, where generated resources refuse without a provider)
-- [ ] draft PR until auth 0.5.7 is published
+- [x] auth 0.5.7 published (npm `latest`, gitHead 2ca1122, Release v0.5.7). 2026-12-28: merged origin/main
+  (de57f79: test hygiene, framework 0.5.8 codes, Biome 2.6.12; only NEXT.md conflicted, this
+  branch's kept), `AUTH_RANGE` and `MINIMUM_VERSIONS` auth raised to `^0.5.7`/`0.5.7`,
+  `@strutvane/auth` 0.5.7 pinned as a devDependency (its framework peer brings three esbuild
+  install scripts, approved in `allowScripts` like ui/auth/charts), contract test
+  `test/auth-kit-contract.test.ts` (keys, kit names, default, every kit × answer, screens, marker
+  line in the published `dist/commands.mjs`), `auth:recover` added to the command fixture (published,
+  not printed yet), changeset moved to patch (0.5 line convention), README no longer claims the
+  unreleased framework guard. PR marked ready.
+- [ ] follow-ups: print `node strut auth:recover` in the Ready box / README (RFC-0030 §5) now that
+  it is published; the framework guard (framework#73) once released
 - framework guard: separate PR, framework `feat/admin-requires-auth`
 
-## Adapter: switch to `@strutvane/auth/kits` once auth 0.5.7+ is published
-`src/auth-kit-features.ts` mirrors auth#45 (`feat/auth-kits` 1497afa, `src/kits.ts`): `kitFeatures(kit, {registration, teams, method})` and the marker line. The installer may not import auth at run time (B8), so the adapter stays; once auth 0.5.7+ is on npm, add a dev-only contract test that compares this table with the published `@strutvane/auth/kits`, and raise `AUTH_RANGE` in `version.ts` to `^0.5.7` (passkeys on in `full` needs auth's `passkeysFromAppUrl`). The PR stays a draft until then.
+## Adapter and its contract test (done 2026-12-28)
+`src/auth-kit-features.ts` mirrors auth#45 (`feat/auth-kits` 1497afa, `src/kits.ts`): `kitFeatures(kit, {registration, teams, method})` and the marker line. The installer may not import auth at run time (B8), so the adapter stays; `test/auth-kit-contract.test.ts` compares it with the published `@strutvane/auth/kits` (devDependency, pinned 0.5.7), and `AUTH_RANGE` is `^0.5.7` (passkeys on in `full` needs auth's `passkeysFromAppUrl`).
 
 ## Where this differs from RFC-0030
 1. `--auth` is swallowed by npm before `--` (npm 11.19, decision #120), so the primary flag is `--auth-kit`; `--auth <kit>` works after `--` or with npx/node, with a rename notice.
