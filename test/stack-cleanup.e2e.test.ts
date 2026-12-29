@@ -135,10 +135,8 @@ describe.skipIf(!dockerWorks)(
       startInterrupted(freshFolder, stacks.fresh, runs.fresh)
 
       // Another project: no labels at all; its folder is gone too.
-      const foreignFolder = projectFolder(
-        mkdtempSync(join(tmpdir(), 'strut-foreign-')),
-        stacks.foreign,
-      )
+      const foreignParent = mkdtempSync(join(tmpdir(), 'strut-foreign-'))
+      const foreignFolder = projectFolder(foreignParent, stacks.foreign)
       const up = spawnSync(
         'docker',
         ['compose', '-p', stacks.foreign, '-f', 'compose.yaml', 'up', '-d'],
@@ -149,7 +147,8 @@ describe.skipIf(!dockerWorks)(
         },
       )
       expect(up.status, `${up.stdout}${up.stderr}`).toBe(0)
-      rmSync(foreignFolder, { recursive: true, force: true })
+      // The parent too: removing only the project folder left the mkdtemp folder behind.
+      rmSync(foreignParent, { recursive: true, force: true })
 
       // The interrupted stack is labelled everywhere: container, network and volume.
       for (const kind of ['container', 'network', 'volume'] as const) {

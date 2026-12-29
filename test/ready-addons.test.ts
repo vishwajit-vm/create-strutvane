@@ -33,6 +33,9 @@ const options = (answers: Answers) =>
       database: 'sqlite',
       docker: false,
       adminEmail: 'a@acme.test',
+      // AI assistants (on by default) brings @strutvane/agent-tools since its 0.1.0; these tests
+      // name their add-ons themselves.
+      agents: false,
       ...answers,
     },
     '/code',
@@ -49,6 +52,9 @@ function app(answers: Answers) {
       database: 'sqlite',
       docker: false,
       adminEmail: 'a@acme.test',
+      // AI assistants (on by default) brings @strutvane/agent-tools since its 0.1.0; these tests
+      // name their add-ons themselves.
+      agents: false,
       ...answers,
     },
     cwd,

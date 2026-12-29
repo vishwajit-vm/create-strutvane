@@ -10,6 +10,8 @@ import { ArgsError, helpText, parseCommandLine } from '../src/args.ts'
 import { installerCatalogue } from '../src/catalogue.ts'
 import { main } from '../src/main.ts'
 import {
+  DEFAULT_DESIGN,
+  DEFAULTS,
   DESIGN_NAMES,
   DESIGNS,
   type Design,
@@ -25,8 +27,8 @@ import {
   CORE_RANGES,
   CORE_TRAIN,
   DESIGN_PACKAGES,
+  DESIGN_RANGE,
   MINIMUM_VERSIONS,
-  UI_RANGE,
 } from '../src/version.ts'
 import { fakeEnvironment, scriptedPrompter, tempFolder } from './helpers/fakes.ts'
 import { fakePrograms } from './helpers/programs.ts'
@@ -77,8 +79,8 @@ describe('the design list', () => {
     expect(DESIGNS.map((d) => d.packageName)).toEqual([...DESIGN_PACKAGES])
     for (const name of DESIGN_PACKAGES) {
       expect(CORE_TRAIN, name).toContain(name)
-      expect(CORE_RANGES[name], name).toBe(UI_RANGE)
-      expect(`^${MINIMUM_VERSIONS[name] ?? ''}`, name).toBe(UI_RANGE)
+      expect(CORE_RANGES[name], name).toBe(DESIGN_RANGE)
+      expect(`^${MINIMUM_VERSIONS[name] ?? ''}`, name).toBe(DESIGN_RANGE)
     }
   })
 
@@ -92,7 +94,17 @@ describe('the design list', () => {
     const defaults = catalogue.entries.filter(
       (e) => e.kind === 'design' && e.description.endsWith('(default)'),
     )
-    expect(defaults.map((e) => e.id)).toEqual([DESIGN_NAMES[0]])
+    expect(defaults.map((e) => e.id)).toEqual([DEFAULT_DESIGN])
+  })
+
+  it('names the default explicitly (RFC-0028 §4): Strata, in the list, and used by DEFAULTS', () => {
+    expect(DEFAULT_DESIGN).toBe('strata')
+    expect(DESIGN_NAMES).toContain(DEFAULT_DESIGN)
+    expect(DEFAULTS.design).toBe(DEFAULT_DESIGN)
+    // Only the default is labelled "recommended", wherever it sits in the list.
+    expect(DESIGNS.filter((d) => d.label.includes('(recommended)')).map((d) => d.value)).toEqual([
+      DEFAULT_DESIGN,
+    ])
   })
 
   it('defaults to strata for a full-stack project and has no design for an API-only one', () => {
@@ -222,11 +234,11 @@ describe('generated files per design', () => {
       const other = DESIGN_NAMES.find((name) => name !== design)
       const packageName = `@strutvane/design-${design}`
 
-      // Released with the core train; ui and the designs share their own 0.5 floor (UI_RANGE).
+      // Released with the core train; the designs share their own 0.5 floor (DESIGN_RANGE).
       const manifest = JSON.parse(file(project, 'package.json')) as {
         dependencies: Record<string, string>
       }
-      expect(manifest.dependencies[packageName]).toBe(UI_RANGE)
+      expect(manifest.dependencies[packageName]).toBe(DESIGN_RANGE)
       expect(
         Object.keys(manifest.dependencies).filter((name) => name.startsWith('@strutvane/design-')),
       ).toEqual([packageName])
@@ -278,7 +290,7 @@ describe('--yes path (no questions)', () => {
     const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
     }
-    expect(manifest.dependencies['@strutvane/design-strata']).toBe(UI_RANGE)
+    expect(manifest.dependencies['@strutvane/design-strata']).toBe(DESIGN_RANGE)
     expect(readFileSync(join(directory, 'config', 'ui.ts'), 'utf8')).toContain("design: 'strata',")
     expect(existsSync(join(directory, 'resources', 'ui', 'theme.css'))).toBe(true)
     expect(loadState(directory).options.design).toBe('strata')

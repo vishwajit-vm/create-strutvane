@@ -15,7 +15,10 @@
  *   from its hint), a server that did not answer or refused the login (exit 1, the driver's words
  *   in an unexpected error), the app's own files or settings (exit 3: `.env`, a migration file),
  *   a migration or seeder the database refused (exit 1), and anything else with the framework's
- *   own message and hint. Exit 3 is never "unreachable": it is the framework's validation code;
+ *   own message and hint. Exit 3 is never "unreachable": it is the framework's validation code.
+ *   In Docker mode the output may be Docker's own (`docker compose exec` never reached the
+ *   framework): a container that is not running, an engine that does not answer, Compose refusing
+ *   its input; each is said as such (issue #25);
  * - apps with sign-in: `node strut auth:migration` runs first, because the first admin's seeder
  *   (@strutvane/auth's createFirstAdmin()) needs auth's tables, and those arrive as ordinary
  *   migration files the app owns. It is idempotent (files already there are left alone), so a
@@ -35,7 +38,7 @@ import { join } from 'node:path'
 import { addOnInstalls } from '../add-ons.ts'
 import { type CommandResult, lastLines } from '../spawn.ts'
 import { type FrameworkTable, frameworkTables } from '../templates/env.ts'
-import { commandFailure, usefulHint } from './command-failure.ts'
+import { type CommandFailure, commandFailure, usefulHint } from './command-failure.ts'
 import { execInApp } from './compose.ts'
 import { frameworkPermissionFailure, permissionFailure } from './database-rights.ts'
 import { connectionProblem, readEnvelope } from './own-server-check.ts'
@@ -184,6 +187,22 @@ export const migrateStep: Step = {
 }
 
 /**
+ * The framework's own fix for a connection failure it named by code (framework 0.5.8+: its hint
+ * names the `.env` keys, and for SQLite the file), without its closing "then run the command
+ * again", which {@link retryHint} says in setup's words. `undefined` for older output.
+ *
+ * @example
+ * frameworkFix({ cause: 'unreachable', code: 'database_unreachable', message: '…', hint: 'Start the database server, or point DB_HOST / DB_PORT in .env at the one that runs, then run the command again.' })
+ * // 'Start the database server, or point DB_HOST / DB_PORT in .env at the one that runs'
+ */
+function frameworkFix(failure: CommandFailure): string | undefined {
+  const hint = failure.keys === undefined ? undefined : usefulHint(failure)
+  return hint
+    ?.replace(/[,.]?\s*(?:Then|then) run the command again\.?\s*$/, '')
+    .replace(/[.\s]+$/, '')
+}
+
+/**
  * Why `node strut migrate --seed` failed, said by its cause (command-failure.ts), with the
  * framework's own message and hint wherever it gave them. Never "could not be reached" unless the
  * driver said the server did not answer: exit code 3 is the framework's validation code (a bad
@@ -215,9 +234,11 @@ export function migrateFailure(context: StepContext, result: CommandResult): Ste
         `The database could not be reached, so migrations did not run: ${failure.message}`,
         retryHint(
           context,
+          // Framework 0.5.8+ names the keys (`data.keys`); in Docker mode the database is a service.
           context.options.docker
-            ? 'Start the database (node strut services:up) and check DB_HOST / DB_PORT in .env'
-            : 'Start the database server and check DB_HOST / DB_PORT (or DB_URL) in .env',
+            ? `Start the database (node strut services:up) and check ${failure.keys ?? 'DB_HOST / DB_PORT'} in .env`
+            : (frameworkFix(failure) ??
+                'Start the database server and check DB_HOST / DB_PORT (or DB_URL) in .env'),
         ),
         // No raw output here or below: the driver's words are in the message, and the output
         // ends in the framework's generic "report the bug", which is wrong advice for this.
@@ -228,7 +249,9 @@ export function migrateFailure(context: StepContext, result: CommandResult): Ste
         `The database refused the login, so migrations did not run: ${failure.message}`,
         retryHint(
           context,
-          'Fix DB_USERNAME / DB_PASSWORD in .env (DB_MIGRATION_USERNAME / DB_MIGRATION_PASSWORD when set: migrations sign in with those)',
+          failure.keys === undefined
+            ? 'Fix DB_USERNAME / DB_PASSWORD in .env (DB_MIGRATION_USERNAME / DB_MIGRATION_PASSWORD when set: migrations sign in with those)'
+            : `Fix ${failure.keys} in .env (the account must exist on the server and may sign in from this computer)`,
         ),
       )
     case 'project':
@@ -243,6 +266,31 @@ export function migrateFailure(context: StepContext, result: CommandResult): Ste
         'command-failed',
         `A ${failure.code === 'seeder_failed' ? 'seeder' : 'migration'} failed (exit code ${result.code}): ${failure.message}`,
         andThen(`Fix it (${log})`),
+        details,
+      )
+    // Docker mode: the command never reached the framework, because Docker itself refused it.
+    case 'container-not-running':
+      return failed(
+        'command-failed',
+        `The app container is not running, so migrations did not run (docker compose said: ${failure.message}).`,
+        retryHint(
+          context,
+          'Start the containers with node strut services:up (setup also starts them again)',
+        ),
+      )
+    case 'docker-engine':
+      // 'command-failed', not 'docker-stopped': that kind offers switching to your own server or
+      // SQLite, which this late (dependencies installed inside the container) would not work.
+      return failed(
+        'command-failed',
+        `Docker stopped answering, so migrations did not run: ${failure.message}`,
+        retryHint(context, 'Start Docker Desktop and wait until it says "running"'),
+      )
+    case 'docker':
+      return failed(
+        'command-failed',
+        `Docker could not run node strut migrate --seed (exit code ${result.code}): ${failure.message}`,
+        retryHint(context, `Fix it (${log})`),
         details,
       )
     case 'other': {

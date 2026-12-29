@@ -1,0 +1,5 @@
+---
+"create-strutvane": patch
+---
+
+Offer the add-ons released on npm on 2026-12-28/29. The catalogue snapshot is rebuilt by the hub catalogue tool from live npm data, so question 22 (and the questions that bring a package) now offer `@strutvane/activity-log`, `agent-tools`, `api-explorer`, `backup`, `comments`, `feature-flags`, `mail-templates`, `media-library`, `notification-channels`, `oauth-server`, `pdf`, `privacy`, `settings`, `tags` and `webhooks` (0.1.0 each) without `--preview-catalogue`, and the newest releases of the add-ons offered before. Packages that hold only a name placeholder on npm (form-builder, workflows, translations, resource-views, files, …) stay unpublished. With the add-ons released, "AI assistants" (on by default) adds `@strutvane/agent-tools`, "Activity history" (on by default with teams) adds `@strutvane/activity-log`, and "API access: OAuth 2.1 server" adds `@strutvane/oauth-server`; setup runs each one's installer. New apps start on the newest core train on npm: `@strutvane/framework` `^0.5.8` (the floor `pdf` and `mail-templates` declare), `@strutvane/auth` `^0.5.7` and `@strutvane/ui` `^0.5.2`; the designs keep `^0.5.0`.

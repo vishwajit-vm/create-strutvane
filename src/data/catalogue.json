@@ -17,7 +17,7 @@
     },
     {
       "line": "0.5",
-      "latest": "0.5.1"
+      "latest": "0.5.9"
     },
     {
       "line": "1.0",
@@ -93,24 +93,25 @@
       "description": "Who changed what, and when",
       "category": "back-office",
       "popular": true,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.4.0 || ^0.5.0",
       "package": "@strutvane/activity-log",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["audit", "history"],
       "docs": "https://github.com/vishwajit-vm/strutvane-activity-log#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.4.0 || ^0.5.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.4": "0.1.0",
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -124,34 +125,35 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 4,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-activity-log"
     },
     {
       "id": "agent-tools",
       "name": "AI coding assistants",
-      "description": "AGENTS.md, skills and a local docs MCP server",
+      "description": "AGENTS.md from your app and a local read-only MCP server",
       "category": "developer",
       "popular": false,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.4.0 || ^0.5.0",
       "package": "@strutvane/agent-tools",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["agents", "ai", "mcp"],
       "docs": "https://github.com/vishwajit-vm/strutvane-agent-tools#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.4.0 || ^0.5.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.4": "0.1.0",
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -165,8 +167,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 2,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-agent-tools"
     },
     {
@@ -216,24 +218,25 @@
       "description": "Try your API in the browser (OpenAPI)",
       "category": "data",
       "popular": true,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.4.0 || ^0.5.0",
       "package": "@strutvane/api-explorer",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["api", "openapi"],
       "docs": "https://github.com/vishwajit-vm/strutvane-api-explorer#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.4.0 || ^0.5.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.4": "0.1.0",
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -247,8 +250,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 4,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-api-explorer"
     },
     {
@@ -258,16 +261,44 @@
       "category": "app",
       "popular": false,
       "published": true,
-      "frameworkRange": "^0.5.0",
+      "frameworkRange": "^0.5.6",
       "package": "@strutvane/auth",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["login", "passkeys", "teams", "two-factor"],
       "docs": "https://github.com/vishwajit-vm/strutvane-auth#readme",
-      "version": "0.5.0",
+      "version": "0.5.7",
       "verified": false,
       "versions": [
+        {
+          "version": "0.5.7",
+          "framework": "^0.5.6"
+        },
+        {
+          "version": "0.5.6",
+          "framework": "^0.5.6"
+        },
+        {
+          "version": "0.5.5",
+          "framework": "^0.5.6"
+        },
+        {
+          "version": "0.5.4",
+          "framework": "^0.5.6"
+        },
+        {
+          "version": "0.5.3",
+          "framework": "^0.5.0"
+        },
+        {
+          "version": "0.5.2",
+          "framework": "^0.5.0"
+        },
+        {
+          "version": "0.5.1",
+          "framework": "^0.5.0"
+        },
         {
           "version": "0.5.0",
           "framework": "^0.5.0"
@@ -292,7 +323,7 @@
       "compatibility": {
         "0.3": "0.3.1",
         "0.4": "0.4.1",
-        "0.5": "0.5.0"
+        "0.5": "0.5.7"
       },
       "requires": [],
       "conflicts": [],
@@ -316,24 +347,25 @@
       "description": "Encrypted database and file backups",
       "category": "operations",
       "popular": true,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.4.0 || ^0.5.0",
       "package": "@strutvane/backup",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["backup", "restore"],
       "docs": "https://github.com/vishwajit-vm/strutvane-backup#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.4.0 || ^0.5.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.4": "0.1.0",
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -347,8 +379,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 4,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-backup"
     },
     {
@@ -447,17 +479,29 @@
       "origin": "first-party",
       "tags": ["charts", "kpi", "widgets"],
       "docs": "https://github.com/vishwajit-vm/strutvane-charts#readme",
-      "version": "0.1.0",
+      "version": "0.1.3",
       "verified": false,
       "versions": [
+        {
+          "version": "0.1.3",
+          "framework": "^0.4.0 || ^0.5.0"
+        },
+        {
+          "version": "0.1.2",
+          "framework": "^0.4.0 || ^0.5.0"
+        },
+        {
+          "version": "0.1.1",
+          "framework": "^0.4.0 || ^0.5.0"
+        },
         {
           "version": "0.1.0",
           "framework": "^0.4.0 || ^0.5.0"
         }
       ],
       "compatibility": {
-        "0.4": "0.1.0",
-        "0.5": "0.1.0"
+        "0.4": "0.1.3",
+        "0.5": "0.1.3"
       },
       "requires": [],
       "conflicts": [],
@@ -519,42 +563,78 @@
     {
       "id": "comments",
       "name": "Comments",
-      "description": "Comment threads, mentions and reactions on records",
+      "description": "Threaded comments, @mentions and reactions on any record",
       "category": "content",
       "popular": false,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.5.0",
       "package": "@strutvane/comments",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
-      "tags": ["comments", "mentions"],
+      "tags": ["comments", "mentions", "reactions"],
       "docs": "https://github.com/vishwajit-vm/strutvane-comments#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.5.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
       "installs": {
-        "config": [],
-        "env": [],
-        "migrations": [],
-        "routes": [],
+        "config": ["config/comments.ts"],
+        "env": [
+          {
+            "key": "COMMENTS_ENABLED",
+            "description": "Serve the comments API for the records listed in config/comments.ts",
+            "secret": false
+          },
+          {
+            "key": "COMMENTS_MAX_LENGTH",
+            "description": "Longest comment body, in characters",
+            "secret": false
+          }
+        ],
+        "migrations": ["create_comments_tables"],
+        "routes": [
+          {
+            "method": "GET",
+            "path": "/api/comments/{subjectType}/{subjectId}"
+          },
+          {
+            "method": "POST",
+            "path": "/api/comments/{subjectType}/{subjectId}"
+          },
+          {
+            "method": "PATCH",
+            "path": "/api/comments/{subjectType}/{subjectId}/{commentId}"
+          },
+          {
+            "method": "DELETE",
+            "path": "/api/comments/{subjectType}/{subjectId}/{commentId}"
+          },
+          {
+            "method": "PUT",
+            "path": "/api/comments/{subjectType}/{subjectId}/{commentId}/reaction"
+          },
+          {
+            "method": "DELETE",
+            "path": "/api/comments/{subjectType}/{subjectId}/{commentId}/reaction"
+          }
+        ],
         "screens": [],
         "sidebar": [],
         "commands": [],
-        "providers": []
+        "providers": ["@strutvane/comments/provider"]
       },
-      "status": "planned",
-      "phase": 4,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-comments"
     },
     {
@@ -571,9 +651,41 @@
       "origin": "first-party",
       "tags": ["installer"],
       "docs": "https://github.com/vishwajit-vm/create-strutvane#readme",
-      "version": "0.4.1",
+      "version": "0.5.7",
       "verified": false,
       "versions": [
+        {
+          "version": "0.5.7",
+          "framework": "^0.5"
+        },
+        {
+          "version": "0.5.6",
+          "framework": "^0.5"
+        },
+        {
+          "version": "0.5.5",
+          "framework": "^0.5"
+        },
+        {
+          "version": "0.5.4",
+          "framework": "^0.5"
+        },
+        {
+          "version": "0.5.3",
+          "framework": "^0.5"
+        },
+        {
+          "version": "0.5.2",
+          "framework": "^0.5"
+        },
+        {
+          "version": "0.5.1",
+          "framework": "^0.5"
+        },
+        {
+          "version": "0.5.0",
+          "framework": "^0.5"
+        },
         {
           "version": "0.4.1",
           "framework": "^0.5"
@@ -592,7 +704,7 @@
         }
       ],
       "compatibility": {
-        "0.5": "0.4.1"
+        "0.5": "0.5.7"
       },
       "requires": [],
       "conflicts": [],
@@ -613,7 +725,7 @@
     {
       "id": "crisp",
       "name": "Crisp",
-      "description": "Clean, minimal and business-first",
+      "description": "Clean, minimal and business-first; good for dense data",
       "category": "design",
       "popular": false,
       "published": true,
@@ -675,9 +787,17 @@
       "origin": "first-party",
       "tags": ["dashboard", "digest"],
       "docs": "https://github.com/vishwajit-vm/strutvane-dashboards#readme",
-      "version": "0.2.0",
+      "version": "0.2.2",
       "verified": false,
       "versions": [
+        {
+          "version": "0.2.2",
+          "framework": "^0.5.0"
+        },
+        {
+          "version": "0.2.1",
+          "framework": "^0.5.0"
+        },
         {
           "version": "0.2.0",
           "framework": "^0.5.0"
@@ -693,7 +813,7 @@
       ],
       "compatibility": {
         "0.4": "0.1.1",
-        "0.5": "0.2.0"
+        "0.5": "0.2.2"
       },
       "requires": [],
       "conflicts": [],
@@ -717,24 +837,24 @@
       "description": "Turn features on per user, team or plan",
       "category": "integrations",
       "popular": true,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.5.0",
       "package": "@strutvane/feature-flags",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["flags", "rollout"],
       "docs": "https://github.com/vishwajit-vm/strutvane-feature-flags#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.5.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -748,8 +868,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 5,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-feature-flags"
     },
     {
@@ -848,9 +968,41 @@
       "origin": "first-party",
       "tags": ["http", "kernel", "orm"],
       "docs": "https://github.com/vishwajit-vm/strutvane-framework#readme",
-      "version": "0.5.1",
+      "version": "0.5.9",
       "verified": false,
       "versions": [
+        {
+          "version": "0.5.9",
+          "framework": "^0.5.0"
+        },
+        {
+          "version": "0.5.8",
+          "framework": "^0.5.0"
+        },
+        {
+          "version": "0.5.7",
+          "framework": "^0.5.0"
+        },
+        {
+          "version": "0.5.6",
+          "framework": "^0.5.0"
+        },
+        {
+          "version": "0.5.5",
+          "framework": "^0.5.0"
+        },
+        {
+          "version": "0.5.4",
+          "framework": "^0.5.0"
+        },
+        {
+          "version": "0.5.3",
+          "framework": "^0.5.0"
+        },
+        {
+          "version": "0.5.2",
+          "framework": "^0.5.0"
+        },
         {
           "version": "0.5.1",
           "framework": "^0.5.0"
@@ -895,7 +1047,7 @@
       "compatibility": {
         "0.3": "0.3.4",
         "0.4": "0.4.2",
-        "0.5": "0.5.1"
+        "0.5": "0.5.9"
       },
       "requires": [],
       "conflicts": [],
@@ -1118,9 +1270,13 @@
       "origin": "first-party",
       "tags": ["debug", "dev"],
       "docs": "https://github.com/vishwajit-vm/strutvane-inspector#readme",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "verified": false,
       "versions": [
+        {
+          "version": "0.2.1",
+          "framework": "^0.5.0"
+        },
         {
           "version": "0.2.0",
           "framework": "^0.5.0"
@@ -1140,7 +1296,7 @@
       ],
       "compatibility": {
         "0.4": "0.1.2",
-        "0.5": "0.2.0"
+        "0.5": "0.2.1"
       },
       "requires": [],
       "conflicts": [],
@@ -1213,17 +1369,21 @@
       "origin": "first-party",
       "tags": ["logs", "operator-panel"],
       "docs": "https://github.com/vishwajit-vm/strutvane-log-viewer#readme",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "verified": false,
       "versions": [
+        {
+          "version": "0.1.1",
+          "framework": "^0.4.0 || ^0.5.0"
+        },
         {
           "version": "0.1.0",
           "framework": "^0.4.0 || ^0.5.0"
         }
       ],
       "compatibility": {
-        "0.4": "0.1.0",
-        "0.5": "0.1.0"
+        "0.4": "0.1.1",
+        "0.5": "0.1.1"
       },
       "requires": [],
       "conflicts": [],
@@ -1247,24 +1407,24 @@
       "description": "Editable per-team email templates with preview",
       "category": "integrations",
       "popular": false,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.5.8",
       "package": "@strutvane/mail-templates",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["email", "templates"],
       "docs": "https://github.com/vishwajit-vm/strutvane-mail-templates#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.5.8"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -1278,8 +1438,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 6,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-mail-templates"
     },
     {
@@ -1329,24 +1489,24 @@
       "description": "Uploads, images and files attached to records",
       "category": "back-office",
       "popular": true,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.5.0",
       "package": "@strutvane/media-library",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["images", "media"],
       "docs": "https://github.com/vishwajit-vm/strutvane-media-library#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.5.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -1360,8 +1520,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 4,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-media-library"
     },
     {
@@ -1370,24 +1530,24 @@
       "description": "Slack, SMS, Teams and push next to email",
       "category": "integrations",
       "popular": true,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.5.0",
       "package": "@strutvane/notification-channels",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["push", "slack", "sms"],
       "docs": "https://github.com/vishwajit-vm/strutvane-notification-channels#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.5.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -1401,8 +1561,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 6,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-notification-channels"
     },
     {
@@ -1411,24 +1571,24 @@
       "description": "Be an OAuth 2.1 provider for other apps",
       "category": "identity",
       "popular": false,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.5.0",
       "package": "@strutvane/oauth-server",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["api", "oauth"],
       "docs": "https://github.com/vishwajit-vm/strutvane-oauth-server#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.5.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -1442,8 +1602,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 5,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-oauth-server"
     },
     {
@@ -1460,9 +1620,13 @@
       "origin": "first-party",
       "tags": ["metrics", "opentelemetry"],
       "docs": "https://github.com/vishwajit-vm/strutvane-observability#readme",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "verified": false,
       "versions": [
+        {
+          "version": "0.1.3",
+          "framework": "^0.4.0 || ^0.5.0"
+        },
         {
           "version": "0.1.2",
           "framework": "^0.4.0 || ^0.5.0"
@@ -1477,8 +1641,8 @@
         }
       ],
       "compatibility": {
-        "0.4": "0.1.2",
-        "0.5": "0.1.2"
+        "0.4": "0.1.3",
+        "0.5": "0.1.3"
       },
       "requires": [],
       "conflicts": [],
@@ -1543,24 +1707,24 @@
       "description": "Generate PDFs from React templates",
       "category": "back-office",
       "popular": true,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.5.8",
       "package": "@strutvane/pdf",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["documents", "pdf"],
       "docs": "https://github.com/vishwajit-vm/strutvane-pdf#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.5.8"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -1574,8 +1738,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 4,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-pdf"
     },
     {
@@ -1584,24 +1748,25 @@
       "description": "Personal data export and erasure (GDPR)",
       "category": "back-office",
       "popular": true,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.4.0 || ^0.5.0",
       "package": "@strutvane/privacy",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["consent", "gdpr"],
       "docs": "https://github.com/vishwajit-vm/strutvane-privacy#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.4.0 || ^0.5.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.4": "0.1.0",
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -1615,8 +1780,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 4,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-privacy"
     },
     {
@@ -1716,9 +1881,13 @@
       "origin": "first-party",
       "tags": ["cache", "queue", "valkey"],
       "docs": "https://github.com/vishwajit-vm/strutvane-redis#readme",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "verified": false,
       "versions": [
+        {
+          "version": "0.2.2",
+          "framework": "^0.3.0 || ^0.4.0 || ^0.5.0"
+        },
         {
           "version": "0.2.1",
           "framework": "^0.3.0 || ^0.4.0 || ^0.5.0"
@@ -1729,9 +1898,9 @@
         }
       ],
       "compatibility": {
-        "0.3": "0.2.1",
-        "0.4": "0.2.1",
-        "0.5": "0.2.1"
+        "0.3": "0.2.2",
+        "0.4": "0.2.2",
+        "0.5": "0.2.2"
       },
       "requires": [],
       "conflicts": [],
@@ -1804,6 +1973,56 @@
       "origin": "first-party",
       "tags": ["full-text", "meilisearch", "typesense"],
       "docs": "https://github.com/vishwajit-vm/strutvane-search#readme",
+      "version": "0.1.2",
+      "verified": false,
+      "versions": [
+        {
+          "version": "0.1.2",
+          "framework": "^0.4.0 || ^0.5.0"
+        },
+        {
+          "version": "0.1.1",
+          "framework": "^0.4.0 || ^0.5.0"
+        },
+        {
+          "version": "0.1.0",
+          "framework": "^0.4.0 || ^0.5.0"
+        }
+      ],
+      "compatibility": {
+        "0.4": "0.1.2",
+        "0.5": "0.1.2"
+      },
+      "requires": [],
+      "conflicts": [],
+      "installs": {
+        "config": [],
+        "env": [],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
+        "sidebar": [],
+        "commands": [],
+        "providers": []
+      },
+      "status": "available",
+      "since": "0.4",
+      "repo": "https://github.com/vishwajit-vm/strutvane-search"
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "description": "App, team and user settings screens",
+      "category": "back-office",
+      "popular": true,
+      "published": true,
+      "frameworkRange": "^0.4.0 || ^0.5.0",
+      "package": "@strutvane/settings",
+      "followUps": [],
+      "kind": "package",
+      "origin": "first-party",
+      "tags": ["preferences", "settings"],
+      "docs": "https://github.com/vishwajit-vm/strutvane-settings#readme",
       "version": "0.1.0",
       "verified": false,
       "versions": [
@@ -1829,48 +2048,7 @@
         "providers": []
       },
       "status": "available",
-      "since": "0.4",
-      "repo": "https://github.com/vishwajit-vm/strutvane-search"
-    },
-    {
-      "id": "settings",
-      "name": "Settings",
-      "description": "App, team and user settings screens",
-      "category": "back-office",
-      "popular": true,
-      "published": false,
-      "frameworkRange": "^1.0",
-      "package": "@strutvane/settings",
-      "followUps": [],
-      "kind": "package",
-      "origin": "first-party",
-      "tags": ["preferences", "settings"],
-      "docs": "https://github.com/vishwajit-vm/strutvane-settings#readme",
-      "version": "0.0.0",
-      "verified": false,
-      "versions": [
-        {
-          "version": "0.0.0",
-          "framework": "^1.0"
-        }
-      ],
-      "compatibility": {
-        "1.0": "0.0.0"
-      },
-      "requires": [],
-      "conflicts": [],
-      "installs": {
-        "config": [],
-        "env": [],
-        "migrations": [],
-        "routes": [],
-        "screens": [],
-        "sidebar": [],
-        "commands": [],
-        "providers": []
-      },
-      "status": "planned",
-      "phase": 4,
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-settings"
     },
     {
@@ -1887,9 +2065,13 @@
       "origin": "first-party",
       "tags": ["github", "google", "oauth"],
       "docs": "https://github.com/vishwajit-vm/strutvane-social-login#readme",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "verified": false,
       "versions": [
+        {
+          "version": "0.3.2",
+          "framework": "^0.3.0 || ^0.4.0 || ^0.5.0"
+        },
         {
           "version": "0.3.1",
           "framework": "^0.3.0 || ^0.4.0 || ^0.5.0"
@@ -1904,9 +2086,9 @@
         }
       ],
       "compatibility": {
-        "0.3": "0.3.1",
-        "0.4": "0.3.1",
-        "0.5": "0.3.1"
+        "0.3": "0.3.2",
+        "0.4": "0.3.2",
+        "0.5": "0.3.2"
       },
       "requires": [],
       "conflicts": [],
@@ -2020,16 +2202,20 @@
       "origin": "first-party",
       "tags": ["cli"],
       "docs": "https://github.com/vishwajit-vm/strutvane-npx#readme",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "verified": false,
       "versions": [
+        {
+          "version": "0.2.1",
+          "framework": "^0.5"
+        },
         {
           "version": "0.2.0",
           "framework": "^0.5"
         }
       ],
       "compatibility": {
-        "0.5": "0.2.0"
+        "0.5": "0.2.1"
       },
       "requires": [],
       "conflicts": [],
@@ -2053,24 +2239,24 @@
       "description": "Tag any record and filter by tags",
       "category": "content",
       "popular": false,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.5.0",
       "package": "@strutvane/tags",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["labels", "tags"],
       "docs": "https://github.com/vishwajit-vm/strutvane-tags#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.5.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -2084,8 +2270,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 4,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-tags"
     },
     {
@@ -2143,9 +2329,17 @@
       "origin": "first-party",
       "tags": ["admin", "crud", "react"],
       "docs": "https://github.com/vishwajit-vm/strutvane-ui#readme",
-      "version": "0.5.0",
+      "version": "0.5.2",
       "verified": false,
       "versions": [
+        {
+          "version": "0.5.2",
+          "framework": "^0.5.0"
+        },
+        {
+          "version": "0.5.1",
+          "framework": "^0.5.0"
+        },
         {
           "version": "0.5.0",
           "framework": "^0.5.0"
@@ -2166,7 +2360,7 @@
       "compatibility": {
         "0.3": "0.3.1",
         "0.4": "0.4.0",
-        "0.5": "0.5.0"
+        "0.5": "0.5.2"
       },
       "requires": [],
       "conflicts": [],
@@ -2239,24 +2433,24 @@
       "description": "Send and receive signed webhooks",
       "category": "integrations",
       "popular": true,
-      "published": false,
-      "frameworkRange": "^1.0",
+      "published": true,
+      "frameworkRange": "^0.5.0",
       "package": "@strutvane/webhooks",
       "followUps": [],
       "kind": "package",
       "origin": "first-party",
       "tags": ["events", "webhooks"],
       "docs": "https://github.com/vishwajit-vm/strutvane-webhooks#readme",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "verified": false,
       "versions": [
         {
-          "version": "0.0.0",
-          "framework": "^1.0"
+          "version": "0.1.0",
+          "framework": "^0.5.0"
         }
       ],
       "compatibility": {
-        "1.0": "0.0.0"
+        "0.5": "0.1.0"
       },
       "requires": [],
       "conflicts": [],
@@ -2270,8 +2464,8 @@
         "commands": [],
         "providers": []
       },
-      "status": "planned",
-      "phase": 5,
+      "status": "available",
+      "since": "0.5",
       "repo": "https://github.com/vishwajit-vm/strutvane-webhooks"
     },
     {

@@ -131,28 +131,56 @@ describe('the shipped catalogue snapshot (format 2, built by the hub catalogue t
   })
 
   it('offers exactly the add-ons published on npm for this framework (#14)', () => {
-    // On npm 2026-12-13 these add-ons have a `latest` whose compat accepts framework 0.5: charts,
-    // import-export, log-viewer and search 0.1.0 ("^0.4.0 || ^0.5.0"), dashboards 0.2.0
-    // ("^0.5.0"), health and redis 0.2.1 and social-login 0.3.1 ("^0.3.0 || ^0.4.0 || ^0.5.0").
-    // inspector 0.2.0 ("^0.5.0"), observability 0.1.2 and queue-dashboard 0.1.0
-    // ("^0.4.0 || ^0.5.0") are offered since 0.5.1 (acceptance N-07: 0.5.0 hid them because their
-    // manifest descriptions were longer than the display limit). The rest hold only placeholders.
+    // On npm 2026-12-13 these add-ons had a `latest` whose compat accepts framework 0.5: charts,
+    // import-export, log-viewer, search, dashboards, health, redis and social-login; inspector,
+    // observability and queue-dashboard are offered since 0.5.1 (acceptance N-07: 0.5.0 hid them
+    // because their manifest descriptions were longer than the display limit). On 2026-12-29
+    // fifteen more had their first release (0.1.0): activity-log, agent-tools, api-explorer,
+    // backup, privacy and settings ("^0.4.0 || ^0.5.0"), comments, feature-flags, media-library,
+    // notification-channels, oauth-server, tags and webhooks ("^0.5.0"), and mail-templates and
+    // pdf ("^0.5.8", offered because the framework floor is 0.5.9). The rest hold only placeholders.
     const offered = offeredEntries(shipped())
     expect(offered.map((e) => `${e.package}@${catalogueRange(e)}`)).toEqual([
-      '@strutvane/charts@^0.1.0',
-      '@strutvane/dashboards@^0.2.0',
+      '@strutvane/activity-log@^0.1.0',
+      '@strutvane/agent-tools@^0.1.0',
+      '@strutvane/api-explorer@^0.1.0',
+      '@strutvane/backup@^0.1.0',
+      '@strutvane/charts@^0.1.3',
+      '@strutvane/comments@^0.1.0',
+      '@strutvane/dashboards@^0.2.2',
+      '@strutvane/feature-flags@^0.1.0',
       '@strutvane/health@^0.2.1',
       '@strutvane/import-export@^0.1.0',
-      '@strutvane/inspector@^0.2.0',
-      '@strutvane/log-viewer@^0.1.0',
-      '@strutvane/observability@^0.1.2',
+      '@strutvane/inspector@^0.2.1',
+      '@strutvane/log-viewer@^0.1.1',
+      '@strutvane/mail-templates@^0.1.0',
+      '@strutvane/media-library@^0.1.0',
+      '@strutvane/notification-channels@^0.1.0',
+      '@strutvane/oauth-server@^0.1.0',
+      '@strutvane/observability@^0.1.3',
+      '@strutvane/pdf@^0.1.0',
+      '@strutvane/privacy@^0.1.0',
       '@strutvane/queue-dashboard@^0.1.0',
-      '@strutvane/redis@^0.2.1',
-      '@strutvane/search@^0.1.0',
-      '@strutvane/social-login@^0.3.1',
+      '@strutvane/redis@^0.2.2',
+      '@strutvane/search@^0.1.2',
+      '@strutvane/settings@^0.1.0',
+      '@strutvane/social-login@^0.3.2',
+      '@strutvane/tags@^0.1.0',
+      '@strutvane/webhooks@^0.1.0',
     ])
     for (const e of offered) expect(compatibleVersion(e, FRAMEWORK_VERSION)).toBeDefined()
-    expect(packageAvailability('@strutvane/files', {}, shipped()).available).toBe(false)
+    // Names that hold only the 0.0.0-reserved.0 placeholder on npm stay unpublished.
+    for (const placeholder of [
+      '@strutvane/files',
+      '@strutvane/form-builder',
+      '@strutvane/resource-views',
+      '@strutvane/translations',
+      '@strutvane/workflows',
+    ]) {
+      const listed = shipped().entries.find((e) => e.package === placeholder)
+      expect(listed?.published, placeholder).toBe(false)
+      expect(packageAvailability(placeholder, {}, shipped()).available, placeholder).toBe(false)
+    }
   })
 
   it('offers every add-on released on npm for this framework (acceptance N-07, the whole class)', () => {

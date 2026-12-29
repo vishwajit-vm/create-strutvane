@@ -19,7 +19,7 @@ function context(
   answers: Answers,
   exitCodes: Readonly<Record<string, number>> = {},
 ): { context: StepContext; calls: string[] } {
-  const directory = tempFolder('s13-migrate-')
+  const directory = tempFolder('cs-migrate-')
   const calls: string[] = []
   const spawn = async (spec: CommandSpec): Promise<CommandResult> => {
     const command = spec.args[1] ?? ''
@@ -29,7 +29,8 @@ function context(
   const partial: Partial<StepContext> = {
     directory,
     options: resolveOptions(
-      { name: 'acme', docker: false, database: 'sqlite', ...answers },
+      // agents: false: no @strutvane/agent-tools add (AI assistants is on by default).
+      { name: 'acme', docker: false, database: 'sqlite', agents: false, ...answers },
       '/code',
     ),
     spawn,

@@ -18,6 +18,25 @@
  * | a seeder that failed | 1 | `seeder_failed` | `error …` + `  → <hint>` |
  * | a login without rights | 5 | `database_permission_denied` | `error PostgreSQL refused the role …` + `  → <hint>` |
  *
+ * MySQL 8.4 and MariaDB 11 (framework 0.5.7, captured 2026-12-23) take the same paths: exit 1 with
+ * the driver's `connect ECONNREFUSED …` or `Access denied for user …`, exit 5
+ * `database_permission_denied` for errno 1044/1142, exit 1 `migration_failed` for a statement the
+ * server refuses.
+ *
+ * In Docker mode the command runs through `docker compose exec -T app …`, so the output can be
+ * Docker's own instead of the framework's (Compose v5, captured 2026-12-23):
+ *
+ * | Cause | Exit | Output |
+ * |---|---|---|
+ * | the app container stopped, never started, or no such service | 1 | `service "app" is not running` |
+ * | the Docker engine does not answer | 1 | `failed to connect to the docker API at …` (older: `Cannot connect to the Docker daemon …`, `error during connect: …`) |
+ * | Compose refused its own input | 1 | `couldn't find env file: …`, `invalid project name "…": …` |
+ * | the container has no such program | 126/127 | `OCI runtime exec failed: …` |
+ *
+ * Those are recognised only when the output carries no framework report at all (no `--json`
+ * envelope, no hinted `error` line), and only by a whole line in Docker's exact shape: a
+ * framework message that quotes Docker's words is still the framework's.
+ *
  * So the code is read first (the `--json` envelope); the human output is read by its shape; an
  * unreachable server or a refused login is recognised only inside an unexpected error (the
  * driver's own words), and anything else is shown with the framework's own message and hint.
@@ -46,6 +65,12 @@ export type FailureCause =
   | 'project'
   /** A migration or seeder that failed against the database (`migration_failed`, `seeder_failed`). */
   | 'failed-run'
+  /** Docker mode: Compose said the app's service is not running (stopped, never started, or no such service). */
+  | 'container-not-running'
+  /** Docker mode: the docker CLI could not reach the Docker engine. */
+  | 'docker-engine'
+  /** Docker mode: Docker or Compose refused the command itself (env file, project name, exec). */
+  | 'docker'
   /** Anything else: shown with the framework's own words. */
   | 'other'
 
@@ -58,10 +83,43 @@ export interface CommandFailure {
   readonly message: string
   /** The framework's hint, when it gave one. */
   readonly hint?: string
+  /**
+   * The `.env` keys to check, as the framework named them (`data.keys` of
+   * `database_unreachable` / `database_login_failed`, framework 0.5.8+; for example
+   * "DB_HOST / DB_PORT"). Only from the `--json` envelope.
+   */
+  readonly keys?: string
 }
 
+/**
+ * Framework 0.5.8+ gives a database that can't be reached and a refused login their own codes
+ * (exit 5), so they are read by code first; older frameworks are still read by the driver's words.
+ */
+const CONNECTION_CAUSES: ReadonlyMap<string, FailureCause> = new Map([
+  ['database_unreachable', 'unreachable'],
+  ['database_login_failed', 'login-refused'],
+])
+
+/**
+ * The same two failures in 0.5.8's human output, which carries no code: the catalog's message
+ * shapes (`cli.error.database_unreachable`, its SQLite variant, `cli.error.database_login_failed`),
+ * each followed by the catalog's hint.
+ */
+const HUMAN_CONNECTION: readonly { readonly cause: FailureCause; readonly shape: RegExp }[] = [
+  {
+    cause: 'unreachable',
+    shape: /^Could not (?:reach the \S+ server at |open the SQLite database )/,
+  },
+  { cause: 'login-refused', shape: /^The \S+ server at \S+ refused the login for user "/ },
+]
+
 /** Problem codes of a run that failed against the database. */
-const FAILED_RUN_CODES: ReadonlySet<string> = new Set(['migration_failed', 'seeder_failed'])
+const FAILED_RUN_CODES: ReadonlySet<string> = new Set([
+  'migration_failed',
+  'seeder_failed',
+  // MySQL / MariaDB: a second run of a migration whose statement may or may not have taken effect.
+  'migration_interrupted',
+])
 
 /**
  * A server that did not answer, in the driver's words: Node's socket errors, node-postgres'
@@ -78,9 +136,51 @@ const UNEXPECTED = /^Unexpected error:\s*/
 // biome-ignore lint/suspicious/noControlCharactersInRegex: matching the ESC of ANSI colour codes is the point
 const ANSI = /\u001b\[[0-9;]*m/g
 
+/**
+ * Docker's own failures around `docker compose exec`, each a whole line in the exact words the
+ * docker CLI prints (see the module table). Anchored at the line start and end, so a framework
+ * message that merely quotes them never matches.
+ */
+const DOCKER_LINES: readonly { readonly cause: FailureCause; readonly line: RegExp }[] = [
+  // Compose v5 says this for a stopped container, one never started, and an unknown service.
+  // Older Compose 2 releases said "no such service: <name>" for the last (derived, not captured).
+  {
+    cause: 'container-not-running',
+    line: /^(?:service "[^"\n]+" is not running|no such service: \S+)$/,
+  },
+  {
+    cause: 'docker-engine',
+    line: /^(?:failed to connect to the docker API at \S+|Cannot connect to the Docker daemon at \S+|error during connect: ).*$/,
+  },
+  {
+    cause: 'docker',
+    line: /^(?:couldn't find env file: |invalid project name "|OCI runtime exec failed: ).*$/,
+  },
+]
+
+/**
+ * Docker's own failure in `output`, when the output is nothing but Docker's: the framework's
+ * report (an envelope, or a hinted `error` line) always wins.
+ */
+function dockerFailure(output: string, report: Report | undefined): CommandFailure | undefined {
+  if (report?.code !== undefined || report?.hint !== undefined) return undefined
+  const lines = output
+    .replace(ANSI, '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+  for (const { cause, line: shape } of DOCKER_LINES) {
+    const found = lines.findLast((line) => shape.test(line))
+    if (found !== undefined) return { cause, message: found }
+  }
+  return undefined
+}
+
 /** The framework's report: code (when known), message and hint. */
 interface Report {
   readonly code?: string
+  /** `data.keys` of a connection failure (framework 0.5.8+). */
+  readonly keys?: string
   readonly message: string
   readonly hint?: string
 }
@@ -115,8 +215,10 @@ function envelopeReport(output: string): Report | undefined {
         .filter((text) => text !== '')
     : []
   const fixedHint = field('hint') ?? arrow ?? hint
+  const keys = code !== undefined && CONNECTION_CAUSES.has(code) ? field('keys') : undefined
   return {
     ...(code === undefined ? {} : { code }),
+    ...(keys === undefined ? {} : { keys }),
     message: [field('message') ?? joined, ...listed].join('; '),
     ...(fixedHint === undefined ? {} : { hint: fixedHint }),
   }
@@ -170,6 +272,8 @@ export function commandFailure(output: string, exitCode: number): CommandFailure
       hint: denial.hint,
     }
   const report = envelopeReport(output) ?? humanReport(output)
+  const docker = dockerFailure(output, report)
+  if (docker !== undefined) return docker
   const lastLine =
     output
       .replace(ANSI, '')
@@ -180,9 +284,18 @@ export function commandFailure(output: string, exitCode: number): CommandFailure
   const message = (report?.message ?? lastLine).replace(UNEXPECTED, '').trim()
   const base = {
     ...(report?.code === undefined ? {} : { code: report.code }),
+    ...(report?.keys === undefined ? {} : { keys: report.keys }),
     message,
     ...(report?.hint === undefined ? {} : { hint: report.hint }),
   }
+  // Framework 0.5.8+: the connection codes, or (human output) their catalog shapes with a hint.
+  const connection =
+    report?.code === undefined
+      ? report?.hint === undefined
+        ? undefined
+        : HUMAN_CONNECTION.find(({ shape }) => shape.test(message))?.cause
+      : CONNECTION_CAUSES.get(report.code)
+  if (connection !== undefined) return { cause: connection, ...base }
   // The driver's own words only count where the framework did not explain the error itself: a
   // migration's message may quote a timeout, and that is still a failed migration.
   const unexplained =

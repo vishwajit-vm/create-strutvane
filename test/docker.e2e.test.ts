@@ -118,7 +118,8 @@ function createProject(kind: string, flags: string[]) {
   created.push({ project, directory })
   const result = spawnSync(
     process.execPath,
-    [CLI, project, '--yes', '--docker', '--no-git', '--testing', 'none', ...flags],
+    // --no-agents: no stand-in for @strutvane/agent-tools, a catalogue add-on (see test/e2e.test.ts).
+    [CLI, project, '--yes', '--docker', '--no-git', '--testing', 'none', '--no-agents', ...flags],
     {
       cwd: root,
       env: cleanEnvironment(),
@@ -313,8 +314,9 @@ describe.skipIf(!dockerWorks)('real Docker mode (everything in containers)', () 
 const images: string[] = []
 const productionContainers: string[] = []
 afterAll(() => {
+  // With its anonymous volumes (`-v`): `rm -f` alone left one volume behind per run.
   for (const name of productionContainers)
-    spawnSync('docker', ['rm', '-f', name], { encoding: 'utf8', timeout: 60_000 })
+    spawnSync('docker', ['rm', '-fv', name], { encoding: 'utf8', timeout: 60_000 })
   for (const image of images)
     spawnSync('docker', ['rmi', '-f', image], { encoding: 'utf8', timeout: 60_000 })
 }, 120_000)
@@ -349,6 +351,7 @@ describe.skipIf(!dockerWorks)('the generated production image (ADR-0021)', () =>
         '--no-dev',
         '--testing',
         'none',
+        '--no-agents',
       ],
       {
         cwd: root,
