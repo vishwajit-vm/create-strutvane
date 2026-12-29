@@ -2,8 +2,8 @@
  * The env writer (escaping, injection) and the generated files (secrets, Docker, git rules).
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { parseEnv as nodeParseEnv } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import {
@@ -21,6 +21,8 @@ import { secretKeys } from '../src/templates/env.ts'
 import { renderProject } from '../src/templates/project.ts'
 import { AUTH_RANGE, DRIVERS, FRAMEWORK_RANGE, UI_RANGE, VITEST } from '../src/version.ts'
 import { tempFolder } from './helpers/fakes.ts'
+
+const ROOT = resolve(import.meta.dirname, '..')
 
 const options = (extra: Parameters<typeof resolveOptions>[0] = {}): ProjectOptions =>
   resolveOptions({ name: 'acme-portal', ...extra }, '/code')
@@ -380,9 +382,12 @@ describe('Docker mode files (everything in containers, like Sail)', () => {
     const project = renderProject(options())
     const env = parseEnv(file(project, '.env'))
     expect(env.get('DB_HOST')).toBe('db')
-    // The db container serves no TLS on the private compose network: without an explicit
-    // `disable` the framework's production-safe default asks for TLS and migrate fails.
-    expect(env.get('DB_SSLMODE')).toBe('disable')
+    // MySQL 8.4 serves its own self-signed TLS, and its caching_sha2_password full sign-in needs
+    // TLS (or the server's RSA key, which mysql2 3.26+ never fetches over plaintext): acceptance
+    // 2026-12-29 A-01. `dockerSslMode` in src/templates/env.ts says why `require`.
+    expect(env.get('DB_SSLMODE')).toBe('require')
+    expect(parseEnv(file(project, '.env.example')).get('DB_SSLMODE')).toBe('require')
+    expect(env.get('DB_ALLOW_PUBLIC_KEY_RETRIEVAL')).toBeUndefined()
     expect(env.get('MAIL_HOST')).toBe('mailpit')
     expect(env.get('FORWARD_DB_PORT')).toBe('3306')
     expect(JSON.parse(file(project, 'strutvane.json')).answers.docker).toBe(true)
@@ -393,7 +398,7 @@ describe('Docker mode files (everything in containers, like Sail)', () => {
     expect(project.some((f) => f.path.startsWith('.strutvane/local/'))).toBe(false)
   })
 
-  it('pins the database driver exactly; Strutvane packages use the framework range (auth: its floor)', () => {
+  it('writes the database driver as a caret range; Strutvane packages use the framework range (auth: its floor)', () => {
     for (const [database, driver] of [
       ['mysql', 'mysql2'],
       ['postgres', 'pg'],
@@ -402,7 +407,9 @@ describe('Docker mode files (everything in containers, like Sail)', () => {
       const manifest = JSON.parse(file(project, 'package.json')) as {
         dependencies: Record<string, string>
       }
-      expect(manifest.dependencies[driver]).toMatch(/^\d+\.\d+\.\d+$/) // exact, never a range
+      // A caret at the framework's peer floor (A-01): an exact pin broke every install the day the
+      // framework raised that floor for an advisory.
+      expect(manifest.dependencies[driver]).toMatch(/^\^\d+\.\d+\.\d+$/)
     }
     // SQLite needs no driver (node:sqlite): only the Strutvane packages the default answers bring.
     expect(
@@ -417,11 +424,21 @@ describe('Docker mode files (everything in containers, like Sail)', () => {
       JSON.parse(file(renderProject(options({ database: 'sqlite' })), 'package.json')).dependencies,
     )
     expect(sqliteDeps.filter((name) => ['mysql2', 'pg'].includes(name))).toEqual([])
-    // The installer's driver pins and the skeleton's agree (a drift would install two versions).
+    // The installer writes DRIVERS, and they equal the vendored skeleton's own rules, so a
+    // skeleton that raises a driver for a framework peer can't be vendored without this following.
+    const skeletonRules = (
+      JSON.parse(readFileSync(join(ROOT, 'skeleton', 'skeleton.json'), 'utf8')) as {
+        readonly packageJson: { readonly dependencies: readonly { name: string; value: string }[] }
+      }
+    ).packageJson.dependencies
     for (const database of ['mysql', 'postgres'] as const) {
       const deps = JSON.parse(file(renderProject(options({ database })), 'package.json'))
         .dependencies as Record<string, string>
-      expect(deps[DRIVERS[database].name]).toBe(DRIVERS[database].version)
+      expect(deps[DRIVERS[database].name]).toBe(DRIVERS[database].range)
+      expect(
+        skeletonRules.find((rule) => rule.name === DRIVERS[database].name)?.value,
+        `skeleton.json ${DRIVERS[database].name}`,
+      ).toBe(DRIVERS[database].range)
     }
   })
 

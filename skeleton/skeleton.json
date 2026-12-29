@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "framework": "^0.5.0",
+  "framework": "^0.5.7",
   "templateDir": "template",
   "answers": {
     "name": {
@@ -182,7 +182,11 @@
       "when": { "auth": { "not": ["none"] } },
       "note": "Binds AuthMailerToken; listed before auth in bootstrap/providers.ts."
     },
-    { "path": "bootstrap/app.ts", "mode": "copy" },
+    {
+      "path": "bootstrap/app.ts",
+      "mode": "template",
+      "note": "The apiPrefix comment names @strutvane/auth only with sign-in and VITE_API_URL only with a UI (an API-only app has no Vite; acceptance B-18, #20)."
+    },
     { "path": "bootstrap/cache/.gitignore", "mode": "copy" },
     {
       "path": "bootstrap/providers.ts",
@@ -270,10 +274,10 @@
   ],
   "packageJson": {
     "dependencies": [
-      { "name": "@strutvane/framework", "value": "^0.5.0" },
+      { "name": "@strutvane/framework", "value": "^0.5.7" },
       {
         "name": "@strutvane/auth",
-        "value": "^0.5.0",
+        "value": "^0.5.4",
         "when": { "auth": { "not": ["none"] } }
       },
       { "name": "@strutvane/ui", "value": "^0.5.0", "when": { "ui": { "not": ["none"] } } },
@@ -301,8 +305,8 @@
       },
       { "name": "react", "value": "19.3.1", "when": { "ui": { "not": ["none"] } } },
       { "name": "react-dom", "value": "19.3.1", "when": { "ui": { "not": ["none"] } } },
-      { "name": "mysql2", "value": "3.24.6", "when": { "database": { "is": ["mysql"] } } },
-      { "name": "pg", "value": "8.23.1", "when": { "database": { "is": ["postgres"] } } }
+      { "name": "mysql2", "value": "^3.27.0", "when": { "database": { "is": ["mysql"] } } },
+      { "name": "pg", "value": "^8.23.1", "when": { "database": { "is": ["postgres"] } } }
     ],
     "devDependencies": [
       { "name": "@types/node", "value": "24.19.2" },

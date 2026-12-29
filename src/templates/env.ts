@@ -307,6 +307,37 @@ function database(options: ProjectOptions, typed: TypedSecrets): EnvSection {
   return dockerDatabase(options)
 }
 
+/**
+ * `DB_SSLMODE` for the Docker `db` service, in `.env` and `.env.example` alike (a teammate's
+ * `.env` starts from the example, so both must sign in).
+ *
+ * - **PostgreSQL: `disable`.** The postgres image serves no TLS, the password exchange
+ *   (SCRAM-SHA-256) never sends the password, and the `db` host is reachable only on the private
+ *   compose network. The framework allows any mode outside production (APP_ENV=local); in
+ *   production a host like `db` needs TLS or DB_UNSAFE_NO_TLS=true, so a copied example fails
+ *   closed.
+ * - **MySQL: `require`** (acceptance 2026-12-29 A-01). MySQL 8.4 signs in with
+ *   `caching_sha2_password`, whose full sign-in (first login, after a restart, any wrong password)
+ *   sends the password either over TLS or encrypted with the server's RSA public key. mysql2 3.26+
+ *   (framework 0.5.9 needs `>=3.27.0`, for an advisory) refuses to fetch that key over plaintext,
+ *   so `disable` failed every new app with PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED. The image creates a
+ *   self-signed certificate on first start (`auto_generate_certs`), so `require` encrypts the
+ *   password and the data on the bridge. Its certificate names no host, so `verify-full` cannot
+ *   work here; `require` stops passive listeners, and an active attacker on a local Docker bridge
+ *   already controls the host and the data volume. Rejected: `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true`
+ *   (anyone on the path can swap the key and recover the password, and `node strut
+ *   security:check` fails it for a host like `db` in every environment) and a pinned
+ *   `DB_SERVER_PUBLIC_KEY` (the key changes with every data volume: a teammate's, after
+ *   `down -v`, a stale one). In production, point DB_HOST at your server and use `verify-full`
+ *   with DB_SSL_CA.
+ *
+ * @example
+ * dockerSslMode('mysql') // 'require'
+ */
+export function dockerSslMode(server: 'mysql' | 'postgres'): 'require' | 'disable' {
+  return server === 'mysql' ? 'require' : 'disable'
+}
+
 /** Docker mode: the app talks to the `db` service on its container port; the host sees FORWARD_DB_PORT. */
 function dockerDatabase(options: ProjectOptions): EnvSection {
   const server = options.database === 'postgres' ? 'postgres' : 'mysql'
@@ -316,10 +347,7 @@ function dockerDatabase(options: ProjectOptions): EnvSection {
     { key: 'DB_CONNECTION', value: connectionName(server) },
     { key: 'DB_HOST', value: 'db' },
     { key: 'DB_PORT', value: port },
-    // The `db` container is only reachable on the private compose network and serves no TLS.
-    // The framework allows any mode outside production (APP_ENV=local in .env); in production a
-    // host like `db` needs TLS or DB_UNSAFE_NO_TLS=true, so the example's values fail closed.
-    { key: 'DB_SSLMODE', value: 'disable' },
+    { key: 'DB_SSLMODE', value: dockerSslMode(server) },
     { key: 'FORWARD_DB_PORT', value: port },
     { key: 'DB_DATABASE', value: id },
     // Created next to the dev database on first start, so tests never touch local data.
