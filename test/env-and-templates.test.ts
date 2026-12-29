@@ -19,7 +19,14 @@ import { type ProjectOptions, resolveOptions } from '../src/options.ts'
 import { isForbiddenInCommit, MUST_BE_IGNORED } from '../src/steps/git.ts'
 import { secretKeys } from '../src/templates/env.ts'
 import { renderProject } from '../src/templates/project.ts'
-import { AUTH_RANGE, DRIVERS, FRAMEWORK_RANGE, UI_RANGE, VITEST } from '../src/version.ts'
+import {
+  AUTH_RANGE,
+  DESIGN_RANGE,
+  DRIVERS,
+  FRAMEWORK_RANGE,
+  UI_RANGE,
+  VITEST,
+} from '../src/version.ts'
 import { tempFolder } from './helpers/fakes.ts'
 
 const options = (extra: Parameters<typeof resolveOptions>[0] = {}): ProjectOptions =>
@@ -410,7 +417,7 @@ describe('Docker mode files (everything in containers, like Sail)', () => {
     ).toMatchObject({
       '@strutvane/framework': FRAMEWORK_RANGE,
       '@strutvane/auth': AUTH_RANGE, // the first auth with createFirstAdmin and auth:migration
-      '@strutvane/design-crisp': UI_RANGE,
+      '@strutvane/design-crisp': DESIGN_RANGE,
       '@strutvane/ui': UI_RANGE,
     })
     const sqliteDeps = Object.keys(

@@ -31,6 +31,7 @@ import {
   AUTH_RANGE,
   CORE_RANGES,
   CORE_TRAIN,
+  DESIGN_RANGE,
   FRAMEWORK_RANGE,
   FRAMEWORK_VERSION,
   MINIMUM_VERSIONS,
@@ -448,11 +449,12 @@ describe('B-23: the printed cd works for every target form', () => {
 })
 
 describe('0.5.5 versions: the newest published framework and auth are the floors', () => {
-  it('framework ^0.5.7 and auth ^0.5.4; ui and the designs keep ^0.5.0', () => {
-    expect(FRAMEWORK_RANGE).toBe('^0.5.7')
-    expect(AUTH_RANGE).toBe('^0.5.4')
-    expect(UI_RANGE).toBe('^0.5.0')
-    expect(FRAMEWORK_VERSION).toBe('0.5.7')
+  it('framework ^0.5.8, auth ^0.5.7 and ui ^0.5.2 (npm latest, 2026-12-29); the designs keep ^0.5.0', () => {
+    expect(FRAMEWORK_RANGE).toBe('^0.5.8')
+    expect(AUTH_RANGE).toBe('^0.5.7')
+    expect(UI_RANGE).toBe('^0.5.2')
+    expect(DESIGN_RANGE).toBe('^0.5.0')
+    expect(FRAMEWORK_VERSION).toBe('0.5.8')
   })
 
   it('every core-train package has its own range, and setup checks the same floor', () => {
@@ -467,15 +469,15 @@ describe('0.5.5 versions: the newest published framework and auth are the floors
       files.find((candidate) => candidate.path === 'package.json')?.content ?? '{}',
     ) as { dependencies: Record<string, string> }
     expect(manifest.dependencies).toMatchObject({
-      '@strutvane/framework': '^0.5.7',
-      '@strutvane/auth': '^0.5.4',
-      '@strutvane/ui': '^0.5.0',
+      '@strutvane/framework': '^0.5.8',
+      '@strutvane/auth': '^0.5.7',
+      '@strutvane/ui': '^0.5.2',
       '@strutvane/design-crisp': '^0.5.0',
     })
     const strutvane = JSON.parse(
       files.find((candidate) => candidate.path === 'strutvane.json')?.content ?? '{}',
     ) as { framework: string }
-    expect(strutvane.framework).toBe('^0.5.7')
+    expect(strutvane.framework).toBe('^0.5.8')
   })
 })
 

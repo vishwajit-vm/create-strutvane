@@ -1,3 +1,42 @@
+# fix/catalogue-released-addons: offer the add-ons now on npm (2026-12-29)
+
+Branch off `origin/main` 9d94b4f. Agent for the account A coordinator; PR open, not merged (the
+coordinator merges and versions: `RELEASE_ENABLED=true`).
+
+## Done
+- `src/data/catalogue.json` copied from the hub catalogue tool (hub PR on branch
+  `catalogue/1229-released-addons`, stacked on hub#59), Biome-formatted; never hand-edited. Live npm
+  data of 2026-12-29: 15 add-ons released (0.1.0 each; ranges in the PR body), newer releases of the
+  rest. 26 add-ons offered without `--preview-catalogue`; placeholder-only names stay unpublished.
+- `version.ts`: framework `^0.5.8` (npm latest; pdf and mail-templates declare `^0.5.8`, so with the
+  old `FRAMEWORK_VERSION` 0.5.7 they stayed hidden), auth `^0.5.7`, ui `^0.5.2` (the snapshot lists
+  them, and `install-versions.test.ts` keeps floors at or above the snapshot); new `DESIGN_RANGE`
+  `^0.5.0` for crisp/vivid (ui moved alone).
+- Questions now visible: AI assistants (default on → `@strutvane/agent-tools`, which appends its
+  marked block to the installer's AGENTS.md), activity history (default on with teams →
+  `@strutvane/activity-log`), API access "OAuth 2.1 server" (`@strutvane/oauth-server`). Their
+  installers take no flags (`node strut add <pkg> --yes`); none of the 15 blocks declares questions.
+- Tests: catalogue offer list, placeholder names stay unpublished, `npm-released.ts` pin,
+  availability (visible questions, recommended count 7, `--api oauth` accepted, defaults), version
+  floors; end-to-end runs on the stand-ins pass `--no-agents` (no agent-tools stand-in).
+- README (versions, add-on table with npm links), CLAUDE.md, changeset (patch).
+
+## Overlaps (for the coordinator)
+- #34 (auth kits) sets the same `AUTH_RANGE`/`MINIMUM_VERSIONS` auth values (0.5.7): trivial conflict.
+- #33 (Strata default) rewrites the design rows of `CORE_RANGES`/`MINIMUM_VERSIONS` with
+  `forEachDesign(UI_RANGE)`: after this PR it must use `DESIGN_RANGE` (ui is `^0.5.2`, designs
+  `^0.5.0`). It also hand-adds a `strata` catalogue entry; the hub source should get it instead.
+- media-library, notification-channels and oauth-server 0.1.0 publish `strutvane.installs` blocks
+  that break the manifest rules (see the hub PR); listed from the hub source until they fix it.
+
+## How to verify
+```bash
+npm ci
+npm run ci        # 3x
+```
+
+---
+
 # fix/test-cleanup: the test suite leaves nothing behind (2026-12-15)
 
 Branch off `origin/main` 3340c9c. Test-only change (test/** and vitest.config.ts), so no
