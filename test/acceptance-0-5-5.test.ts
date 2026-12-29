@@ -448,9 +448,9 @@ describe('B-23: the printed cd works for every target form', () => {
 })
 
 describe('0.5.5 versions: the newest published framework and auth are the floors', () => {
-  it('framework ^0.5.7 and auth ^0.5.4; ui and the designs keep ^0.5.0', () => {
+  it('framework ^0.5.7 and auth ^0.5.7 (the auth kits); ui and the designs keep ^0.5.0', () => {
     expect(FRAMEWORK_RANGE).toBe('^0.5.7')
-    expect(AUTH_RANGE).toBe('^0.5.4')
+    expect(AUTH_RANGE).toBe('^0.5.7')
     expect(UI_RANGE).toBe('^0.5.0')
     expect(FRAMEWORK_VERSION).toBe('0.5.7')
   })
@@ -468,7 +468,7 @@ describe('0.5.5 versions: the newest published framework and auth are the floors
     ) as { dependencies: Record<string, string> }
     expect(manifest.dependencies).toMatchObject({
       '@strutvane/framework': '^0.5.7',
-      '@strutvane/auth': '^0.5.4',
+      '@strutvane/auth': '^0.5.7',
       '@strutvane/ui': '^0.5.0',
       '@strutvane/design-crisp': '^0.5.0',
     })

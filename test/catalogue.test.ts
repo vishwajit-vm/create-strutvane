@@ -506,6 +506,7 @@ describe('follow-up questions (declarative, three types, with when)', () => {
 
 /** Every Custom question except 22, answered, so only the features flow is asked. */
 const everythingElse: Answers = {
+  authKit: 'full',
   stack: 'full',
   design: 'crisp',
   ui: 'admin',

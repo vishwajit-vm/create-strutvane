@@ -138,10 +138,19 @@ export const AUTH_COMMANDS: readonly string[] = [
   // [--team <slug|id>]`, `auth:token:list <email>`, `auth:token:revoke <email> <id>`: personal
   // access tokens (acceptance B-16, B-19). Read 2026-12-20 from auth v0.5.3 `src/commands.ts`
   // (auth 0.5.4, `npm view @strutvane/auth dist-tags.latest` on 2026-12-20, has the same
-  // commands), which AUTH_RANGE `^0.5.4` requires.
+  // commands), which AUTH_RANGE requires.
   'auth:token:create',
   'auth:token:list',
   'auth:token:revoke',
+  // `node strut auth:kit <api|headless|basic|full>` (RFC-0030 §2): switches the kit's switches in
+  // config/auth.ts. First released in auth 0.5.7 (auth#45; `dist/commands.mjs` of the PUBLISHED
+  // 0.5.7, `npm view @strutvane/auth dist-tags.latest` on 2026-12-28). The marker comment in the
+  // generated config/auth.ts names it, which is why AUTH_RANGE is `^0.5.7`.
+  'auth:kit',
+  // `node strut auth:recover [--list] [--email <e> --reset-password|--reset-2fa]` (RFC-0030 §5):
+  // get back into an app from the server's terminal. Also first released in auth 0.5.7 (same
+  // published `dist/commands.mjs`); nothing prints it yet.
+  'auth:recover',
   'install:auth',
   'tenant:create',
   'tenant:member:add',

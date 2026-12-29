@@ -38,6 +38,7 @@ const file = (project: ReturnType<typeof renderProject>, path: string): string =
 const REST = {
   name: 'my-app',
   mode: 'recommended',
+  authKit: 'full',
   stack: 'full',
   auth: 'email', // "none" is not offered (acceptance B-20)
   teams: false,
@@ -115,11 +116,11 @@ describe('the design question', () => {
   it('is asked right after "What are you building?" (blueprint row 3, before the UI starter), in both modes', async () => {
     const recommended = scriptedPrompter({ ...REST, design: 'vivid' })
     const answers = await askMissing({}, recommended.prompter, context)
-    expect(recommended.asked.slice(0, 4)).toEqual(['name', 'mode', 'stack', 'design'])
+    expect(recommended.asked.slice(0, 5)).toEqual(['name', 'mode', 'authKit', 'stack', 'design'])
     expect(answers.design).toBe('vivid')
     const custom = scriptedPrompter({ ...REST, mode: 'custom', design: 'crisp', ui: 'admin' })
     await askMissing({}, custom.prompter, context).catch(() => undefined) // later custom questions are not scripted
-    expect(custom.asked.slice(2, 5)).toEqual(['stack', 'design', 'ui'])
+    expect(custom.asked.slice(2, 6)).toEqual(['authKit', 'stack', 'design', 'ui'])
   })
 
   it('is never asked for an API-only project', async () => {
@@ -158,8 +159,10 @@ describe('review screen', () => {
     const given = {
       name: 'my-app',
       mode: 'recommended',
+      authKit: 'full',
       stack: 'full',
-      auth: 'none',
+      auth: 'email',
+      teams: false,
       database: 'sqlite',
       docker: false,
       agents: false,

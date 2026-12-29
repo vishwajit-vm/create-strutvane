@@ -476,6 +476,48 @@ describe('real end-to-end run (SQLite, no Docker)', () => {
   })
 })
 
+// RFC-0030: the default run above is the full kit. These two are the other ends: no auth package
+// at all, and the sign-in backend without screens.
+describe.each([
+  { kit: 'none', auth: false, ui: false, migrations: 3 },
+  { kit: 'headless', auth: true, ui: false, migrations: 5 },
+] as const)(
+  'real run with --auth-kit $kit (SQLite, no Docker)',
+  ({ kit, auth, ui, migrations }) => {
+    it('creates, installs, migrates and seeds with only what the kit needs', () => {
+      const root = tempFolder(`cs-e2e-kit-${kit}-`)
+      const gitConfig = join(root, 'gitconfig')
+      writeFileSync(gitConfig, '[commit]\n\tgpgsign = false\n')
+      const directory = join(root, 'acme-kit')
+      const result = run(
+        process.execPath,
+        [CLI, 'acme-kit', '--yes', '--db', 'sqlite', '--auth-kit', kit, '--no-git'],
+        root,
+        cleanEnvironment(gitConfig),
+      )
+      expect(result.code, result.output).toBe(0)
+      expect(result.output).toMatch(
+        new RegExp(`Migrations run \\(${migrations} new, ${migrations} total\\)`),
+      )
+      const modules = join(directory, 'node_modules', '@strutvane')
+      expect(existsSync(join(modules, 'auth', 'package.json'))).toBe(auth)
+      expect(existsSync(join(modules, 'ui', 'package.json'))).toBe(ui)
+      expect(existsSync(join(directory, 'config', 'auth.ts'))).toBe(auth)
+      for (const file of AUTH_MIGRATION_FILES)
+        expect(existsSync(join(directory, 'database', 'migrations', file)), file).toBe(auth)
+      expect(result.output.includes('admin@acme-kit.test')).toBe(auth)
+      const manifest = JSON.parse(readFileSync(join(directory, 'strutvane.json'), 'utf8')) as {
+        answers: { authKit?: string }
+      }
+      expect(manifest.answers.authKit).toBe(kit)
+      if (auth)
+        expect(readFileSync(join(directory, 'config', 'auth.ts'), 'utf8')).toContain(
+          `// Auth kit: ${kit}.`,
+        )
+    })
+  },
+)
+
 describe('real run with Docker missing (CI mode)', () => {
   it('exits 2 with a friendly message, keeps the project, and leaves the rest for npm run setup', () => {
     const root = tempFolder('cs-nodocker-')

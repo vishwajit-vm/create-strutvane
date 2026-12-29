@@ -1,95 +1,92 @@
-# fix/test-cleanup: the test suite leaves nothing behind (2026-12-15)
+# feat/auth-choice: choose an auth kit when creating an app
 
-Branch off `origin/main` 3340c9c. Test-only change (test/** and vitest.config.ts), so no
-changeset. Why: on the lead's computer the suite had left thousands of `cs-*`/`s13*` folders in
-%TEMP% and Docker volumes from removed database containers.
+Branch off `origin/main` 60b08dc. Asked by the project lead on 2026-12-27 ("DO IT"; scope widened
+the same day to five kits). Design source: hub RFC "Optional auth and account recovery"
+(`rfc/auth-optional-recovery`). Other agents own `fix/setup-failures-25`,
+`fix/framework-058-codes-28` and `feat/strata-default`: this branch stays merge-friendly with them
+(new code in new files, small edits elsewhere).
 
-## Done
-- `test/support/run-hygiene.ts` (first `globalSetup`): each run gets its own temp root
-  (`cs-run-XXXXXX`), `TMPDIR`/`TMP`/`TEMP` point at it before workers start, teardown removes it
-  and FAILS the run if a test left anything inside (CI-checkable guard). Roots of killed runs are
-  swept by the next run (owner pid gone). `onProcessExit()` = sync last-resort cleanup on exit and
-  SIGINT/SIGTERM/SIGHUP. Tests: `test/run-hygiene.test.ts`.
-- `test/support/docker-hygiene.ts`: `docker rm -fv`, labels `strutvane.test.suite=create-strutvane`
-  + `strutvane.test.pid`, `trackContainer`, `sweepStaleContainers` (only this suite's label, only
-  dead pids). Tests: `test/docker-hygiene.test.ts`.
-- `test/helpers/fakes.ts` `tempFolder()` registers every folder and removes it in a file-level
-  `afterAll` (default prefix `cs-`, was `s13-`).
-- `docker.e2e.test.ts`: **bug found** — cleanup ran `compose -p <folder name> down -v`, but the
-  installer names the Compose project `<folder name>-<random>` (`COMPOSE_PROJECT_NAME` in `.env`),
-  so every Docker-mode run left its whole stack (app, db, mailpit + volumes) running. Now the
-  name is read from `.env`. Compose projects `down -v` also on interrupt; production container
-  `rm -fv` + label + tracked; built image removed also on interrupt; start-up sweep.
-- `own-server.e2e.test.ts`: containers labelled, tracked, `rm -fv`, start-up sweep.
-- Folders made while collecting a suite that may be fully skipped (no hooks run then) are now
-  made lazily: `auth-features.e2e` root (beforeAll), `own-server.e2e` local packages (first use).
-- All test names/prefixes moved from `s13-`/`s13own-` to `cs-`/`cs-own-` (one repo prefix).
+## Goal
+`--auth-kit none|api|headless|basic|full` (and the question "Which auth kit?"):
 
-## How to verify
-`npm ci && npm run ci` — must exit 0; afterwards `ls $TEMP | grep '^cs-'` shows nothing new, and
-no container labelled `strutvane.test.suite=create-strutvane` remains.
+| kit | Laravel analogue | @strutvane/auth | admin screens |
+|---|---|---|---|
+| `none` | (no starter kit) | no | no |
+| `api` | Sanctum | yes: tokens + SPA session | no |
+| `headless` | Fortify | yes: sign-in routes, reset, verify, 2FA | no |
+| `basic` | Breeze | yes: sign-in, register, reset, verify | yes |
+| `full` (default, Recommended) | Jetstream | yes: today's defaults | yes |
 
-## Not done / next
-- The same guard lives in the other repos as a hand-synced copy; strutvane-tooling could own it.
+## Code map: every place that assumes auth is present (on origin/main 60b08dc)
 
-## 2026-12-28: merged `origin/main` efa03f0 (0.5.5 → issue #26 stack cleanup, #28 codes, dependabot)
-- `main` already removes docker.e2e's stacks, containers, volumes, networks and images by label (issue #26:
-  `test/global-setup.ts`, `helpers/test-stacks*.ts`). `test/docker.e2e.test.ts` now takes main's version; this branch's
-  `support/docker-hygiene.ts` stays for `own-server.e2e.test.ts` (not covered by #26). The production container is
-  removed with `rm -fv` (its anonymous volume).
-- `vitest.config.ts`: `globalSetup: ['test/support/run-hygiene.ts', 'test/global-setup.ts']` (order matters).
-  `test/global-setup.ts` reads the runs root at setup time (`join(tmpdir(), 'create-strutvane-e2e')`), because
-  Vitest imports every global setup before running any, and removes the emptied runs root at teardown, so
-  run-hygiene doesn't report it as a leak.
-- Two leaks in main's new tests that run-hygiene caught (the first full gate after the merge failed on them, the second
-  is green): the label hook's override folder (`helpers/test-stacks.ts` `LABELS_FOLDER`, now removed by the global
-  teardown) and `stack-cleanup.e2e.test.ts`'s `strut-foreign-*` parent folder. `test-stacks.test.ts` uses `tempFolder`.
-- Local gate after the merge (2026-12-28, Docker on): 48 files passed / 2 skipped, 876 tests passed / 9 skipped,
-  coverage 94.57/88.7/95.4/95.34, build OK; no container, volume or image left by the run.
+### Installer (`src/`)
+- `question-registry.ts` row 5 `auth` (`--sign-in email|magic-link|none`): `none` is `notYet`
+  (`NO_SIGN_IN_PLAN`, acceptance B-20). Rows 6–11 (`security`, `social`, `apiAccess`, `roles`,
+  `teams`) use `when: hasSignIn`; row 8 `sso` uses `teamsOf`. Rows 2–4 (`stack`, `design`, `ui`)
+  decide the admin screens; `ui: blank` renders the same `StrutvaneApp` as `admin` (skeleton has
+  no blank variant), so "no admin screens" means "no UI" (`stack: api`).
+- `options.ts`: `DEFAULTS` (auth `email`, security `2fa`+`verification`, apiAccess `tokens`,
+  teams `false`), `authOf`/`hasSignIn`/`hasPasswords`/`teamsOf`/`stackOf`/`hasUi`;
+  `resolveOptions` rules: `signInList`, `resolveApiAccess` (no sign-in forces `tokens`),
+  `resolveAdminEmail`, roles/teams refusals that say "use --sign-in email".
+- `args.ts` `RENAMED_FLAGS`: old `--auth` maps to `--sign-in` (decision #120). npm 11.19 drops
+  `--auth <x>` before `--` silently (re-checked 2026-12-27: "invalid config auth-type"), so the
+  kit flag cannot be `--auth` alone.
+- `swallowed-flags.ts`: watches every registry flag under `npm_config_<flag>`.
+- `templates/project.ts`: `packagesFor` (registry `packages`), `signInSection` (README).
+- `templates/app-files.ts`: `configAuth` (features from answers), `apiConfigComment` +
+  `config/api.ts` (`requireToken: auth === 'none'`), `config/permissions.ts` (with roles),
+  `databaseSeeder` (AdminSeeder with sign-in), `ADMIN_SEEDER`.
+- `templates/auth-roles.ts`: role map (throws without roles).
+- `templates/env.ts` `auth()`: `SEED_ADMIN_EMAIL` with sign-in.
+- `steps/migrate.ts`: `node strut auth:migration` with sign-in; admin password shown once.
+- `finish.ts` `readyLines`/`tokenLine`/`passwordLine`: admin, password, token lines; "no sign-in"
+  line says "every request needs an API token (no command creates one yet)".
+- `main.ts`: typed admin password check.
+- `version.ts` `CORE_TRAIN`/`CORE_RANGES`/`AUTH_RANGE`, `catalogue.ts`: auth is core train
+  (always available), never an extra.
+- `skeleton/app.ts` `skeletonAnswers`: passes `auth` (sign-in mode) to the skeleton.
 
----
+### Skeleton (`strutvane-skeleton`, vendored in `skeleton/`)
+Already renders `auth: none` (no `config/auth.ts`, no auth provider, mailer or seeder, no
+`@strutvane/auth` dependency). `ui` and `auth` are independent: `ui: admin` + `auth: none` renders
+an admin UI whose sign-in calls go nowhere. No change needed for the kits if the installer never
+combines a UI with "no sign-in" (see the guard below).
 
-# fix/framework-058-codes-28: framework 0.5.8's connection codes (issue #28)
+### Framework / ui (admin serving)
+- `framework src/runtime/server.ts` `startApplication`: serves `dist/web` when it holds an
+  `index.html` (`node strut start`) or Vite (`dev`); `checkServeGuards` runs after boot, before
+  the port opens. Nothing checks that sign-in exists. The data API stays deny-by-default
+  (policies, actor `null` without auth), but the UI shell is served to anyone.
+- `@strutvane/ui` always calls auth's endpoints (`core/session-client.ts`, `react/SignIn.tsx`).
+- Auth identifies callers through an `HTTP_HOOKS.request` handler; there is no container token
+  that says "sign-in is installed".
 
-Stacked on `fix/setup-failures-25` (#25, PR #29): merge #29 first, then this branch's PR. Patch
-changeset `.changeset/framework-058-codes.md` (no `changeset version`: the coordinator versions and
-merges).
+## Status (2026-12-28)
+- [x] RFC-0030 read (hub#78, branch `rfc/auth-optional-recovery`) and followed, with the differences below
+- [x] installer kits: `src/auth-kits.ts` (the one kit table), `src/auth-kit-features.ts` (adapter), question `authKit`, `--auth-kit`, `--auth <kit>` (after `--`), `config/auth.ts` from the kit switches, none kit without auth
+- [x] tests: `test/auth-kits.test.ts` (every kit: packages, files, migrate steps, Ready box, README, flags, refusals, resume of old projects)
+- [x] existing tests updated; e2e for --auth-kit none and headless (test/e2e.test.ts; full is the default run). Local runs under the CPU cap: every non-e2e file green across runs (last full pass 825/856 before the final fixes, then the 7 failing files 351/353 + design 18/18), kit e2e 2/2. Full verification: GitHub CI
+- [x] security review: teams switch now follows the answer, kit default from stored answers; a "none allows all in local" finding applies only to the v1 createHttpApp path (generated apps use the v2 Application, where generated resources refuse without a provider)
+- [x] auth 0.5.7 published (npm `latest`, gitHead 2ca1122, Release v0.5.7). 2026-12-28: merged origin/main
+  (de57f79: test hygiene, framework 0.5.8 codes, Biome 2.6.12; only NEXT.md conflicted, this
+  branch's kept), `AUTH_RANGE` and `MINIMUM_VERSIONS` auth raised to `^0.5.7`/`0.5.7`,
+  `@strutvane/auth` 0.5.7 pinned as a devDependency (its framework peer brings three esbuild
+  install scripts, approved in `allowScripts` like ui/auth/charts), contract test
+  `test/auth-kit-contract.test.ts` (keys, kit names, default, every kit × answer, screens, marker
+  line in the published `dist/commands.mjs`), `auth:recover` added to the command fixture (published,
+  not printed yet), changeset moved to patch (0.5 line convention), README no longer claims the
+  unreleased framework guard. PR marked ready.
+- [ ] follow-ups: print `node strut auth:recover` in the Ready box / README (RFC-0030 §5) now that
+  it is published; the framework guard (framework#73) once released
+- framework guard: separate PR, framework `feat/admin-requires-auth`
 
-## Why
-Framework 0.5.8 gives an unreachable database and a refused login their own codes
-(`database_unreachable`, `database_login_failed`, exit 5) with `data.keys`, and
-`database_permission_denied` gains `data.grants` / `data.grantsFor`. A refused login's message now
-shows only the driver's code ("driver message not shown"), so reading the driver's words alone
-misses PostgreSQL 28000 and MySQL/MariaDB 1698.
+## Adapter and its contract test (done 2026-12-28)
+`src/auth-kit-features.ts` mirrors auth#45 (`feat/auth-kits` 1497afa, `src/kits.ts`): `kitFeatures(kit, {registration, teams, method})` and the marker line. The installer may not import auth at run time (B8), so the adapter stays; `test/auth-kit-contract.test.ts` compares it with the published `@strutvane/auth/kits` (devDependency, pinned 0.5.7), and `AUTH_RANGE` is `^0.5.7` (passkeys on in `full` needs auth's `passkeysFromAppUrl`).
 
-## Done
-- `command-failure.ts`: `database_unreachable` → unreachable, `database_login_failed` → login
-  refused, read by code first (a Map, so no prototype keys); 0.5.8's human output counts by the
-  catalog's message shapes only with a hint; `keys` from `data.keys` (envelope only).
-- `own-server-check.ts`: `connectionProblem` reads the two codes first; `FrameworkDenial.grantsFor`
-  (only when the shown statements are the framework's own `data.grants`).
-- `database-rights.ts`: the GRANT intro says "for the app's own login (DB_USERNAME)" or "for the
-  migrations' login (DB_MIGRATION_USERNAME)".
-- `migrate.ts` / `database.ts`: the framework's keys and fix (without its "then run the command
-  again"; setup says how to go on).
-- Fixtures, all CAPTURED (`test/fixtures/framework-058-output.ts`):
-  - 2026-12-23, no server needed: unreachable on MySQL, MariaDB, PostgreSQL, an unopenable SQLite
-    file, an unresolvable host;
-  - 2026-12-27, throw-away mysql:8.4 (8.4.13), mariadb:11.4 (11.4.14), postgres:18-alpine (18.7),
-    removed afterwards, app generated by this installer with framework 0.5.8 + auth 0.5.6 from npm:
-    PostgreSQL 28P01 and 28000 (a `reject` line in pg_hba.conf), MySQL 1045 and 1044 (grants for
-    the app's login), MariaDB 1698 (root limited to the socket), PostgreSQL schema CREATE (grants
-    for the migrations' login). These replace the fixtures DERIVED from the framework source on
-    2026-12-23; they matched except MariaDB 1698, printed as
-    `ER_ACCESS_DENIED_NO_PASSWORD_ERROR (errno 1698)`. `framework-058-derived.ts` is deleted.
-- Tests: `test/command-failure-058.test.ts`.
-
-## Not done
-- Raising `FRAMEWORK_RANGE` / `MINIMUM_VERSIONS` to 0.5.8 (touches the 0.5.5 acceptance pins and the
-  env-key fixtures); the classifier reads 0.5.6 to 0.5.8 output either way.
-
-## How to verify
-`npm ci && npm run ci`. Just these: `npx vitest run test/command-failure*.test.ts`.
-
-## Gate
-See the PR and the last commit on this branch.
+## Where this differs from RFC-0030
+1. `--auth` is swallowed by npm before `--` (npm 11.19, decision #120), so the primary flag is `--auth-kit`; `--auth <kit>` works after `--` or with npx/node, with a rename notice.
+2. §3.1 allows `none` + the admin UI after a confirmation: refused here (ui has no auth detection yet, rollout step 5); the none kit is API-only.
+3. §3.2 `install:auth` on a none app also needs `config/auth.ts` registered in `config/index.ts` (auth's `assertAuthConfigLoaded`): the README of a none app says so; auth should do it itself.
+4. The full kit now turns on passkeys and browser sessions (auth's preset), which changes today's default.
+5. `auth:recover` is not printed anywhere yet: it is not published, and `test/printed-commands.test.ts` refuses unknown commands.

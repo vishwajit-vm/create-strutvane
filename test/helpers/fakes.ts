@@ -22,6 +22,7 @@ export type Script = object
  */
 export const RECOMMENDED_ANSWERS: Readonly<Record<string, unknown>> = Object.freeze({
   mode: 'recommended',
+  authKit: 'full',
   stack: 'full',
   design: 'crisp',
   auth: 'email',
@@ -309,4 +310,27 @@ export function fakeEnvironment(
     ...overrides,
   }
   return { environment, output: () => output }
+}
+
+/**
+ * The data of a generated `config/auth.ts`. The file is JSON after `export default`, except the
+ * `features` block, which auth's `node strut auth:kit` edits in place: a marker comment and one
+ * unquoted `key: true|false,` line per switch (auth `src/kit-source.ts`). This turns that block
+ * back into JSON; anything else in it fails the parse, so a format change is noticed.
+ */
+export function authConfigData(source: string): Record<string, unknown> {
+  const body = source.replace(/^[\s\S]*?export default /, '')
+  const block =
+    /^ {2}features: \{\n {4}\/\/ Auth kit: [^\n]*\n((?: {4}[a-zA-Z]+: (?:true|false),\n)+) {2}\},\n/m
+  const match = block.exec(body)
+  if (match === null) throw new Error('config/auth.ts has no auth kit features block')
+  const switches = (match[1] ?? '')
+    .trim()
+    .split('\n')
+    .map((line) => line.trim().replace(/^([a-zA-Z]+): (true|false),$/, '"$1": $2'))
+    .join(', ')
+  return JSON.parse(body.replace(block, `  "features": { ${switches} },\n`)) as Record<
+    string,
+    unknown
+  >
 }

@@ -13,7 +13,7 @@
 </div>
 
 > [!NOTE]
-> **0.5, on the 0.5 core train.** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). It releases in lockstep with the core train (framework, auth, ui and the designs, decision #128), and the apps it creates depend on `@strutvane/framework` `^0.5.7` and `@strutvane/auth` `^0.5.4` (the newest on npm when this installer was released), with `@strutvane/ui` and the chosen design at `^0.5.0`. Releases before 1.0 are plain 0.x versions published under the `latest` dist-tag (decisions #131, #137), so `@latest` installs the newest one. If a package the app needs cannot be installed, the install step stops with the reason and `npm run setup` finishes later.
+> **0.5, on the 0.5 core train.** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). It releases in lockstep with the core train (framework, auth, ui and the designs, decision #128), and the apps it creates depend on `@strutvane/framework` `^0.5.7` and, with sign-in, `@strutvane/auth` `^0.5.7` (the first auth with the kits below), with `@strutvane/ui` and the chosen design at `^0.5.0`. Releases before 1.0 are plain 0.x versions published under the `latest` dist-tag (decisions #131, #137), so `@latest` installs the newest one. If a package the app needs cannot be installed, the install step stops with the reason and `npm run setup` finishes later.
 
 ## Quick start
 
@@ -36,7 +36,17 @@ npx create-strutvane@latest acme --db sqlite --yes            # npx needs no "--
 
 To create the app in the folder you are in, give `.` as the name (`npm create strutvane@latest .`): the folder must be empty or hold only `.git`, and its name becomes the project name. A flag that takes one value may be given once (`--db sqlite --db postgres` is refused, never "last one wins").
 
-"No sign-in" (`--sign-in none`) is not offered yet: such an app must require API tokens, and without `@strutvane/auth` nothing can create one, so every request would be refused. It returns once `@strutvane/auth` has a token-only mode with a command that creates the first token. For an API that other programs call today, use `--stack api --sign-in email`: public registration stays off, and each user creates personal access tokens.
+**Auth kits** (`--auth-kit`, hub RFC-0030): pick only the auth you need. `full` is the default.
+
+| Kit | What you get | Like |
+|---|---|---|
+| `none` | No `@strutvane/auth`, no accounts, no admin, API only. The generated model APIs refuse every request until you add sign-in (`npm install @strutvane/auth`, then `node strut install:auth`) | — |
+| `api` | Password sign-in, API tokens and SPA sessions; no screens | Sanctum |
+| `headless` | The sign-in backend (password or magic link, reset, verification, 2FA); no screens | Fortify |
+| `basic` | Sign-in, reset and verification with simple screens | Breeze |
+| `full` | Basic plus 2FA, passkeys, API tokens and teams | Jetstream |
+
+`config/auth.ts` is written from the kit's switches; every switch stays yours to change, and the Custom questions (security, API access, teams) still change a kit. `api`, `headless` and `none` have no admin screens, so `--stack full` and `--design` are refused with them. The installer never creates an admin without sign-in; a framework guard that also stops such an app from booting outside local development is proposed (strutvane-framework#73) and not released yet. npm keeps `--auth` for itself before `--`, so `--auth-kit` is the flag; `--auth <kit>` works after `--` or with npx. `--sign-in none` is now `--auth-kit none`.
 
 Every command the installer prints names `@latest`, the only dist-tag npm has for it. `npm create` needs `--` before flags. Without it, npm swallows some of them; the installer notices the traces npm leaves and prints the exact command to run instead. `--help` lists every flag.
 
@@ -62,7 +72,7 @@ Progress is saved after every step. If one fails, it explains why in plain words
 | `strut.js` | `node strut <command>`, the project CLI. It runs the framework's `strutvane` program, forwards into the app container in Docker mode, and handles `setup`, `services:*`, `db:shell` and the `npm`/`npx`/`node`/`shell` pass-throughs |
 | `strutvane.json` | Every answer (never a secret), committed. `npm run setup` sets up a fresh clone from it (with the exact installer version it records, fetched by `npm pack` so the `.npmrc` exemption applies), and `node strut install:<name>` reads it |
 | `.strutvane/local/` | Machine-local state, git-ignored: setup progress, logs, a per-computer Docker override (`env.json`). The rest of `.strutvane/` is generated and committed |
-| `config/auth.ts` | The sign-in features you picked (`password`, `emailLink`, `registration`, `emailVerification`, `passwordReset`, `passwordConfirmation`, `twoFactor`, `passkeys`, `apiTokens`, `teams`, `impersonation`), and `passwords.rejectCommon: true` (common passwords are refused, decision #142; `false` turns it off). Not env keys |
+| `config/auth.ts` | The sign-in features you picked (the kit's switches: `password`, `registration`, `emailVerification`, `passwordConfirmation`, `twoFactor`, `passkeys`, `emailLink`, `apiTokens`, `teams`, `impersonation`, `browserSessions`, `screens`; the first line names the kit for `node strut auth:kit`), and `passwords.rejectCommon: true` (common passwords are refused, decision #142; `false` turns it off). Not env keys. Not written for the `none` kit |
 | `.env`, `.env.example` | The skeleton's `.env.example` lists every key the config files read, production-safe and without secrets; `.env` gets this machine's values (`APP_ENV=local`, `APP_DEBUG=true`, `LOG_LEVEL=debug`, ports, secrets). Logging channels come from `LOG_CHANNEL`, `LOG_STACK`, `LOG_LEVEL` (ADR-0022). `CACHE_STORE` and `QUEUE_CONNECTION` follow the cache answer that `strutvane.json` records (`database`: the database store and queue) |
 | `database/seeders/admin.seeder.ts` | With sign-in: the first admin through `@strutvane/auth`'s `createFirstAdmin()`. Seeding again keeps an existing admin (`first_admin_exists`); a password auth generates on a manual run is printed once |
 | `Dockerfile`, `.dockerignore` | Only with `--deploy docker` (ADR-0021): multi-stage, non-root, no secrets, runs `node strut start` from the sources, `HEALTHCHECK` on `/up`, logs as JSON to stderr |
@@ -93,7 +103,7 @@ v1 (the `0.1.0` pre-release with presets) and v2 have nothing in common but the 
 |---|---|
 | A pre-release dist-tag, another package manager by default | `npm create strutvane@latest`, npm only |
 | `--preset full\|api\|ui` | `--stack full\|api` (a UI-only preset is gone: the UI ships with the full app) |
-| `--auth email,google` | `--sign-in email\|magic-link`, `--security`, `--social` |
+| `--auth email,google` | `--auth-kit none\|api\|headless\|basic\|full`, `--sign-in email\|magic-link`, `--security`, `--social` |
 | `--tenancy` | `--teams` (`--tenant switcher\|subdomain`) |
 | `--docker=commit` | `--docker` (local stack, git-ignored), `--deploy docker` and `--dev-container` (committed, ADR-0021) |
 | `--dry-run` | Gone: the review screen shows every answer before anything is written |

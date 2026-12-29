@@ -10,7 +10,7 @@
  * @module
  */
 import { type ParseArgsOptionsConfig, parseArgs } from 'node:util'
-import type { Answers } from './options.ts'
+import type { AnswerKey, Answers } from './options.ts'
 import { availabilityProblems, QUESTION_GROUPS, QUESTIONS } from './question-registry.ts'
 import { DIST_TAG } from './version.ts'
 
@@ -42,13 +42,28 @@ export interface ParsedArgs {
 
 /**
  * Flags renamed because npm swallows the old names without a trace when they come before "--"
- * (verified with npm 11.19.0: `--auth` becomes npm's own `--auth-type`, `--ci` its `--cidr`).
+ * (verified with npm 11.19.0: `--auth` becomes npm's own `--auth-type`, `--ci` its `--cidr`;
+ * re-checked 2026-12-27: `--auth none` only warns "invalid config auth-type").
  * The old names still work after "--" (and with npx), with a one-line hint (decision #120).
+ *
+ * `--auth` also takes an auth kit (RFC-0030 §3.1): a value the `kit` question accepts goes there
+ * (`--auth none` is the `none` kit, no sign-in at all), anything else to `question`
+ * (`--auth email` is the sign-in method under the default kit).
  */
-export const RENAMED_FLAGS = [
-  { old: 'auth', now: 'sign-in', question: 'auth' },
+export const RENAMED_FLAGS: readonly {
+  readonly old: string
+  readonly now: string
+  readonly question: AnswerKey
+  readonly kit?: { readonly now: string; readonly question: AnswerKey }
+}[] = [
+  {
+    old: 'auth',
+    now: 'sign-in',
+    question: 'auth',
+    kit: { now: 'auth-kit', question: 'authKit' },
+  },
   { old: 'ci', now: 'ci-workflow', question: 'ci' },
-] as const
+]
 
 /** The command line could not be understood. `problems` are full sentences for the user. */
 export class ArgsError extends Error {
@@ -119,15 +134,16 @@ export function parseCommandLine(argv: readonly string[]): ParsedArgs {
   for (const renamed of RENAMED_FLAGS) {
     const raw = values[renamed.old]
     if (raw === undefined) continue
-    const question = QUESTIONS.find((candidate) => candidate.id === renamed.question)
-    if (values[renamed.now] !== undefined) {
+    const target = renamedTarget(renamed, raw)
+    const question = QUESTIONS.find((candidate) => candidate.id === target.question)
+    if (values[target.now] !== undefined) {
       problems.push(
-        `--${renamed.old} is the old name of --${renamed.now}: give only --${renamed.now}`,
+        `--${renamed.old} is the old name of --${target.now}: give only --${target.now}`,
       )
     } else if (question !== undefined) {
       answers = { ...answers, ...question.read(raw, problems) }
       notices.push(
-        `--${renamed.old} is now --${renamed.now} (the old name works only after "--"; npm swallows it otherwise).`,
+        `--${renamed.old} is now --${target.now} (the old name works only after "--"; npm swallows it otherwise).`,
       )
     }
   }
@@ -147,6 +163,22 @@ export function parseCommandLine(argv: readonly string[]): ParsedArgs {
     resumeDirectory: stringValue(values['resume']),
     notices,
   }
+}
+
+/**
+ * Where an old flag's value goes: the kit question when that question accepts the value,
+ * otherwise the renamed question.
+ */
+function renamedTarget(
+  renamed: (typeof RENAMED_FLAGS)[number],
+  raw: unknown,
+): { readonly now: string; readonly question: AnswerKey } {
+  const kit = renamed.kit
+  if (kit === undefined) return renamed
+  const question = QUESTIONS.find((candidate) => candidate.id === kit.question)
+  const probe: string[] = []
+  question?.read(raw, probe)
+  return question !== undefined && probe.length === 0 ? kit : renamed
 }
 
 const stringValue = (value: unknown): string | undefined =>

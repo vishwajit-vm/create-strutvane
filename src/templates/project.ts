@@ -21,6 +21,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { authKitSpec } from '../auth-kits.ts'
 import { catalogueRange, installerCatalogue } from '../catalogue.ts'
 import { answersOf, type ProjectOptions, SECRET_ANSWERS } from '../options.ts'
 import { projectPackages } from '../question-registry.ts'
@@ -384,7 +385,7 @@ function signInSection(options: ProjectOptions): string {
   const admin = options.adminEmail ?? ''
   const text =
     options.auth === 'none'
-      ? 'There is no sign-in. The API is still closed by default: every request needs an API token\n(no command creates one yet); a route opts out only explicitly, in `config/api.ts`.'
+      ? 'There is no sign-in (auth kit `none`: the framework only). The API is still closed by default:\nthe generated model APIs refuse every request, and each route you write decides for itself.\nTo add sign-in later: `npm install @strutvane/auth`, then `node strut install:auth`, and register\n`config/auth.ts` in `config/index.ts` as its message says.'
       : options.auth === 'magic-link'
         ? `People sign in with a single-use link sent by email (valid 15 minutes). First admin: ${admin}.`
         : `People sign in with email and password. First admin: ${admin}\n(\`node strut auth:user:password <email>\` sets a new password: it asks without echoing it, or reads\nthe variable named by \`--password-env\`; a password is never a flag).`
@@ -392,7 +393,7 @@ function signInSection(options: ProjectOptions): string {
     options.auth === 'none'
       ? ''
       : '\nThe sign-in features you picked are switched on in `config/auth.ts`.\n'
-  return `\n## Sign-in\n\n${text}\n${features}`
+  return `\n## Sign-in\n\nAuth kit: ${authKitSpec(options.authKit).short}.\n\n${text}\n${features}`
 }
 
 /** Where the deploy recipe and the opt-in container files are. */
