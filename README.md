@@ -12,6 +12,8 @@
 
 </div>
 
+**npm:** [`create-strutvane`](https://www.npmjs.com/package/create-strutvane) · **Changelog:** [CHANGELOG.md](CHANGELOG.md) · **Docs:** [strutvane-docs.vercel.app](https://strutvane-docs.vercel.app/)
+
 > [!NOTE]
 > **0.5, on the 0.5 core train.** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). It releases in lockstep with the core train (framework, auth, ui and the designs, decision #128), and the apps it creates depend on `@strutvane/framework` `^0.5.7` and `@strutvane/auth` `^0.5.4` (the newest on npm when this installer was released), with `@strutvane/ui` and the chosen design at `^0.5.0`. Releases before 1.0 are plain 0.x versions published under the `latest` dist-tag (decisions #131, #137), so `@latest` installs the newest one. If a package the app needs cannot be installed, the install step stops with the reason and `npm run setup` finishes later.
 
@@ -122,7 +124,7 @@ npm run ci          # lint, typecheck, tests with coverage (90/90/85/90), build
 node src/cli.ts my-app --db sqlite --yes     # try it from source (Node strips the types)
 ```
 
-The end-to-end suites run real npm, git and SQLite, and, when Docker is running, real MySQL 8.4, MariaDB 11 and PostgreSQL 18 containers with unique names that are removed afterwards. Because the Strutvane packages are not on npm yet, they use local stand-ins: `STRUT_LOCAL_PACKAGES=<folder>` makes the installer copy package folders (`strutvane-framework`, …) into the app instead of using the registry. It is also how the ecosystem's umbrella workspace tries an unreleased framework.
+The end-to-end suites run real npm, git and SQLite, and, when Docker is running, real MySQL 8.4, MariaDB 11 and PostgreSQL 18 containers with unique names that are removed afterwards. They can also use local stand-ins: `STRUT_LOCAL_PACKAGES=<folder>` makes the installer copy package folders (`strutvane-framework`, …) into the app instead of using the registry. It is also how the ecosystem's umbrella workspace tries an unreleased framework.
 
 ### The vendored skeleton
 
