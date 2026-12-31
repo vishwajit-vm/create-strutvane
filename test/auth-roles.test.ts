@@ -135,7 +135,7 @@ describe('config/auth.ts', () => {
     expect(config.features['registration']).toBe(false)
     expect(Object.keys(config.roles)).toEqual(['admin', 'member'])
     expectValidRoleMap(config, false)
-    expect(fileOf({}, 'config/tenancy.ts')).toContain('"enabled": false')
+    expect(fileOf({}, 'config/tenancy.ts')).toContain('  enabled: false,')
   })
 
   it('explains scopes, the platform-only admin and the owner role to the reader', () => {
