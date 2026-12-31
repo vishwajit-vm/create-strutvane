@@ -1,3 +1,26 @@
+# fix/mysql-a01: new MySQL apps install and migrate (acceptance 2026-12-29 A-01, #39)
+
+Branch off `origin/main` 58bf747. PR to `main`, not merged; merge after skeleton fix/mysql2-peer-a01.
+
+- **Driver ranges:** `DRIVERS` (src/version.ts) is `mysql2 ^3.27.0`, `pg ^8.23.1` (was exact 3.24.6 /
+  8.23.1; framework 0.5.9 peers `mysql2 >=3.27.0`). Type `DriverPackage { name, range }`.
+- **Docker MySQL TLS:** `dockerSslMode()` (src/templates/env.ts): MySQL `require`, PostgreSQL
+  `disable`, in .env and .env.example. The TSDoc gives the reasons and the rejected options
+  (public key retrieval: MITM can recover the password and security:check fails it; pinned key:
+  changes with every volume). Security review (agent, 2026-12-29): C (`require`) is the safest
+  working default; Low: a production copy with `require` is accepted where `disable` was refused.
+- **Vendored skeleton** 1134eac (skeleton fix/mysql2-peer-a01: driver ranges, daily log path
+  skeleton#26; also brings skeleton main's #21/#17 template changes since 6e60400).
+- **Tests:** `test/driver-peers.test.ts` (npm registry: written packages vs the newest core-train
+  releases' peers; fails without the registry), env-and-templates (DRIVERS equal the vendored
+  skeleton.json rules; Docker MySQL `require` in both files), generated-files.
+- **Not done (own server):** a local MySQL 8 with a `caching_sha2_password` user and the default
+  `DB_SSLMODE=prefer` (plaintext in Node) hits the same PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED; needs its
+  own issue (loopback-only DB_ALLOW_PUBLIC_KEY_RETRIEVAL in .env, never in .env.example).
+- **Verify:** `npm ci && npm run ci`; a real `--db mysql --docker` app (see the PR).
+
+---
+
 # fix/test-cleanup: the test suite leaves nothing behind (2026-12-15)
 
 Branch off `origin/main` 3340c9c. Test-only change (test/** and vitest.config.ts), so no

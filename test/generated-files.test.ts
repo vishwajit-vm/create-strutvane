@@ -91,7 +91,7 @@ describe('strutvane.json', () => {
       dependencies: Record<string, string>
     }
     // The Strutvane packages are exactly the listed ones; the rest is the skeleton's driver and
-    // its React UI stack (exact pins).
+    // its React UI stack (exact pins). The driver is a caret at the framework's peer floor (A-01).
     expect(
       Object.keys(dependencies)
         .filter((name) => name.startsWith('@strutvane/'))
@@ -100,7 +100,10 @@ describe('strutvane.json', () => {
     const others = Object.keys(dependencies).filter((name) => !name.startsWith('@strutvane/'))
     expect(others).toContain('mysql2')
     expect(others).toContain('react')
-    for (const name of others) expect(dependencies[name], name).toMatch(/^\d+\.\d+\.\d+$/)
+    for (const name of others)
+      expect(dependencies[name], name).toMatch(
+        name === 'mysql2' ? /^\^\d+\.\d+\.\d+$/ : /^\d+\.\d+\.\d+$/,
+      )
     // Catalogue packages get a caret range on their newest listed version (preview).
     expect(dependencies['@strutvane/redis']).toMatch(/^\^\d+\.\d+\.\d+$/)
   })

@@ -29,8 +29,8 @@ import {
   ABSORBED_PACKAGES,
   CORE_RANGES,
   DRIVERS,
+  type DriverPackage,
   FRAMEWORK_RANGE,
-  type PinnedPackage,
   REFUSED_INSTALL_SCRIPTS,
   VERSION,
 } from '../version.ts'
@@ -137,13 +137,13 @@ function finishSkeletonFile(
 }
 
 /**
- * The database driver dependency for these options, pinned exactly, or none for SQLite (the
+ * The database driver dependency for these options (a caret range, `DRIVERS`), or none for SQLite (the
  * framework uses Node's built-in `node:sqlite`).
  *
  * @example
- * driverDependency(options) // { name: 'mysql2', version: '3.24.6' }
+ * driverDependency(options) // { name: 'mysql2', range: '^3.27.0' }
  */
-export function driverDependency(options: ProjectOptions): PinnedPackage | undefined {
+export function driverDependency(options: ProjectOptions): DriverPackage | undefined {
   return options.database === 'sqlite' ? undefined : DRIVERS[options.database]
 }
 
@@ -206,7 +206,7 @@ export function dependencies(options: ProjectOptions): Record<string, string> {
     result[name] = rangeOf(name, options)
   }
   const driver = driverDependency(options)
-  if (driver !== undefined) result[driver.name] = driver.version
+  if (driver !== undefined) result[driver.name] = driver.range
   return result
 }
 

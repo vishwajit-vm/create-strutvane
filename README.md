@@ -59,7 +59,7 @@ Progress is saved after every step. If one fails, it explains why in plain words
 
 | File | Why |
 |---|---|
-| `package.json` | The skeleton's scripts (`npm start` is `node strut start`) with `@strutvane/framework` plus only the packages your answers bring (never `@strutvane/core`, `contracts`, `cli`, `devkit` or `logs`: they were merged into the framework); the database driver pinned exactly; `engines.node >=24.3`; `devEngines` npm `>=11.19`; scripts that all go through `node strut` |
+| `package.json` | The skeleton's scripts (`npm start` is `node strut start`) with `@strutvane/framework` plus only the packages your answers bring (never `@strutvane/core`, `contracts`, `cli`, `devkit` or `logs`: they were merged into the framework); the database driver as a caret range at the framework's peer floor (`mysql2 ^3.27.0`, `pg ^8.23.1`; the lockfile pins it); `engines.node >=24.3`; `devEngines` npm `>=11.19`; scripts that all go through `node strut` |
 | `.npmrc` | npm's supply-chain guards: `ignore-scripts`, `strict-allow-scripts` (only the `allowScripts` list may run), `min-release-age=1` (except `@strutvane/*`, `strutvane` and `create-strutvane`), `allow-git=none`, `engine-strict` |
 | `strut.js` | `node strut <command>`, the project CLI. It runs the framework's `strutvane` program, forwards into the app container in Docker mode, and handles `setup`, `services:*`, `db:shell` and the `npm`/`npx`/`node`/`shell` pass-throughs |
 | `strutvane.json` | Every answer (never a secret), committed. `npm run setup` sets up a fresh clone from it (with the exact installer version it records, fetched by `npm pack` so the `.npmrc` exemption applies), and `node strut install:<name>` reads it |

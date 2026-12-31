@@ -44,10 +44,13 @@ export default defineConfig((env) => {
     level,
     channels: {
       stack: { driver: 'stack', channels: list(env.string('LOG_STACK', 'daily')) },
-      single: { driver: 'single', path: `${path}/strutvane.log`, level },
+      // `path` is the folder and `name` the file base name: single writes storage/logs/strutvane.log,
+      // daily storage/logs/strutvane-YYYY-MM-DD.log (UTC days), like Laravel.
+      single: { driver: 'single', path, name: 'strutvane', level },
       daily: {
         driver: 'daily',
-        path: `${path}/strutvane.log`,
+        path,
+        name: 'strutvane',
         level,
         days: env.integer('LOG_DAILY_DAYS', 14),
       },
