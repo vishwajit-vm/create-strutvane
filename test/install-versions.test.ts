@@ -159,7 +159,7 @@ describe('reading what is installed', () => {
   it('checks only registry ranges that admit the minimum (a local copy or an older pin is a choice)', () => {
     const folder = project({
       dependencies: {
-        '@strutvane/framework': '^0.5.0',
+        '@strutvane/framework': '^0.5.0 || ^0.6.0',
         '@strutvane/auth': 'file:./.strutvane/local/packages/strutvane-auth',
         '@strutvane/ui': '0.4.0',
         left: '^1.0.0',
@@ -167,7 +167,7 @@ describe('reading what is installed', () => {
       devDependencies: { '@strutvane/design-crisp': '^0.5.0' },
     })
     expect(checkedPackages(folder)).toEqual([
-      { name: '@strutvane/framework', range: '^0.5.0' },
+      { name: '@strutvane/framework', range: '^0.5.0 || ^0.6.0' },
       { name: '@strutvane/design-crisp', range: '^0.5.0' },
     ])
     expect(checkedPackages(tempFolder())).toEqual([])
@@ -194,7 +194,7 @@ function hostNpm(directory: string, pinned: string, newest: string, newestAfter 
 describe('a lockfile that pins releases older than the minimum is upgraded (I-06)', () => {
   it('npm ci installs the pinned 0.5.1; setup names ^minimum, which rewrites package.json and the lockfile', async () => {
     const folder = project(
-      { dependencies: { '@strutvane/framework': '^0.5.0' } },
+      { dependencies: { '@strutvane/framework': '^0.5.0 || ^0.6.0' } },
       '{"lockfileVersion":3,"packages":{"node_modules/@strutvane/framework":{"version":"0.5.1"}}}',
     )
     const npm = hostNpm(folder, '0.5.1', FRAMEWORK_MIN)
@@ -219,7 +219,7 @@ describe('a lockfile that pins releases older than the minimum is upgraded (I-06
   })
 
   it('still too old after the update: fails, naming exactly what to delete (never "up to date")', async () => {
-    const folder = project({ dependencies: { '@strutvane/framework': '^0.5.0' } }, '{}')
+    const folder = project({ dependencies: { '@strutvane/framework': '^0.5.0 || ^0.6.0' } }, '{}')
     const npm = hostNpm(folder, '0.5.1', FRAMEWORK_MIN, false)
     const outcome = await installStep.run(context(folder, false, npm.spawn))
     expect(outcome.status).toBe('failed')
@@ -231,7 +231,7 @@ describe('a lockfile that pins releases older than the minimum is upgraded (I-06
   })
 
   it('the update itself failing is reported with npm’s own lines', async () => {
-    const folder = project({ dependencies: { '@strutvane/framework': '^0.5.0' } }, '{}')
+    const folder = project({ dependencies: { '@strutvane/framework': '^0.5.0 || ^0.6.0' } }, '{}')
     const npm = fakeSpawner((spec) => {
       if (spec.args[1] === 'ci') installAt(folder, '@strutvane/framework', '0.5.1')
       if (spec.args.some((arg) => arg.startsWith('@strutvane/framework@')))
@@ -266,7 +266,10 @@ describe('Docker mode: an old copy in the node_modules volume is moved up (I-04)
 
   it('npm said "up to date" over framework 0.5.1: setup updates it and never prints "up to date"', async () => {
     const folder = project({
-      dependencies: { '@strutvane/framework': '^0.5.0', '@strutvane/auth': '^0.5.0' },
+      dependencies: {
+        '@strutvane/framework': '^0.5.0 || ^0.6.0',
+        '@strutvane/auth': '^0.5.0 || ^0.6.0',
+      },
     })
     const docker = container('0.5.1', FRAMEWORK_MIN)
     const outcome = await installStep.run(context(folder, true, docker.spawn))
@@ -284,7 +287,7 @@ describe('Docker mode: an old copy in the node_modules volume is moved up (I-04)
   })
 
   it('still old: fails and names the Docker volume to delete', async () => {
-    const folder = project({ dependencies: { '@strutvane/framework': '^0.5.0' } })
+    const folder = project({ dependencies: { '@strutvane/framework': '^0.5.0 || ^0.6.0' } })
     writeFileSync(join(folder, '.env'), 'COMPOSE_PROJECT_NAME=acme-2\n')
     const outcome = await installStep.run(context(folder, true, container('0.5.1', '0.5.1').spawn))
     expect(outcome.status).toBe('failed')
@@ -295,7 +298,7 @@ describe('Docker mode: an old copy in the node_modules volume is moved up (I-04)
   })
 
   it('a probe without an answer changes nothing (npm said it worked; later steps report a real gap)', async () => {
-    const folder = project({ dependencies: { '@strutvane/framework': '^0.5.0' } })
+    const folder = project({ dependencies: { '@strutvane/framework': '^0.5.0 || ^0.6.0' } })
     const docker = fakeSpawner((spec) =>
       insideApp(spec)?.[1] === '-e' ? { code: 1, output: 'container not running' } : undefined,
     )
@@ -465,7 +468,7 @@ describe('a recorded install or migrate is checked on npm run setup, not trusted
   })
 
   it('an old copy found on resume counts as not installed', async () => {
-    const folder = project({ dependencies: { '@strutvane/framework': '^0.5.0' } })
+    const folder = project({ dependencies: { '@strutvane/framework': '^0.5.0 || ^0.6.0' } })
     installAt(folder, '@strutvane/framework', '0.5.1')
     const reason = await installStillThere(context(folder, false, fakeSpawner().spawn))
     expect(reason).toMatch(/older than this installer needs \(@strutvane\/framework 0\.5\.1/)
