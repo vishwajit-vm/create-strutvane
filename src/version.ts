@@ -159,13 +159,31 @@ export const REFUSED_INSTALL_SCRIPTS: Readonly<Record<string, false>> = Object.f
   fsevents: false,
 })
 
+/** A database driver and the range written for it. */
+export interface DriverPackage {
+  readonly name: string
+  readonly range: string
+}
+
 /**
- * Database drivers, pinned exactly (versions at least three days old when chosen). SQLite needs
- * none: the framework uses Node's built-in `node:sqlite`.
+ * Database drivers, as a caret range whose floor satisfies the framework's peer range. SQLite
+ * needs none: the framework uses Node's built-in `node:sqlite`.
+ *
+ * Why a range, not an exact pin (acceptance 2026-12-29 A-01): the drivers are peers of
+ * `@strutvane/framework`, which raises their floor for security advisories in a patch release.
+ * Framework 0.5.9 asks for `mysql2 >=3.27.0`; the exact `3.24.6` written here made `npm install`
+ * of every new MySQL app fail with ERESOLVE, since `^0.5.7` resolves to 0.5.9. A caret at the
+ * peer's floor lets npm satisfy both. The app's lockfile still pins the installed version, and
+ * its `.npmrc` (`min-release-age=1`) still holds a brand-new release back a day.
+ * `test/driver-peers.test.ts` checks these against the published framework's peers, and must
+ * agree with the vendored skeleton's ranges (`test/env-and-templates.test.ts`).
+ *
+ * @example
+ * DRIVERS.mysql // { name: 'mysql2', range: '^3.27.0' }
  */
-export const DRIVERS: Readonly<Record<'mysql' | 'postgres', PinnedPackage>> = Object.freeze({
-  mysql: Object.freeze({ name: 'mysql2', version: '3.24.6' }),
-  postgres: Object.freeze({ name: 'pg', version: '8.23.1' }),
+export const DRIVERS: Readonly<Record<'mysql' | 'postgres', DriverPackage>> = Object.freeze({
+  mysql: Object.freeze({ name: 'mysql2', range: '^3.27.0' }),
+  postgres: Object.freeze({ name: 'pg', range: '^8.23.1' }),
 })
 
 /** The test runner generated apps use (Vitest, decision #76), pinned exactly. */
