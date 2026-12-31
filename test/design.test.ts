@@ -194,8 +194,11 @@ describe('generated files per design', () => {
 
       const config = file(project, 'config/ui.ts')
       expect(config).toContain(`design: '${design}',`)
-      // From the skeleton template: names every design, so the hint never goes stale.
-      expect(config).toContain(`node strut design:use <${DESIGN_NAMES.join('|')}>`)
+      // From the skeleton template: names every design the skeleton knows, so the hint never goes
+      // stale. The skeleton may know more designs than the installer offers (it lists strata before
+      // the installer makes Strata a choice, create-strutvane#33), so check each offered one is named.
+      const hint = /node strut design:use <([a-z|]+)>/.exec(config)?.[1]?.split('|') ?? []
+      for (const name of DESIGN_NAMES) expect(hint).toContain(name)
       expect(config).toContain(packageName)
       expect(other).toBeDefined()
       expect(config).toContain('resources/ui/theme.css')

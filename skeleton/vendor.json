@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/vishwajit-vm/strutvane-skeleton",
-  "ref": "1134eac7d769a4a8bc12e95fa4b39479e4dcb3be",
-  "commit": "1134eac7d769a4a8bc12e95fa4b39479e4dcb3be",
+  "ref": "5df9f92b8b08f6891adb30b787ea3d04c3a4939d",
+  "commit": "5df9f92b8b08f6891adb30b787ea3d04c3a4939d",
   "files": [
     {
       "path": "LICENSE",
@@ -11,7 +11,7 @@
     {
       "path": "skeleton.json",
       "stored": "skeleton.json",
-      "blob": "c43f9aa388d28e3ba41d09f4d802c026a4f56b7e"
+      "blob": "b6170a625c9446de4bc4e417f35c83fde7e3921a"
     },
     {
       "path": "src/manifest.ts",
@@ -236,7 +236,7 @@
     {
       "path": "template/config/ui.ts",
       "stored": "template/config/ui.ts",
-      "blob": "dcd3330bc688be1c6861eaa48d762f642c6fabc0"
+      "blob": "69d5a1337e1de28de8f19f52fe897df0c1832236"
     },
     {
       "path": "template/database/.gitignore",
@@ -266,7 +266,7 @@
     {
       "path": "template/package.json",
       "stored": "template/package.json",
-      "blob": "370cbc84ba02e5fa54e0e7e66b17061bccb2b2c0"
+      "blob": "547223b65bcdb9e9f4a32372397abbeaf67bcf82"
     },
     {
       "path": "template/public/robots.txt",
