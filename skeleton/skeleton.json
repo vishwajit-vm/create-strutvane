@@ -20,8 +20,8 @@
     "design": {
       "description": "The look of the UI (question 3; ignored when ui is none).",
       "type": "enum",
-      "values": ["crisp", "vivid"],
-      "default": "crisp",
+      "values": ["strata", "crisp", "vivid"],
+      "default": "strata",
       "installerOption": "options.design"
     },
     "auth": {
@@ -113,7 +113,11 @@
     "DESIGN_PACKAGE": {
       "description": "The design's npm package.",
       "from": "design",
-      "map": { "crisp": "@strutvane/design-crisp", "vivid": "@strutvane/design-vivid" }
+      "map": {
+        "strata": "@strutvane/design-strata",
+        "crisp": "@strutvane/design-crisp",
+        "vivid": "@strutvane/design-vivid"
+      }
     }
   },
   "files": [
@@ -280,7 +284,12 @@
         "value": "^0.5.4",
         "when": { "auth": { "not": ["none"] } }
       },
-      { "name": "@strutvane/ui", "value": "^0.5.0", "when": { "ui": { "not": ["none"] } } },
+      { "name": "@strutvane/ui", "value": "^0.5.2", "when": { "ui": { "not": ["none"] } } },
+      {
+        "name": "@strutvane/design-strata",
+        "value": "^0.5.0",
+        "when": { "ui": { "not": ["none"] }, "design": { "is": ["strata"] } }
+      },
       {
         "name": "@strutvane/design-crisp",
         "value": "^0.5.0",

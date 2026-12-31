@@ -2,7 +2,7 @@
 // package {{DESIGN_PACKAGE}} gives them their colours, fonts, layout shell and component styles.
 //
 // Switch design later with one command (it swaps the package and updates this file):
-//   node strut design:use <crisp|vivid>
+//   node strut design:use <strata|crisp|vivid>
 //
 // Your own brand colour, font or corner radius? Do not edit the design package: put overrides in
 // resources/ui/theme.css. That file is yours, so it stays when you switch or upgrade the design.
