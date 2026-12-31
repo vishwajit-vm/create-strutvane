@@ -253,8 +253,14 @@ const ROLES_COMMENT_TEAMS = `${ROLES_COMMENT_COMMON}// Teams are on: "admin" is 
  * `config/tenancy.ts` (the skeleton's `tenancyConfig` generator). Teams (decision #90):
  * `{ enabled, column }`, off unless the teams answer was yes, plus how a request picks its team.
  *
+ * Written in the skeleton template's own form, a TypeScript object literal with bare keys and
+ * single-quoted strings (`enabled: true`), not JSON (`"enabled": true`). Add-on installers and
+ * `node strut make:*` read this file as text, and the add-ons released before framework 0.6 only
+ * recognise the bare form: with the JSON form they built tables without the tenant column in teams
+ * apps, which the ORM then refused (skeleton#29, framework#151).
+ *
  * @example
- * tenancyConfig(options) // "// Teams: ...\nexport default { enabled: false, column: 'tenant_id' }"
+ * tenancyConfig(options) // "// Teams: ...\nexport default {\n  enabled: false,\n  column: 'tenant_id',\n}\n"
  */
 export function tenancyConfig(options: ProjectOptions): string {
   const how = !options.teams
@@ -262,13 +268,26 @@ export function tenancyConfig(options: ProjectOptions): string {
     : options.database === 'postgres'
       ? 'Isolation: the ORM tenant scope, plus PostgreSQL row-level security as a second lock.'
       : 'Isolation: the ORM tenant scope (PostgreSQL would add row-level security as a second lock).'
-  const data: Record<string, unknown> = { enabled: options.teams, column: 'tenant_id' }
-  if (options.tenantResolver !== undefined) data['resolver'] = options.tenantResolver
+  const lines = [`  enabled: ${String(options.teams)},`, `  column: ${tsString('tenant_id')},`]
+  if (options.tenantResolver !== undefined)
+    lines.push(`  resolver: ${tsString(options.tenantResolver)},`)
   return `// Teams: each customer company sees only its own data. ${how}
 // \`node strut migrate\` and \`db:seed\` read this file directly, so keep it plain data.
-// "resolver": how a request picks its team (the in-app team switcher, or the subdomain).
-export default ${JSON.stringify(data, null, 2)}
+// resolver: how a request picks its team (the in-app team switcher, or the subdomain).
+export default {
+${lines.join('\n')}
+}
 `
+}
+
+/**
+ * A single-quoted TypeScript string for a fixed identifier-like value (a column, a resolver
+ * name). Anything else is a programming error, never quoted blindly into generated code.
+ */
+function tsString(value: string): string {
+  if (!/^[a-z][a-z0-9_]*$/.test(value))
+    throw new TypeError(`tenancyConfig: unexpected value ${JSON.stringify(value)}`)
+  return `'${value}'`
 }
 
 /** One entry of `database.seeder.ts`'s call list: the class name and its file (no extension). */

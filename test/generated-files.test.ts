@@ -564,7 +564,7 @@ describe('config files follow the answers', () => {
       '"preset": "admin-manager-member-viewer"',
     )
     expect(file(project, 'config/permissions.ts')).toContain('"manager"')
-    expect(file(project, 'config/tenancy.ts')).toContain('"resolver": "subdomain"')
+    expect(file(project, 'config/tenancy.ts')).toContain("  resolver: 'subdomain',")
     expect(file(project, 'config/security.ts')).toMatch(
       /"profile": "strict",\n\s+"activityHistory": false/,
     )
@@ -621,15 +621,30 @@ describe('config files follow the answers', () => {
     expect(paths({ auth: 'none' })).not.toContain('database/seeders/admin.seeder.ts')
   })
 
-  it('teams: config/tenancy.ts is { enabled, column } and off unless teams (#90)', () => {
-    const config = (answers: Answers) =>
-      JSON.parse(file(files(answers), 'config/tenancy.ts').replace(/^[\s\S]*?export default /, ''))
-    expect(config({})).toEqual({ enabled: false, column: 'tenant_id' })
-    expect(config({ teams: true })).toEqual({
+  it('teams: config/tenancy.ts is { enabled, column } and off unless teams (#90)', async () => {
+    // Loaded as a module, as node strut migrate does (the file is plain data, no imports).
+    const config = async (answers: Answers): Promise<unknown> => {
+      const source = file(files(answers), 'config/tenancy.ts')
+      const url = `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
+      return ((await import(url)) as { default: unknown }).default
+    }
+    expect(await config({})).toEqual({ enabled: false, column: 'tenant_id' })
+    expect(await config({ teams: true })).toEqual({
       enabled: true,
       column: 'tenant_id',
       resolver: 'switcher',
     })
+  })
+
+  it('teams: config/tenancy.ts uses bare keys, which add-on installers read as text (skeleton#29)', () => {
+    const teams = file(files({ teams: true }), 'config/tenancy.ts')
+    // The reader the 0.1.x add-ons ship (activity-log, comments, tags, …): bare keys only, after
+    // removing comments. The JSON form ("enabled": true) was invisible to it.
+    const code = teams.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/.*$/gm, '$1')
+    expect(code).toMatch(/\benabled\s*:\s*true\b/)
+    expect(/\bcolumn\s*:\s*['"]([a-z][a-z0-9_]{0,62})['"]/.exec(code)?.[1]).toBe('tenant_id')
+    expect(teams).not.toMatch(/"(enabled|column|resolver)"\s*:/)
+    expect(file(files(), 'config/tenancy.ts')).not.toMatch(/\benabled\s*:\s*true\b/)
   })
 
   it('the database config reads mysql|mariadb|pgsql|sqlite, SQLite at database/database.sqlite, the migrations table (#14, #36, #96)', () => {
