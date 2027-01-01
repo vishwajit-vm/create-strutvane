@@ -234,7 +234,7 @@ export function frameworkTables(options: ProjectOptions): readonly FrameworkTabl
 
 /**
  * Cache, queues and file storage. `FILESYSTEM_DISK` stays `local` for the S3 answer as well:
- * `@strutvane/files` adds the s3 disk and switches it (`node strut add files`).
+ * `@strutvane/storage` adds the cloud disk and switches it (`node strut add storage`).
  */
 function storage(options: ProjectOptions, code: string): EnvSection {
   return {

@@ -675,7 +675,7 @@ describe('the registry as one list', () => {
       '@strutvane/social-login',
       '@strutvane/oauth-server',
       '@strutvane/redis',
-      '@strutvane/files',
+      '@strutvane/storage',
       '@strutvane/browser-testing',
       '@strutvane/activity-log',
       '@strutvane/ai',

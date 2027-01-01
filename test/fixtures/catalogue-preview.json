@@ -974,90 +974,6 @@
       "phase": 5
     },
     {
-      "id": "files",
-      "name": "Cloud files",
-      "description": "S3 and Azure disks, resumable uploads, virus scan",
-      "category": "back-office",
-      "popular": false,
-      "published": false,
-      "frameworkRange": "^1.0",
-      "package": "@strutvane/files",
-      "followUps": [
-        {
-          "id": "disk",
-          "label": "Files: which cloud storage?",
-          "type": "select",
-          "choices": [
-            {
-              "value": "s3",
-              "label": "S3 or S3-compatible"
-            },
-            {
-              "value": "azure",
-              "label": "Azure Blob Storage"
-            }
-          ],
-          "default": "s3"
-        }
-      ],
-      "kind": "package",
-      "origin": "first-party",
-      "tags": ["s3", "storage", "uploads"],
-      "docs": "https://github.com/vishwajit-vm/strutvane-files#readme",
-      "version": "0.1.0",
-      "verified": false,
-      "versions": [
-        {
-          "version": "0.1.0",
-          "framework": "^1.0"
-        }
-      ],
-      "compatibility": {
-        "1.0": "0.1.0"
-      },
-      "requires": [],
-      "conflicts": [],
-      "installs": {
-        "config": ["config/storage.ts"],
-        "env": [
-          {
-            "key": "AWS_ACCESS_KEY_ID",
-            "description": "S3 access key id",
-            "secret": true
-          },
-          {
-            "key": "AWS_SECRET_ACCESS_KEY",
-            "description": "S3 secret access key",
-            "secret": true
-          },
-          {
-            "key": "AWS_REGION",
-            "description": "S3 region",
-            "secret": false,
-            "example": "us-east-1"
-          },
-          {
-            "key": "AWS_BUCKET",
-            "description": "S3 bucket name",
-            "secret": false,
-            "example": "my-app"
-          },
-          {
-            "key": "AZURE_STORAGE_CONNECTION_STRING",
-            "description": "Azure Storage connection string (contains a key)",
-            "secret": true
-          }
-        ],
-        "migrations": ["create_uploads_table"],
-        "routes": [],
-        "screens": [],
-        "sidebar": [],
-        "commands": []
-      },
-      "status": "planned",
-      "phase": 3
-    },
-    {
       "id": "form-builder",
       "name": "Form builder",
       "description": "Admin-designed forms and custom fields",
@@ -2660,6 +2576,90 @@
       },
       "status": "planned",
       "phase": 5
+    },
+    {
+      "id": "storage",
+      "name": "Cloud storage",
+      "description": "Cloud disks (S3, R2, MinIO, Azure Blob), safe uploads, virus scan",
+      "category": "back-office",
+      "popular": false,
+      "published": false,
+      "frameworkRange": "^1.0",
+      "package": "@strutvane/storage",
+      "followUps": [
+        {
+          "id": "disk",
+          "label": "Storage: which cloud disk?",
+          "type": "select",
+          "choices": [
+            {
+              "value": "s3",
+              "label": "S3 or S3-compatible"
+            },
+            {
+              "value": "azure",
+              "label": "Azure Blob Storage"
+            }
+          ],
+          "default": "s3"
+        }
+      ],
+      "kind": "package",
+      "origin": "first-party",
+      "tags": ["s3", "storage", "uploads"],
+      "docs": "https://github.com/vishwajit-vm/strutvane-storage#readme",
+      "version": "0.1.0",
+      "verified": false,
+      "versions": [
+        {
+          "version": "0.1.0",
+          "framework": "^1.0"
+        }
+      ],
+      "compatibility": {
+        "1.0": "0.1.0"
+      },
+      "requires": [],
+      "conflicts": [],
+      "installs": {
+        "config": ["config/storage.ts"],
+        "env": [
+          {
+            "key": "AWS_ACCESS_KEY_ID",
+            "description": "S3 access key id",
+            "secret": true
+          },
+          {
+            "key": "AWS_SECRET_ACCESS_KEY",
+            "description": "S3 secret access key",
+            "secret": true
+          },
+          {
+            "key": "AWS_REGION",
+            "description": "S3 region",
+            "secret": false,
+            "example": "us-east-1"
+          },
+          {
+            "key": "AWS_BUCKET",
+            "description": "S3 bucket name",
+            "secret": false,
+            "example": "my-app"
+          },
+          {
+            "key": "AZURE_STORAGE_CONNECTION_STRING",
+            "description": "Azure Storage connection string (contains a key)",
+            "secret": true
+          }
+        ],
+        "migrations": ["create_uploads_table"],
+        "routes": [],
+        "screens": [],
+        "sidebar": [],
+        "commands": []
+      },
+      "status": "planned",
+      "phase": 3
     },
     {
       "id": "strutvane",
