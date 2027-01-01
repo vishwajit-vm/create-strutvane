@@ -753,47 +753,6 @@
       "repo": "https://github.com/vishwajit-vm/strutvane-feature-flags"
     },
     {
-      "id": "files",
-      "name": "Cloud files",
-      "description": "S3 and Azure disks, resumable uploads, virus scan",
-      "category": "back-office",
-      "popular": false,
-      "published": false,
-      "frameworkRange": "^1.0",
-      "package": "@strutvane/files",
-      "followUps": [],
-      "kind": "package",
-      "origin": "first-party",
-      "tags": ["s3", "storage", "uploads"],
-      "docs": "https://github.com/vishwajit-vm/strutvane-files#readme",
-      "version": "0.0.0",
-      "verified": false,
-      "versions": [
-        {
-          "version": "0.0.0",
-          "framework": "^1.0"
-        }
-      ],
-      "compatibility": {
-        "1.0": "0.0.0"
-      },
-      "requires": [],
-      "conflicts": [],
-      "installs": {
-        "config": [],
-        "env": [],
-        "migrations": [],
-        "routes": [],
-        "screens": [],
-        "sidebar": [],
-        "commands": [],
-        "providers": []
-      },
-      "status": "planned",
-      "phase": 3,
-      "repo": "https://github.com/vishwajit-vm/strutvane-files"
-    },
-    {
       "id": "form-builder",
       "name": "Form builder",
       "description": "Admin-designed forms and custom fields",
@@ -1964,6 +1923,47 @@
       "status": "planned",
       "phase": 5,
       "repo": "https://github.com/vishwajit-vm/strutvane-sso"
+    },
+    {
+      "id": "storage",
+      "name": "Cloud storage",
+      "description": "Cloud disks (S3, R2, MinIO, Azure Blob), safe uploads, virus scan",
+      "category": "back-office",
+      "popular": false,
+      "published": false,
+      "frameworkRange": "^1.0",
+      "package": "@strutvane/storage",
+      "followUps": [],
+      "kind": "package",
+      "origin": "first-party",
+      "tags": ["s3", "storage", "uploads"],
+      "docs": "https://github.com/vishwajit-vm/strutvane-storage#readme",
+      "version": "0.0.0",
+      "verified": false,
+      "versions": [
+        {
+          "version": "0.0.0",
+          "framework": "^1.0"
+        }
+      ],
+      "compatibility": {
+        "1.0": "0.0.0"
+      },
+      "requires": [],
+      "conflicts": [],
+      "installs": {
+        "config": [],
+        "env": [],
+        "migrations": [],
+        "routes": [],
+        "screens": [],
+        "sidebar": [],
+        "commands": [],
+        "providers": []
+      },
+      "status": "planned",
+      "phase": 3,
+      "repo": "https://github.com/vishwajit-vm/strutvane-storage"
     },
     {
       "id": "strutvane",

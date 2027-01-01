@@ -152,7 +152,7 @@ describe('the shipped catalogue snapshot (format 2, built by the hub catalogue t
       '@strutvane/social-login@^0.3.1',
     ])
     for (const e of offered) expect(compatibleVersion(e, FRAMEWORK_VERSION)).toBeDefined()
-    expect(packageAvailability('@strutvane/files', {}, shipped()).available).toBe(false)
+    expect(packageAvailability('@strutvane/storage', {}, shipped()).available).toBe(false)
   })
 
   it('offers every add-on released on npm for this framework (acceptance N-07, the whole class)', () => {
@@ -260,7 +260,7 @@ describe('package availability (decisions #3 and #109)', () => {
       reason:
         "@strutvane/redis isn't available yet (planned for 0.3). Try unreleased packages with --preview-catalogue.",
     })
-    expect(packageAvailability('@strutvane/files').reason).toMatch(/planned for 1\.0/)
+    expect(packageAvailability('@strutvane/storage').reason).toMatch(/planned for 1\.0/)
     expect(packageAvailability('@strutvane/redis', { preview: true }).available).toBe(true)
     expect(packageAvailability('@strutvane/nope').reason).toMatch(/isn't in the package catalogue/)
   })
