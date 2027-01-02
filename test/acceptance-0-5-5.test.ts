@@ -470,7 +470,7 @@ describe('0.5.5 versions: the newest published framework and auth are the floors
       '@strutvane/framework': '^0.8.0',
       '@strutvane/auth': '^0.5.11',
       '@strutvane/ui': '^0.6.3',
-      '@strutvane/design-strata': '^0.5.3',
+      '@strutvane/design-strata': '^0.5.4',
     })
     const strutvane = JSON.parse(
       files.find((candidate) => candidate.path === 'strutvane.json')?.content ?? '{}',

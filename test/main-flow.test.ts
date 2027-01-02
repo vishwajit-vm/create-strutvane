@@ -51,6 +51,9 @@ describe('CI mode (--yes and flags)', () => {
       'app: npm install',
       // npm keeps an old copy that satisfies the range: the versions are checked (I-04).
       'app: node -e (installed versions)',
+      // AI assistants is on by default and @strutvane/agent-tools is published (2026-12-29): its
+      // installer runs before the migrations, like every picked add-on (N-06).
+      'app: strut add',
       'app: strut auth:migration', // auth's migrations first: the admin seeder needs its tables
       'app: strut cache:table', // the database cache store and queue (G-07)
       'app: strut queue:table',
@@ -127,7 +130,7 @@ describe('CI mode (--yes and flags)', () => {
     expect(output()).not.toContain('shown once')
     // The same project without questions: every question's flag, from the registry.
     expect(output()).toMatch(
-      /npm create strutvane@(?:next|latest) acme -- --stack full --design strata --ui admin --sign-in email --security 2fa,verification .* --no-teams --db mysql --docker .*--testing vitest --git --ci-workflow .*--deploy later --editor --no-dev-container --yes/,
+      /npm create strutvane@(?:next|latest) acme -- --stack full --design strata --ui admin --sign-in email --security 2fa,verification .* --no-teams --db mysql --docker .*--testing vitest --agents --git --ci-workflow .*--no-activity-log .*--deploy later --editor --no-dev-container --yes/,
     )
     expect(output()).toMatch(/Mail inbox\s+http:\/\/localhost:8025/)
     const state: unknown = JSON.parse(
@@ -144,14 +147,16 @@ describe('CI mode (--yes and flags)', () => {
       spawn: world.spawn,
     })
     expect(await main(environment)).toBe(0)
-    expect(world.calls.map(describeCall).slice(0, 5)).toEqual([
+    expect(world.calls.map(describeCall).slice(0, 6)).toEqual([
       'npm install',
+      'strut add', // the AI assistants default: @strutvane/agent-tools' installer
       'strut auth:migration',
       'strut cache:table',
       'strut queue:table',
       'strut migrate',
     ])
-    const [npm, authMigration, , , migrate] = world.calls
+    const [npm, add, authMigration, , , migrate] = world.calls
+    expect(add?.args).toEqual(['strut.js', 'add', '@strutvane/agent-tools', '--yes'])
     expect(npm?.command).toBe(FAKE_NODE)
     expect(npm?.args).toEqual([
       FAKE_NPM_CLI,

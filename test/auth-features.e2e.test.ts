@@ -171,7 +171,8 @@ describe.skipIf(!ENABLED)(
       }
       const created = run(
         process.execPath,
-        [CLI, 'acme-auth', '--yes', '--db', 'sqlite', '--stack', 'api', '--no-git'],
+        // --no-agents: no stand-in for @strutvane/agent-tools, a catalogue add-on (test/e2e.test.ts).
+        [CLI, 'acme-auth', '--yes', '--db', 'sqlite', '--stack', 'api', '--no-git', '--no-agents'],
         root,
         env,
       )

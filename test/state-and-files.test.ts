@@ -141,7 +141,8 @@ describe('a fresh clone resumes from strutvane.json (#9)', () => {
 })
 
 describe('local packages (STRUT_LOCAL_PACKAGES)', () => {
-  const options = resolveOptions({ name: 'acme', database: 'sqlite' }, '/code')
+  // agents: false: the local folders hold the core train only, not @strutvane/agent-tools.
+  const options = resolveOptions({ name: 'acme', database: 'sqlite', agents: false }, '/code')
 
   it('copies each package folder under .strutvane/local/packages and points package.json there', () => {
     const project = renderProject(options, {}, { localPackages: localPackages() })
@@ -171,7 +172,7 @@ describe('local packages (STRUT_LOCAL_PACKAGES)', () => {
     const cwd = tempFolder('cs-local-')
     const { environment } = fakeEnvironment({
       cwd,
-      argv: ['acme', '--yes', '--db', 'sqlite'],
+      argv: ['acme', '--yes', '--db', 'sqlite', '--no-agents'],
       env: { STRUT_LOCAL_PACKAGES: localPackages() },
       spawn: fakePrograms().spawn,
     })
