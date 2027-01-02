@@ -9,7 +9,16 @@ are live and the catalogue is rebuilt). Supersedes #56 (0.6 train) and #33 (Stra
   strutvane-skeleton#45 head 9622146 (skeleton 0.4.0). `APP_REQUIRE_HTTPS` fallback uses 0.6
   semantics. Env-key and command fixtures know framework 0.8 (`DB_SERVER_PUBLIC_KEY`,
   `DB_ALLOW_PUBLIC_KEY_RETRIEVAL`, `storage:unlink`). Minor changeset.
-- **Expected red until releases:** `driver-peers` (auth `^0.5.11` 404) and 23 catalogue-dependent
+- **2027-01-02 update:** auth 0.5.11 and ui 0.6.3 are live; skeleton#45 merged (5534f39) and
+  re-vendored here (40dd2a7). **Blocked on the catalogue rebuild:** the hub tool (on unmerged hub
+  branches `catalogue/1229-released-addons` / `catalogue/1229-strata`, hub#107/#118) fails closed
+  against live npm: (1) the hub `source.json` still lists form-builder, translations and workflows as
+  planned (all released 0.1.3, categories differ from the source); (2) notification-channels 0.1.4
+  publishes category `communication`, which is not a hub category; (3) every workflows release
+  (0.1.0-0.1.3) publishes a description over 60 characters and an invalid `tags[1]`. With (1) and
+  (2) patched locally only (3) remains: it needs a workflows release. Until a catalogue builds,
+  driver-peers passes but the catalogue-dependent tests stay red.
+- **Expected red until releases (before 2027-01-02):** `driver-peers` (auth `^0.5.11` 404) and 23 catalogue-dependent
   tests (the snapshot has no add-on that accepts framework 0.8).
 - **Before merging:** (1) `npm view @strutvane/auth version` / `ui version`: adjust floors if not
   0.5.11 / 0.6.3; (2) rebuild `src/data/catalogue.json` with the hub catalogue tool once the
