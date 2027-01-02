@@ -56,7 +56,7 @@ interface Case {
 
 const CASES: readonly Case[] = [
   {
-    label: 'Recommended: full stack, Crisp, email sign-in, MySQL in Docker',
+    label: 'Recommended: full stack, Strata, email sign-in, MySQL in Docker',
     answers: { docker: true },
     ui: true,
     tests: true,

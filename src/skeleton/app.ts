@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadManifest, type Manifest, resolveAnswers } from '../../skeleton/src/manifest.ts'
 import { renderSkeleton } from '../../skeleton/src/render.ts'
-import type { ProjectOptions } from '../options.ts'
+import { DEFAULTS, type ProjectOptions } from '../options.ts'
 import { packageRoot } from '../package-root.ts'
 import type { GeneratedFile } from '../templates/app-files.ts'
 import { SKELETON_FOLDER, storedPath } from './vendor-record.ts'
@@ -69,15 +69,15 @@ function readTemplate(path: string): string {
  * Booleans become the strings `true` / `false`, as the manifest wants them.
  *
  * @example
- * skeletonAnswers(options) // { name: 'acme', ui: 'admin', design: 'crisp', auth: 'email', ... }
+ * skeletonAnswers(options) // { name: 'acme', ui: 'admin', design: 'strata', auth: 'email', ... }
  */
 export function skeletonAnswers(options: ProjectOptions): Record<string, string> {
   return {
     name: options.name,
     // No UI starter means the API-only stack.
     ui: options.ui ?? 'none',
-    // Ignored by the skeleton when ui is none; crisp is the default design.
-    design: options.design ?? 'crisp',
+    // Ignored by the skeleton when ui is none; the installer's default keeps the answer valid.
+    design: options.design ?? DEFAULTS.design,
     auth: options.auth,
     teams: String(options.teams),
     database: options.database,

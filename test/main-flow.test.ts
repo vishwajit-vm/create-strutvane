@@ -127,7 +127,7 @@ describe('CI mode (--yes and flags)', () => {
     expect(output()).not.toContain('shown once')
     // The same project without questions: every question's flag, from the registry.
     expect(output()).toMatch(
-      /npm create strutvane@(?:next|latest) acme -- --stack full --design crisp --ui admin --sign-in email --security 2fa,verification .* --no-teams --db mysql --docker .*--testing vitest --git --ci-workflow .*--deploy later --editor --no-dev-container --yes/,
+      /npm create strutvane@(?:next|latest) acme -- --stack full --design strata --ui admin --sign-in email --security 2fa,verification .* --no-teams --db mysql --docker .*--testing vitest --git --ci-workflow .*--deploy later --editor --no-dev-container --yes/,
     )
     expect(output()).toMatch(/Mail inbox\s+http:\/\/localhost:8025/)
     const state: unknown = JSON.parse(

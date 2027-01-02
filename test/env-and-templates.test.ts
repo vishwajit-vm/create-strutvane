@@ -19,7 +19,14 @@ import { type ProjectOptions, resolveOptions } from '../src/options.ts'
 import { isForbiddenInCommit, MUST_BE_IGNORED } from '../src/steps/git.ts'
 import { secretKeys } from '../src/templates/env.ts'
 import { renderProject } from '../src/templates/project.ts'
-import { AUTH_RANGE, DRIVERS, FRAMEWORK_RANGE, UI_RANGE, VITEST } from '../src/version.ts'
+import {
+  AUTH_RANGE,
+  DESIGN_RANGES,
+  DRIVERS,
+  FRAMEWORK_RANGE,
+  UI_RANGE,
+  VITEST,
+} from '../src/version.ts'
 import { tempFolder } from './helpers/fakes.ts'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -387,7 +394,9 @@ describe('Docker mode files (everything in containers, like Sail)', () => {
     // 2026-12-29 A-01. `dockerSslMode` in src/templates/env.ts says why `require`.
     expect(env.get('DB_SSLMODE')).toBe('require')
     expect(parseEnv(file(project, '.env.example')).get('DB_SSLMODE')).toBe('require')
-    expect(env.get('DB_ALLOW_PUBLIC_KEY_RETRIEVAL')).toBeUndefined()
+    // Never the key-retrieval opt-out: the skeleton lists the key (framework 0.5.9+), empty = off.
+    expect(env.get('DB_ALLOW_PUBLIC_KEY_RETRIEVAL') ?? '').toBe('')
+    expect(env.get('DB_SERVER_PUBLIC_KEY') ?? '').toBe('')
     expect(env.get('MAIL_HOST')).toBe('mailpit')
     expect(env.get('FORWARD_DB_PORT')).toBe('3306')
     expect(JSON.parse(file(project, 'strutvane.json')).answers.docker).toBe(true)
@@ -417,7 +426,7 @@ describe('Docker mode files (everything in containers, like Sail)', () => {
     ).toMatchObject({
       '@strutvane/framework': FRAMEWORK_RANGE,
       '@strutvane/auth': AUTH_RANGE, // the first auth with createFirstAdmin and auth:migration
-      '@strutvane/design-crisp': UI_RANGE,
+      '@strutvane/design-strata': DESIGN_RANGES['@strutvane/design-strata'],
       '@strutvane/ui': UI_RANGE,
     })
     const sqliteDeps = Object.keys(

@@ -42,7 +42,7 @@ export type UiStarter = (typeof UI_STARTERS)[number]
  * `@strutvane/ui`, which only brings behaviour.
  */
 export interface DesignInfo {
-  /** What the user types (`--design crisp`) and what `config/ui.ts` stores. */
+  /** What the user types (`--design strata`) and what `config/ui.ts` stores. */
   readonly value: string
   /** The npm package that ships this design. */
   readonly packageName: string
@@ -50,20 +50,27 @@ export interface DesignInfo {
   readonly label: string
 }
 
+/** One design name from {@link DESIGNS}, such as `'strata'`. */
+export type Design = 'strata' | 'crisp' | 'vivid'
+
 /**
- * The first-party designs (project lead decision, 2026-11-15). The FIRST entry is the default.
+ * The first-party designs (project lead decisions: Crisp and Vivid 2026-11-15; Strata, the official
+ * design, replaced Crisp as the default on 2026-12-21, hub ADR-0024). Listed in the order the
+ * question shows them; the default is {@link DEFAULT_DESIGN}, never "whichever comes first".
  *
  * Why one array: flags, the question, the review screen, the help text and the generated files
  * all read this list, so adding a future design is one new entry here and nothing else.
  */
-/** One design name from {@link DESIGNS}, such as `'crisp'`. */
-export type Design = 'crisp' | 'vivid'
-
 export const DESIGNS: readonly (DesignInfo & { readonly value: Design })[] = Object.freeze([
+  {
+    value: 'strata',
+    packageName: '@strutvane/design-strata',
+    label: 'Strata  Bold, clear and clean: ink outlines and paper layers (recommended)',
+  },
   {
     value: 'crisp',
     packageName: '@strutvane/design-crisp',
-    label: 'Crisp   Clean, minimal and business-first (recommended)',
+    label: 'Crisp   Clean, minimal and business-first',
   },
   {
     value: 'vivid',
@@ -71,7 +78,18 @@ export const DESIGNS: readonly (DesignInfo & { readonly value: Design })[] = Obj
     label: 'Vivid   Colourful, modern dashboards',
   },
 ])
-/** Just the design names, in order (`['crisp', 'vivid']`), for flag checks and help text. */
+/**
+ * The design new apps get when nobody chooses one (`--yes`, Recommended setups, API-only fallback).
+ *
+ * Why a named field and not "the first entry of {@link DESIGNS}" (hub RFC-0028 §4): reordering the
+ * list for display must never change what every new app is built with. A test keeps it in the list.
+ *
+ * @example
+ * DEFAULT_DESIGN // 'strata'
+ */
+export const DEFAULT_DESIGN: Design = 'strata'
+
+/** The design names, in order (`['strata', 'crisp', 'vivid']`), for flag checks and help text. */
 export const DESIGN_NAMES: readonly Design[] = Object.freeze(DESIGNS.map((design) => design.value))
 
 /**
@@ -92,7 +110,7 @@ export function designInfo(design: Design): DesignInfo {
  * `undefined` when only one design exists.
  *
  * @example
- * otherDesign('crisp') // 'vivid'
+ * otherDesign('strata') // 'crisp'
  */
 export function otherDesign(design: Design): Design | undefined {
   return DESIGN_NAMES.find((name) => name !== design)
@@ -495,8 +513,8 @@ export interface Defaults {
 export const DEFAULTS: Defaults = Object.freeze({
   mode: 'recommended',
   stack: 'full',
-  // The first design in DESIGNS (Crisp), so the default and the list can never disagree.
-  design: 'crisp',
+  // Named, not taken from the list order (RFC-0028 §4); see DEFAULT_DESIGN.
+  design: DEFAULT_DESIGN,
   ui: 'admin',
   auth: 'email',
   // Two-factor and email verification on; public registration OFF (security review F-02): only

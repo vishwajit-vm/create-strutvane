@@ -43,7 +43,7 @@ describe('the skeleton answers', () => {
     expect(skeletonAnswers(options())).toMatchObject({
       name: 'acme-portal',
       ui: 'admin',
-      design: 'crisp',
+      design: 'strata',
       auth: 'email',
       teams: 'false',
       database: 'mysql',
@@ -52,7 +52,7 @@ describe('the skeleton answers', () => {
     })
     expect(skeletonAnswers(options({ stack: 'api' }))).toMatchObject({
       ui: 'none',
-      design: 'crisp',
+      design: 'strata',
     })
     expect(skeletonAnswers(options({ ui: 'blank', teams: true, docker: false }))).toMatchObject({
       ui: 'blank',
