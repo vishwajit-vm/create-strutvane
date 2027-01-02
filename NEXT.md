@@ -10,13 +10,12 @@ are live and the catalogue is rebuilt). Supersedes #56 (0.6 train) and #33 (Stra
   semantics. Env-key and command fixtures know framework 0.8 (`DB_SERVER_PUBLIC_KEY`,
   `DB_ALLOW_PUBLIC_KEY_RETRIEVAL`, `storage:unlink`). Minor changeset.
 - **2027-01-02 update:** auth 0.5.11 and ui 0.6.3 are live; skeleton#45 merged (5534f39) and
-  re-vendored here (40dd2a7). Catalogue rebuilt from live npm with the hub tool on hub main c1d6494
-  (hub#140): 33 packages for framework 0.8 (29 add-ons + framework, auth, ui, Strata). Strata floor
-  `^0.5.4` (accepts 0.8, fixes the switcher popups). Test updates for the add-ons released since
-  2026-12-13 ported from #38 (which this PR supersedes). **Held:** design-crisp 0.5.2 and
-  design-vivid 0.6.0 do not accept framework 0.8 yet, so the `catalogue.test.ts` test "knows the 0.8
-  framework line, and the core train is published for it" fails on purpose until their patches are
-  live; then rebuild the catalogue once more (same tool), run the gate, merge, version (0.6.0).
+  re-vendored here (40dd2a7). Catalogue rebuilt from the hub tool; after hub#141 (merge 824a227:
+  design-crisp 0.5.3 and design-vivid 0.6.1 accept framework 0.8) `src/data/catalogue.json` equals
+  hub main's (Biome-formatted): 35 published entries for 0.8 (29 add-ons, framework, auth, ui and
+  the three designs). Design floors: Strata `^0.5.4`, Crisp `^0.5.3`, Vivid `^0.6.1`, each the first
+  release that accepts 0.8 (pinned by `design.test.ts`). Test updates for the add-ons released since
+  2026-12-13 ported from #38 (which this PR supersedes). Next: merge, then the version PR (0.6.0).
 - **Expected red until releases (before 2027-01-02):** `driver-peers` (auth `^0.5.11` 404) and 23 catalogue-dependent
   tests (the snapshot has no add-on that accepts framework 0.8).
 - **Before merging:** (1) `npm view @strutvane/auth version` / `ui version`: adjust floors if not

@@ -886,16 +886,20 @@
       "category": "design",
       "popular": false,
       "published": true,
-      "frameworkRange": "^0.5.0 || ^0.6.0 || ^0.7.0",
+      "frameworkRange": "^0.5.0 || ^0.6.0 || ^0.7.0 || ^0.8.0",
       "package": "@strutvane/design-crisp",
       "followUps": [],
       "kind": "design",
       "origin": "first-party",
       "tags": ["dense", "minimal"],
       "docs": "https://github.com/vishwajit-vm/strutvane-design-crisp#readme",
-      "version": "0.5.2",
+      "version": "0.5.3",
       "verified": false,
       "versions": [
+        {
+          "version": "0.5.3",
+          "framework": "^0.5.0 || ^0.6.0 || ^0.7.0 || ^0.8.0"
+        },
         {
           "version": "0.5.2",
           "framework": "^0.5.0 || ^0.6.0 || ^0.7.0"
@@ -920,9 +924,10 @@
       "compatibility": {
         "0.3": "0.3.0",
         "0.4": "0.4.0",
-        "0.5": "0.5.2",
-        "0.6": "0.5.2",
-        "0.7": "0.5.2"
+        "0.5": "0.5.3",
+        "0.6": "0.5.3",
+        "0.7": "0.5.3",
+        "0.8": "0.5.3"
       },
       "requires": [],
       "conflicts": [],
@@ -3177,16 +3182,20 @@
       "category": "design",
       "popular": false,
       "published": true,
-      "frameworkRange": "^0.5.0 || ^0.6.0 || ^0.7.0",
+      "frameworkRange": "^0.5.0 || ^0.6.0 || ^0.7.0 || ^0.8.0",
       "package": "@strutvane/design-vivid",
       "followUps": [],
       "kind": "design",
       "origin": "first-party",
       "tags": ["colourful", "dashboards"],
       "docs": "https://github.com/vishwajit-vm/strutvane-design-vivid#readme",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "verified": false,
       "versions": [
+        {
+          "version": "0.6.1",
+          "framework": "^0.5.0 || ^0.6.0 || ^0.7.0 || ^0.8.0"
+        },
         {
           "version": "0.6.0",
           "framework": "^0.5.0 || ^0.6.0 || ^0.7.0"
@@ -3213,9 +3222,10 @@
         }
       ],
       "compatibility": {
-        "0.5": "0.6.0",
-        "0.6": "0.6.0",
-        "0.7": "0.6.0"
+        "0.5": "0.6.1",
+        "0.6": "0.6.1",
+        "0.7": "0.6.1",
+        "0.8": "0.6.1"
       },
       "requires": [],
       "conflicts": [],

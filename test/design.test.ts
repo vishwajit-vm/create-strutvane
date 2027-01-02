@@ -83,6 +83,16 @@ describe('the design list', () => {
     }
   })
 
+  it('starts each design at its first release that accepts framework 0.8 (checked 2027-01-02)', () => {
+    // A lower floor would let npm keep an older design whose strutvane.compat stops at 0.7, and
+    // framework 0.8 refuses it.
+    expect(DESIGN_RANGES).toEqual({
+      '@strutvane/design-strata': '^0.5.4',
+      '@strutvane/design-crisp': '^0.5.3',
+      '@strutvane/design-vivid': '^0.6.1',
+    })
+  })
+
   it('names the default explicitly (RFC-0028 §4): Strata, in the list, and used by DEFAULTS', () => {
     expect(DEFAULT_DESIGN).toBe('strata')
     expect(DESIGN_NAMES).toContain(DEFAULT_DESIGN)

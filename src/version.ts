@@ -71,16 +71,17 @@ export const UI_RANGE = '^0.6.3'
  * The range of each first-party design, in the order `options.ts` `DESIGNS` offers them (a test
  * keeps the two in step). The designs peer on `@strutvane/ui` only, never on the framework, and
  * each keeps its own 0.x line (the core train stopped sharing one line at 0.6): Strata 0.5.4 (the
- * default since 2026-12-21, hub ADR-0024) and Crisp 0.5.2 accept ui `^0.5 || ^0.6`, Vivid 0.6.0
- * accepts ui `^0.6.0`. Each floor is that design's newest release on npm (checked 2027-01-02).
+ * default since 2026-12-21, hub ADR-0024) and Crisp 0.5.3 accept ui `^0.5 || ^0.6`, Vivid 0.6.1
+ * accepts ui `^0.6.0`. Each floor is that design's first release that accepts framework 0.8
+ * (checked 2027-01-02).
  *
  * @example
  * DESIGN_RANGES['@strutvane/design-strata'] // '^0.5.4'
  */
 export const DESIGN_RANGES: Readonly<Record<string, string>> = Object.freeze({
   '@strutvane/design-strata': '^0.5.4',
-  '@strutvane/design-crisp': '^0.5.2',
-  '@strutvane/design-vivid': '^0.6.0',
+  '@strutvane/design-crisp': '^0.5.3',
+  '@strutvane/design-vivid': '^0.6.1',
 })
 
 /**
