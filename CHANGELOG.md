@@ -1,5 +1,11 @@
 # create-strutvane
 
+## 0.6.1
+
+### Patch Changes
+
+- 8eff806: The npm package now includes CHANGELOG.md, so the upgrade steps for each version can be read in `node_modules` and on npmjs.com (strutvane-tooling#25).
+
 ## 0.6.0
 
 ### Minor Changes
