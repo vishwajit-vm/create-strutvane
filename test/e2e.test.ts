@@ -137,7 +137,10 @@ describe('real end-to-end run (SQLite, no Docker)', () => {
     )
     const result = run(
       process.execPath,
-      [CLI, 'acme-e2e', '--yes', '--db', 'sqlite'],
+      // --no-agents: the stand-ins (STRUT_LOCAL_PACKAGES) are the framework and auth only, and
+      // @strutvane/agent-tools, the AI assistants default since its 0.1.0, is a catalogue add-on;
+      // add-on installs are covered with fakes (test/ready-addons.test.ts, install-step).
+      [CLI, 'acme-e2e', '--yes', '--db', 'sqlite', '--no-agents'],
       root,
       cleanEnvironment(gitConfig),
     )
@@ -484,7 +487,8 @@ describe('real run with Docker missing (CI mode)', () => {
     const result = run(
       process.execPath,
       // --docker: asked for explicitly (without it, a missing Docker simply means "your own server").
-      [CLI, 'acme-nodocker', '--yes', '--docker', '--no-git'],
+      // --no-agents: no stand-in for @strutvane/agent-tools (see the first run above).
+      [CLI, 'acme-nodocker', '--yes', '--docker', '--no-git', '--no-agents'],
       root,
       cleanEnvironment(gitConfig, { STRUT_CONTAINER_CLI: 'definitely-not-docker-13' }),
     )

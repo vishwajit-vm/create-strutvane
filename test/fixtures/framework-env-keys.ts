@@ -37,6 +37,10 @@ export const DEFAULT_CONNECTION_KEYS: readonly string[] = [
   'DB_MIGRATION_REPLAY_TIMEOUT',
   'DB_UNSAFE_NO_TLS',
   'DB_UNSAFE_PRIVILEGED_ROLE',
+  // Framework 0.5.9+ (framework#70): MySQL 8 sign-in without TLS. Read from the published 0.8.0
+  // (gitHead 265504c) `src/database/mysql-public-key.ts` on 2027-01-02.
+  'DB_SERVER_PUBLIC_KEY',
+  'DB_ALLOW_PUBLIC_KEY_RETRIEVAL',
 ]
 
 /**
@@ -61,6 +65,8 @@ export const CONNECTION_SUFFIXES: readonly string[] = [
   'MIGRATION_PASSWORD',
   'UNSAFE_NO_TLS',
   'UNSAFE_PRIVILEGED_ROLE',
+  'SERVER_PUBLIC_KEY',
+  'ALLOW_PUBLIC_KEY_RETRIEVAL',
 ]
 
 /**

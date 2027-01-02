@@ -114,6 +114,9 @@ export const FRAMEWORK_COMMANDS: readonly string[] = [
   'session:flush',
   'start',
   'storage:link',
+  // Framework 0.8.0 (RFC-0048): in `node strut help --json` of the skeleton's integration app on
+  // the published 0.8.0, 2027-01-02; the vendored config/filesystems.ts names it.
+  'storage:unlink',
   'sync',
   'up',
   'upgrade',

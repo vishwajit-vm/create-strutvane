@@ -171,7 +171,7 @@ export function packageFolder(packageName: string): string {
  * list), the framework first.
  *
  * @example
- * packagesFor(options) // ['@strutvane/framework', '@strutvane/auth', '@strutvane/design-crisp', ...]
+ * packagesFor(options) // ['@strutvane/framework', '@strutvane/auth', '@strutvane/design-strata', ...]
  */
 export function packagesFor(options: ProjectOptions): string[] {
   return projectPackages(answersOf(options))
@@ -195,7 +195,7 @@ function rangeOf(name: string, options: ProjectOptions): string {
  * would install a second kernel (integration finding C1), so meeting one is a bug, not a choice.
  *
  * @example
- * dependencies(options)['@strutvane/framework'] // '^0.5.7'
+ * dependencies(options)['@strutvane/framework'] // '^0.8.0'
  */
 export function dependencies(options: ProjectOptions): Record<string, string> {
   const result: Record<string, string> = {}

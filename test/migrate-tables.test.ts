@@ -29,7 +29,8 @@ function context(
   const partial: Partial<StepContext> = {
     directory,
     options: resolveOptions(
-      { name: 'acme', docker: false, database: 'sqlite', ...answers },
+      // agents: false: no @strutvane/agent-tools add (AI assistants is on by default).
+      { name: 'acme', docker: false, database: 'sqlite', agents: false, ...answers },
       '/code',
     ),
     spawn,

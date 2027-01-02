@@ -26,24 +26,18 @@ const visibleIds = (given: Answers) => {
 describe('questions about unreleased packages (0.2)', () => {
   it('hides exactly the questions whose packages are not published (#3)', () => {
     const shown = visibleIds(everythingApplies)
-    for (const hidden of [
-      'sso',
-      'storage',
-      'agents',
-      'activityLog',
-      'ai',
-      'aiProvider',
-      'mcpServer',
-      'liveUpdates',
-    ]) {
+    for (const hidden of ['sso', 'storage', 'ai', 'aiProvider', 'mcpServer', 'liveUpdates']) {
       expect(shown, hidden).not.toContain(hidden)
     }
     // Core-train questions and the ones that still offer a real choice stay. Social login and
     // question 22 and the cache store are asked since @strutvane/social-login 0.3.0,
     // @strutvane/health 0.2.0 and @strutvane/redis 0.2.0 are published for framework 0.4 (the
     // rebuilt catalogue, #14). Monitoring is asked since @strutvane/observability 0.1.2 is offered
-    // for framework 0.5 (acceptance N-07, 0.5.1).
+    // for framework 0.5 (acceptance N-07, 0.5.1). AI assistants and activity history are asked since
+    // @strutvane/agent-tools and @strutvane/activity-log 0.1.0 are published (2026-12-29).
     for (const kept of [
+      'agents',
+      'activityLog',
       'stack',
       'design',
       'ui',
@@ -61,12 +55,12 @@ describe('questions about unreleased packages (0.2)', () => {
     }
   })
 
-  it('Recommended asks 6 questions in 0.2 (#58), and 7 with the preview', () => {
+  it('Recommended asks 7 questions (#58) now that AI assistants can be installed, the same as the preview', () => {
     const starred = (answers: Answers) =>
       QUESTIONS.filter(
         (q) => q.recommended && q.id !== 'name' && q.id !== 'mode' && q.visible(answers),
       ).length
-    expect(starred({})).toBe(6)
+    expect(starred({})).toBe(7)
     expect(starred({ previewCatalogue: true })).toBe(7)
   })
 
@@ -74,7 +68,8 @@ describe('questions about unreleased packages (0.2)', () => {
     expect(() => parseCommandLine(['acme', '--testing', 'vitest-playwright'])).toThrow(
       /--testing vitest-playwright: @strutvane\/browser-testing isn't available yet/,
     )
-    expect(() => parseCommandLine(['acme', '--api', 'oauth'])).toThrow(/oauth-server/)
+    // @strutvane/oauth-server 0.1.0 is published (2026-12-29), so its choice is taken.
+    expect(parseCommandLine(['acme', '--api', 'oauth']).answers.apiAccess).toBe('oauth')
     expect(parseCommandLine(['acme', '--testing', 'none']).answers.testing).toBe('none')
   })
 
@@ -94,16 +89,24 @@ describe('questions about unreleased packages (0.2)', () => {
     expect(parseCommandLine(['acme', '--no-sso']).answers.sso).toBe(false)
   })
 
-  it('settles hidden defaults onto installable choices; AI assistants keep AGENTS.md', () => {
+  it('keeps the released defaults: activity history with teams, AI assistants with agent-tools', () => {
+    // Both packages are published since 2026-12-29, so their defaults are no longer settled away.
     const settled = settleAnswers({ name: 'acme', teams: true })
-    expect(settled.activityLog).toBe(false) // the default is "yes with teams", but not released
+    expect(settled.activityLog).toBeUndefined()
     const options = resolveOptions(settled, '/code')
-    expect(options.activityLog).toBe(false)
+    expect(options.activityLog).toBe(true) // "yes with teams"
     expect(options.agents).toBe(true)
     const paths = renderProject(options).map((f) => f.path)
     expect(paths).toContain('AGENTS.md')
+    const dependencies = JSON.parse(
+      renderProject(options).find((f) => f.path === 'package.json')?.content ?? '{}',
+    ).dependencies
+    expect(dependencies).toHaveProperty('@strutvane/agent-tools', '^0.1.3')
+    expect(dependencies).toHaveProperty('@strutvane/activity-log', '^0.1.5')
+    // --no-agents still writes no agent-tools dependency.
+    const without = resolveOptions(settleAnswers({ name: 'acme', agents: false }), '/code')
     expect(
-      JSON.parse(renderProject(options).find((f) => f.path === 'package.json')?.content ?? '{}')
+      JSON.parse(renderProject(without).find((f) => f.path === 'package.json')?.content ?? '{}')
         .dependencies,
     ).not.toHaveProperty('@strutvane/agent-tools')
     // A preview keeps the defaults (and their packages).

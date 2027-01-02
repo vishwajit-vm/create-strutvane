@@ -15,7 +15,7 @@
 **npm:** [`create-strutvane`](https://www.npmjs.com/package/create-strutvane) · **Changelog:** [CHANGELOG.md](CHANGELOG.md) · **Docs:** [strutvane-docs.vercel.app](https://strutvane-docs.vercel.app/)
 
 > [!NOTE]
-> **0.5, on the 0.5 core train.** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). It releases in lockstep with the core train (framework, auth, ui and the designs, decision #128), and the apps it creates depend on `@strutvane/framework` `^0.5.7` and `@strutvane/auth` `^0.5.4` (the newest on npm when this installer was released), with `@strutvane/ui` and the chosen design at `^0.5.0`. Releases before 1.0 are plain 0.x versions published under the `latest` dist-tag (decisions #131, #137), so `@latest` installs the newest one. If a package the app needs cannot be installed, the install step stops with the reason and `npm run setup` finishes later.
+> **0.6, on framework 0.8.** This is the v2 installer (Laravel's flow on npm, blueprint 18 §2.1). The apps it creates depend on `@strutvane/framework` `^0.8.0`, `@strutvane/auth` `^0.5.11` and `@strutvane/ui` `^0.6.3` (the first auth and ui releases that accept framework 0.8), with the chosen design: `@strutvane/design-strata` `^0.5.4` (the default), `@strutvane/design-crisp` `^0.5.3` or `@strutvane/design-vivid` `^0.6.1`. The core-train packages each keep their own 0.x line; their peer ranges keep them installable together. Releases before 1.0 are plain 0.x versions published under the `latest` dist-tag (decisions #131, #137), so `@latest` installs the newest one. If a package the app needs cannot be installed, the install step stops with the reason and `npm run setup` finishes later.
 
 ## Quick start
 
@@ -35,6 +35,8 @@ Every question has a flag, so CI (or `--yes`) never needs a prompt:
 npm create strutvane@latest acme -- --stack full --design vivid --sign-in magic-link --teams --db postgres --docker --yes
 npx create-strutvane@latest acme --db sqlite --yes            # npx needs no "--"
 ```
+
+**The look of the UI** is a design package. New apps get **Strata**, the official design (`@strutvane/design-strata`: ink outlines, paper layers, light and dark), unless you choose another: `--design crisp` (quiet, good for dense data) or `--design vivid` (colourful). The question lists Strata first and `--yes` picks it. Apps created before Strata became the default keep their design; `node strut design:use <name>` switches one later.
 
 To create the app in the folder you are in, give `.` as the name (`npm create strutvane@latest .`): the folder must be empty or hold only `.git`, and its name becomes the project name. A flag that takes one value may be given once (`--db sqlite --db postgres` is refused, never "last one wins").
 
@@ -81,7 +83,7 @@ Optional packages (question 22, plus the questions that bring a package, such as
 
 `--preview-catalogue` is a developer flag that offers the unreleased packages too, for trying them out.
 
-A snapshot of the catalogue ships with the installer (`src/data/catalogue.json`), built by the hub's catalogue tool (`catalogue/` in the hub: `node src/cli/catalogue.ts build`) from the hub's `source.json` and live npm data. It is rebuilt for each release that moves the framework line. On 2026-12-13 (framework 0.5) it offers `@strutvane/charts`, `dashboards`, `health`, `import-export`, `inspector`, `log-viewer`, `observability`, `queue-dashboard`, `redis`, `search` and `social-login`, the add-ons whose published `latest` accepts framework 0.5. Nothing is pre-selected in question 22. A description longer than one line of the picker is shortened for display (never a reason to hide a released package); a package whose manifest breaks a safety rule (control or invisible characters, look-alike letters) is still not offered.
+A snapshot of the catalogue ships with the installer (`src/data/catalogue.json`), built by the hub's catalogue tool (`catalogue/` in the hub: `node src/cli/catalogue.ts build`) from the hub's `source.json` and live npm data. It is rebuilt for each release that moves the framework line. Rebuilt on 2027-01-02 (framework 0.8, hub catalogue after hub#141), it offers 29 add-ons whose published `latest` accepts framework 0.8: `@strutvane/activity-log`, `agent-tools`, `api-explorer`, `backup`, `charts`, `comments`, `dashboards`, `feature-flags`, `form-builder`, `health`, `import-export`, `inspector`, `log-viewer`, `mail-templates`, `media-library`, `notification-channels`, `oauth-server`, `observability`, `pdf`, `privacy`, `queue-dashboard`, `redis`, `search`, `settings`, `social-login`, `tags`, `translations`, `webhooks`, `workflows`. All three designs (Strata, Crisp 0.5.3, Vivid 0.6.1) accept framework 0.8. Nothing is pre-selected in question 22. A description longer than one line of the picker is shortened for display (never a reason to hide a released package); a package whose manifest breaks a safety rule (control or invisible characters, look-alike letters) is still not offered.
 
 Setup installs every picked add-on completely: before migrating it runs `node strut add <package> --yes` for each, the same command you would type (installers are idempotent, so `npm run setup` can run them again safely). Social login gets the providers you picked (`--providers`). In Docker mode, Redis and Search get their own `redis` / `meilisearch` containers, private to the compose network.
 
@@ -146,7 +148,7 @@ STRUT_SKELETON_REPO=<skeleton clone> npm run ci   # also compares the record wit
 | [`@strutvane/framework`](https://github.com/vishwajit-vm/strutvane-framework) | The framework: MVC, ORM, migrations, CLI (`strutvane`), security, logging |
 | [`@strutvane/auth`](https://github.com/vishwajit-vm/strutvane-auth) | Sign-in, tokens, 2FA, passkeys, teams |
 | [`@strutvane/ui`](https://github.com/vishwajit-vm/strutvane-ui) | React admin UI built from your models |
-| `@strutvane/design-crisp`, `@strutvane/design-vivid` | The looks of the UI |
+| `@strutvane/design-strata` (the default), `@strutvane/design-crisp`, `@strutvane/design-vivid` | The looks of the UI: Strata, the official design, unless you pick another with `--design` |
 | [`create-strutvane`](https://github.com/vishwajit-vm/create-strutvane) | This installer |
 
 ## Documentation

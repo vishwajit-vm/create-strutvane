@@ -1,3 +1,30 @@
+# chore/core-train-0.8: new apps start on framework 0.8 and Strata (2027-01-02)
+
+Branch off `origin/main` 9f3bdc8. PR to `main`, **not merged** (held until auth 0.5.11 and ui 0.6.3
+are live and the catalogue is rebuilt). Supersedes #56 (0.6 train) and #33 (Strata default).
+
+- **Done:** `version.ts` framework `^0.8.0` / `FRAMEWORK_VERSION` 0.8.0, auth `^0.5.11`, ui `^0.6.3`,
+  `DESIGN_RANGES` (strata `^0.5.3`, crisp `^0.5.2`, vivid `^0.6.0`), `MINIMUM_VERSIONS` derived from
+  the floors. Strata default from #33 (`DESIGNS`, `DEFAULT_DESIGN`). Skeleton vendored from
+  strutvane-skeleton#45 head 9622146 (skeleton 0.4.0). `APP_REQUIRE_HTTPS` fallback uses 0.6
+  semantics. Env-key and command fixtures know framework 0.8 (`DB_SERVER_PUBLIC_KEY`,
+  `DB_ALLOW_PUBLIC_KEY_RETRIEVAL`, `storage:unlink`). Minor changeset.
+- **2027-01-02 update:** auth 0.5.11 and ui 0.6.3 are live; skeleton#45 merged (5534f39) and
+  re-vendored here (40dd2a7). Catalogue rebuilt from the hub tool; after hub#141 (merge 824a227:
+  design-crisp 0.5.3 and design-vivid 0.6.1 accept framework 0.8) `src/data/catalogue.json` equals
+  hub main's (Biome-formatted): 35 published entries for 0.8 (29 add-ons, framework, auth, ui and
+  the three designs). Design floors: Strata `^0.5.4`, Crisp `^0.5.3`, Vivid `^0.6.1`, each the first
+  release that accepts 0.8 (pinned by `design.test.ts`). Test updates for the add-ons released since
+  2026-12-13 ported from #38 (which this PR supersedes). Next: merge, then the version PR (0.6.0).
+- **Expected red until releases (before 2027-01-02):** `driver-peers` (auth `^0.5.11` 404) and 23 catalogue-dependent
+  tests (the snapshot has no add-on that accepts framework 0.8).
+- **Before merging:** (1) `npm view @strutvane/auth version` / `ui version`: adjust floors if not
+  0.5.11 / 0.6.3; (2) rebuild `src/data/catalogue.json` with the hub catalogue tool once the
+  widened add-ons are live; (3) re-vendor from skeleton#45's MERGE commit:
+  `npm run vendor:skeleton -- --ref <merge sha>`; (4) `npm ci && npm run ci` incl. the Docker e2e.
+
+---
+
 # fix/mysql-a01: new MySQL apps install and migrate (acceptance 2026-12-29 A-01, #39)
 
 Branch off `origin/main` 58bf747. PR to `main`, not merged; merge after skeleton fix/mysql2-peer-a01.

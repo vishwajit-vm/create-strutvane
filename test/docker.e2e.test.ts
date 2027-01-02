@@ -118,7 +118,8 @@ function createProject(kind: string, flags: string[]) {
   created.push({ project, directory })
   const result = spawnSync(
     process.execPath,
-    [CLI, project, '--yes', '--docker', '--no-git', '--testing', 'none', ...flags],
+    // --no-agents: no stand-in for @strutvane/agent-tools, a catalogue add-on (see test/e2e.test.ts).
+    [CLI, project, '--yes', '--docker', '--no-git', '--testing', 'none', '--no-agents', ...flags],
     {
       cwd: root,
       env: cleanEnvironment(),
@@ -350,6 +351,7 @@ describe.skipIf(!dockerWorks)('the generated production image (ADR-0021)', () =>
         '--no-dev',
         '--testing',
         'none',
+        '--no-agents',
       ],
       {
         cwd: root,

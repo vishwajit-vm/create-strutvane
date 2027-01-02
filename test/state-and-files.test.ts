@@ -141,7 +141,8 @@ describe('a fresh clone resumes from strutvane.json (#9)', () => {
 })
 
 describe('local packages (STRUT_LOCAL_PACKAGES)', () => {
-  const options = resolveOptions({ name: 'acme', database: 'sqlite' }, '/code')
+  // agents: false: the local folders hold the core train only, not @strutvane/agent-tools.
+  const options = resolveOptions({ name: 'acme', database: 'sqlite', agents: false }, '/code')
 
   it('copies each package folder under .strutvane/local/packages and points package.json there', () => {
     const project = renderProject(options, {}, { localPackages: localPackages() })
@@ -161,9 +162,9 @@ describe('local packages (STRUT_LOCAL_PACKAGES)', () => {
     writeFileSync(join(folder, 'strutvane-ui', 'node_modules', 'x', 'index.js'), '')
     const paths = renderProject(options, {}, { localPackages: folder }).map((f) => f.path)
     expect(paths.some((p) => p.includes('node_modules'))).toBe(false)
-    rmSync(join(folder, 'strutvane-design-crisp'), { recursive: true })
+    rmSync(join(folder, 'strutvane-design-strata'), { recursive: true })
     expect(() => renderProject(options, {}, { localPackages: folder })).toThrow(
-      /STRUT_LOCAL_PACKAGES has no strutvane-design-crisp folder/,
+      /STRUT_LOCAL_PACKAGES has no strutvane-design-strata folder/,
     )
   })
 
@@ -171,7 +172,7 @@ describe('local packages (STRUT_LOCAL_PACKAGES)', () => {
     const cwd = tempFolder('cs-local-')
     const { environment } = fakeEnvironment({
       cwd,
-      argv: ['acme', '--yes', '--db', 'sqlite'],
+      argv: ['acme', '--yes', '--db', 'sqlite', '--no-agents'],
       env: { STRUT_LOCAL_PACKAGES: localPackages() },
       spawn: fakePrograms().spawn,
     })

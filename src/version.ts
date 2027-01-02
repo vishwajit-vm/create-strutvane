@@ -22,64 +22,97 @@ export const VERSION: string = manifest.version
  * absorbed core, contracts, cli and devkit (hub release/0.2/patches, B7). Generated apps name only
  * this package and the ones the answers bring, never an absorbed one.
  *
- * Plain 0.x from 0.3.0 on (decision #137): `^0.5.7` accepts every later 0.5.x fix and never 0.6,
+ * Plain 0.x from 0.3.0 on (decision #137): `^0.8.0` accepts every later 0.8.x fix and never 0.9,
  * which may change the API (a 0.x minor is a breaking release in semver). The floor is the newest
- * framework on npm when this installer was released (`npm view @strutvane/framework
- * dist-tags.latest` = 0.5.7, checked 2026-12-20), so a new app never starts on an older 0.5.x:
- * 0.5.7 checks a production `APP_URL` at start and has `APP_REQUIRE_HTTPS` (the generated
- * `.env.example` documents it); 0.5.6 reports a login without rights as
- * `database_permission_denied` with the GRANT to run (acceptance B-14), which setup shows
- * (`steps/database-rights.ts`). Never name a version that is
- * not on npm yet. 0.5.0 brought the screens registry, query aggregates, `node strut
- * install:<name>` and the CSRF `Origin` check on API writes; its CLI refuses add-ons whose
- * `strutvane.compat` doesn't accept 0.5 (exit 7). (0.4.0 brought relations from model methods and
- * the include allow-list in `.strutvane/resources.json`, RFC-0009; 0.3.0 the mail manager,
- * `MailManagerToken`, that the skeleton's `app/providers/auth-mail.provider.ts` uses.)
+ * framework on npm when this installer was prepared (`npm view @strutvane/framework
+ * dist-tags.latest` = 0.8.0, checked 2027-01-02). Never name a version that is not on npm yet.
+ *
+ * What new apps rely on, newest first: 0.8.0 brings opt-in resource API extras and related routes
+ * (RFC-0046: `resourceExtras` / `relatedRoutes` in `config/api.ts`) and storage parity (RFC-0048:
+ * private files `0o600` by default, `permissions`, scoped, read-only and read-through disks, which
+ * the skeleton's `config/filesystems.ts` explains). 0.7.0 brings safe writes and the app clock in
+ * the ORM. 0.6.0 refuses to start in production without an https `APP_URL` (`app_url_not_https`;
+ * `APP_REQUIRE_HTTPS=false` is the opt-out the generated `.env.example` shows) and makes
+ * drizzle-kit an optional peer, so migrations-first apps no longer install it. 0.5.9 adds
+ * `DB_SERVER_PUBLIC_KEY` / `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` for MySQL 8 without TLS; 0.5.6 reports a
+ * login without rights as `database_permission_denied` with the GRANT to run (acceptance B-14),
+ * which setup shows (`steps/database-rights.ts`). 0.5.0 brought the screens registry, query
+ * aggregates, `node strut install:<name>` and the CSRF `Origin` check on API writes; its CLI
+ * refuses add-ons whose `strutvane.compat` doesn't accept the running framework (exit 7).
  */
-export const FRAMEWORK_RANGE = '^0.5.7'
+export const FRAMEWORK_RANGE = '^0.8.0'
 
 /**
- * The @strutvane/auth range generated apps install: the newest on npm, 0.5.4 (checked 2026-12-20;
- * it lets team wildcards and `{ own: true }` grants reach generated resources once an app opts in
- * with `generatedResources: 'role-map'` in `config/auth.ts`, off by default). 0.5.3 added
+ * The @strutvane/auth range generated apps install. 0.5.11 is the first auth release whose
+ * framework peer range and `strutvane.compat` accept framework 0.8 (0.5.10 stops at `^0.7.0`), so
+ * it is the floor: a lower one would let a reused `node_modules` keep an auth that refuses this
+ * framework. Check `npm view @strutvane/auth version` before releasing this installer.
+ *
+ * What apps rely on: 0.5.4 lets team wildcards and `{ own: true }` grants reach generated resources
+ * once an app opts in with `generatedResources: 'role-map'`; 0.5.3 added
  * `node strut auth:token:create`, the first API token without four hand-made HTTP calls
  * (acceptance B-16), which the "Ready" box and `config/api.ts` name; with `--team` the token
- * reaches that team's data (B-19). Its `strutvane.compat` and framework peer range accept 0.5.
- * Since 0.3.0 auth refuses to boot when `config/auth.ts` exists but `config/index.ts` never
- * registered it (the skeleton registers it), accepts personal access tokens on every route, and
- * serves its endpoints at `/api/auth` with no `version` in `config/api.ts`. It also has
- * `createFirstAdmin()`, `auth:migration`, team `owner` scopes and `node strut auth:user:password`,
- * which the seeder, the role map and the printed commands rely on.
+ * reaches that team's data (B-19). Since 0.3.0 auth refuses to boot when `config/auth.ts` exists
+ * but `config/index.ts` never registered it (the skeleton registers it), accepts personal access
+ * tokens on every route, and serves its endpoints at `/api/auth` with no `version` in
+ * `config/api.ts`. It also has `createFirstAdmin()`, `auth:migration`, team `owner` scopes and
+ * `node strut auth:user:password`, which the seeder, the role map and the printed commands rely on.
  */
-export const AUTH_RANGE = '^0.5.4'
+export const AUTH_RANGE = '^0.5.11'
 
 /**
- * The range of the rest of the core train (@strutvane/ui and the first-party designs): their
- * newest release is 0.5.0 (checked 2026-12-20), which accepts framework 0.5.
+ * The @strutvane/ui range: 0.6.3 is the first ui release whose framework peer range accepts
+ * framework 0.8 (0.6.2 stops at `^0.7.0`). Check `npm view @strutvane/ui version` before releasing
+ * this installer.
  */
-export const UI_RANGE = '^0.5.0'
+export const UI_RANGE = '^0.6.3'
+
+/**
+ * The range of each first-party design, in the order `options.ts` `DESIGNS` offers them (a test
+ * keeps the two in step). The designs peer on `@strutvane/ui` only, never on the framework, and
+ * each keeps its own 0.x line (the core train stopped sharing one line at 0.6): Strata 0.5.4 (the
+ * default since 2026-12-21, hub ADR-0024) and Crisp 0.5.3 accept ui `^0.5 || ^0.6`, Vivid 0.6.1
+ * accepts ui `^0.6.0`. Each floor is that design's first release that accepts framework 0.8
+ * (checked 2027-01-02).
+ *
+ * @example
+ * DESIGN_RANGES['@strutvane/design-strata'] // '^0.5.4'
+ */
+export const DESIGN_RANGES: Readonly<Record<string, string>> = Object.freeze({
+  '@strutvane/design-strata': '^0.5.4',
+  '@strutvane/design-crisp': '^0.5.3',
+  '@strutvane/design-vivid': '^0.6.1',
+})
+
+/**
+ * The first-party design packages, all on the core train. `options.ts` `DESIGNS` says how each is
+ * offered (label, order, default); this list only says which packages belong to the train.
+ *
+ * @example
+ * DESIGN_PACKAGES[0] // '@strutvane/design-strata'
+ */
+export const DESIGN_PACKAGES: readonly string[] = Object.freeze(Object.keys(DESIGN_RANGES))
 
 /**
  * The range written for each core-train package (blueprint §3.3 item 5): each is released with
- * this installer and always available, but they move at their own pace inside the 0.5 line, so
- * each has the floor of its own newest release.
+ * this installer and always available, but they move at their own pace, each on its own 0.x line,
+ * so each has the floor of its own release that accepts {@link FRAMEWORK_RANGE}.
  *
  * @example
- * CORE_RANGES['@strutvane/ui'] // '^0.5.0'
+ * CORE_RANGES['@strutvane/ui'] // '^0.6.3'
  */
 export const CORE_RANGES: Readonly<Record<string, string>> = Object.freeze({
   '@strutvane/framework': FRAMEWORK_RANGE,
   '@strutvane/auth': AUTH_RANGE,
   '@strutvane/ui': UI_RANGE,
-  '@strutvane/design-crisp': UI_RANGE,
-  '@strutvane/design-vivid': UI_RANGE,
+  ...DESIGN_RANGES,
 })
 
 /**
  * The framework version catalogue ranges are checked against: the lowest version
  * {@link FRAMEWORK_RANGE} accepts.
  */
-export const FRAMEWORK_VERSION = '0.5.7'
+export const FRAMEWORK_VERSION = '0.8.0'
 
 /**
  * The core train (blueprint §3.3 item 5): framework, auth, ui and the first-party designs are
@@ -93,9 +126,13 @@ export const CORE_TRAIN: readonly string[] = Object.freeze([
   '@strutvane/framework',
   '@strutvane/auth',
   '@strutvane/ui',
-  '@strutvane/design-crisp',
-  '@strutvane/design-vivid',
+  ...DESIGN_PACKAGES,
 ])
+
+/** The lowest version a `^x.y.z` range accepts (`'^0.6.3'` → `'0.6.3'`). */
+function floorOf(range: string): string {
+  return range.replace(/^\^/, '')
+}
 
 /**
  * The oldest release of each core-train package this installer release was built and tested
@@ -103,19 +140,15 @@ export const CORE_TRAIN: readonly string[] = Object.freeze([
  * `node_modules` left from an earlier project (Docker's named volume, reused under the same
  * Compose name) satisfied `^0.5.0` with framework 0.5.1, so `npm install` said "up to date" while
  * the app got an old CLI without `auth:migration`. Each floor must satisfy the range written into
- * apps (`test/install-versions.test.ts`), or setup could never reach it. Raise them with every
- * installer release; the versions below were the npm `latest` on 2026-12-20.
+ * apps (`test/install-versions.test.ts`), or setup could never reach it. They are the floors of
+ * {@link CORE_RANGES}, so raising a range raises its floor.
  *
  * @example
- * MINIMUM_VERSIONS['@strutvane/framework'] // '0.5.7'
+ * MINIMUM_VERSIONS['@strutvane/framework'] // '0.8.0'
  */
-export const MINIMUM_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
-  '@strutvane/framework': '0.5.7',
-  '@strutvane/auth': '0.5.4',
-  '@strutvane/ui': '0.5.0',
-  '@strutvane/design-crisp': '0.5.0',
-  '@strutvane/design-vivid': '0.5.0',
-})
+export const MINIMUM_VERSIONS: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(Object.entries(CORE_RANGES).map(([name, range]) => [name, floorOf(range)])),
+)
 
 /**
  * Packages merged into `@strutvane/framework` (or split out of it) that must never appear in a

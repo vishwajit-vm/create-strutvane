@@ -30,7 +30,14 @@ async function create(
 ) {
   const cwd = tempFolder()
   const world = fakePrograms(overrides)
-  const run = fakeEnvironment({ cwd, argv: ['acme', ...argv], spawn: world.spawn, ...extra })
+  // --no-agents: AI assistants (on by default) would add @strutvane/agent-tools' installer run,
+  // which these tests don't follow (test/ready-addons.test.ts and main-flow do).
+  const run = fakeEnvironment({
+    cwd,
+    argv: ['acme', ...argv, '--no-agents'],
+    spawn: world.spawn,
+    ...extra,
+  })
   const code = await main(run.environment)
   const directory = join(cwd, 'acme')
   return {

@@ -151,11 +151,13 @@ function application(options: ProjectOptions): EnvSection {
           'Proxies you run in front of the app (0 = none). Never empty: that stops the boot.',
       },
       {
+        // Only for a skeleton that doesn't mention the key: the vendored skeleton documents it
+        // itself (`mentionsKey`), so apps normally get the skeleton's longer explanation.
         key: 'APP_REQUIRE_HTTPS',
-        value: 'true',
+        value: 'false',
         commentedOut: true,
         comment:
-          'When set, production refuses to start with an APP_URL that is not https (framework 0.5.7+; 0.6 makes that the default).',
+          'Production refuses an APP_URL that is not https (framework 0.6+). Uncomment only behind a proxy that makes the cookies Secure itself.',
       },
     ],
   }
