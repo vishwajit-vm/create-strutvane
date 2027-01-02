@@ -548,8 +548,9 @@ describe('config files follow the answers', () => {
       social: ['github'],
       sso: true,
     })
-    // Cache and storage are .env values of the skeleton's typed configs; Redis and S3 switch them
-    // when their packages install (until then the stores the framework has: file, local).
+    // Cache and storage are .env values of the skeleton's typed configs. The files start on the
+    // stores the framework has (file, local): setup's migrate step switches the cache to Redis
+    // once the add-on is installed and Redis answers (issue #60), and S3 switches its own disk.
     const env = parseEnv(file(project, '.env'))
     expect(env.get('CACHE_STORE')).toBe('file')
     expect(env.get('FILESYSTEM_DISK')).toBe('local')

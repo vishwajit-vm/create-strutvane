@@ -175,10 +175,12 @@ function logging(): EnvSection {
  * The cache store for the cache/queue/sessions answer, so what `strutvane.json` records is what
  * the app runs (acceptance G-07: 0.3.0 recorded `database` and wrote `file`). Framework 0.3 has a
  * `database` cache store (the skeleton's `config/cache.ts` configures it); its tables come from
- * `node strut cache:table`, which the migrate step runs ({@link frameworkTables}). Redis
- * (`@strutvane/redis`, offered since its 0.2.0 accepts framework 0.4) switches `CACHE_STORE` itself
- * when `node strut add redis` adds its store; the installer adds only the dependency, so until then
- * that answer keeps `file`: never a store the app cannot boot with.
+ * `node strut cache:table`, which the migrate step runs ({@link frameworkTables}). The Redis
+ * answer starts on `file`, because the `redis` store only exists once `@strutvane/redis` is
+ * installed (its provider adds it) and setup boots the app before that. The migrate step switches
+ * `.env` and `.env.example` to `CACHE_STORE=redis` / `SESSION_DRIVER=redis` after the add-on's
+ * installer ran and Redis answered (`steps/redis-cache.ts`, issue #60): never a store the app
+ * cannot boot with.
  *
  * @example
  * cacheStore(options) // 'database' for the default answer

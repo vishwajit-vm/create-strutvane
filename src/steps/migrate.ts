@@ -29,6 +29,8 @@
  * - before all of that, each picked catalogue add-on's installer: `node strut add <package> --yes`
  *   (see add-ons.ts; acceptance N-06). It comes first so every provider, config file and migration
  *   an add-on brings is in place before anything boots the app or migrates;
+ * - after a successful migrate, the Redis answer switches `CACHE_STORE` / `SESSION_DRIVER` to
+ *   `redis` when Redis answers (redis-cache.ts, issue #60): only now is the add-on's store there;
  * - all output goes to the setup log (password redacted); the last lines are shown on failure.
  *
  * @module
@@ -42,6 +44,7 @@ import { type CommandFailure, commandFailure, usefulHint } from './command-failu
 import { execInApp } from './compose.ts'
 import { frameworkPermissionFailure, permissionFailure } from './database-rights.ts'
 import { connectionProblem, readEnvelope } from './own-server-check.ts'
+import { REDIS_PROBE_KEY, type RedisSwitch, switchToRedis } from './redis-cache.ts'
 import { failed, retryHint, type Step, type StepContext, type StepOutcome } from './types.ts'
 
 /** The environment variable that carries the first admin's one-time password to the seeder. */
@@ -169,10 +172,15 @@ export const migrateStep: Step = {
         .filter((line) => /^(Migrations run|Database seeded|Admin )/.test(line))
         .join('; ')
       const ran = summary.length > 0 ? summary : 'Migrations and seeders run'
+      const redis = redisNote(
+        await switchToRedis(context.options, context.directory, () =>
+          runStrut(context, ['cache:forget', REDIS_PROBE_KEY, '--store=redis']),
+        ),
+      )
       const message =
-        addOns.length === 0
+        (addOns.length === 0
           ? ran
-          : `Add-ons installed (${addOns.map((addOn) => addOn.name).join(', ')}); ${ran}`
+          : `Add-ons installed (${addOns.map((addOn) => addOn.name).join(', ')}); ${ran}`) + redis
       // Only a newly created admin gets this password; an existing one keeps theirs.
       const created = lines.some((line) => line.startsWith('Admin created:'))
       // A typed password is already known to its owner, and email-link sign-in has no password
@@ -184,6 +192,23 @@ export const migrateStep: Step = {
     }
     return migrateFailure(context, result)
   },
+}
+
+/**
+ * The Redis switch as the end of the step's message ('' when the Redis answer was not picked).
+ *
+ * @example
+ * redisNote({ status: 'switched', sessions: true }) // '; cache and sessions on Redis'
+ */
+function redisNote(result: RedisSwitch): string {
+  switch (result.status) {
+    case 'not-asked':
+      return ''
+    case 'switched':
+      return result.sessions ? '; cache and sessions on Redis' : '; cache on Redis'
+    case 'not-reachable':
+      return `; cache stays file: Redis did not answer${result.reason === '' ? '' : ` (${result.reason})`}`
+  }
 }
 
 /**

@@ -221,8 +221,8 @@ export function commandEmail(email: string): string {
  *
  * Why no "Finish" lines any more (acceptance N-06): the migrate step runs each add-on's installer
  * itself (`node strut add <package> --yes`, add-ons.ts), so the box reports what was done, not
- * a to-do list that repeated on every `npm run setup`. A Redis answer adds the one thing setup
- * cannot decide for you (acceptance D-11): when to switch the cache store to Redis.
+ * a to-do list that repeated on every `npm run setup`. A Redis answer adds which cache store the
+ * app runs on (issue #60; D-11).
  *
  * @example
  * addOnLines(options) // ['Add-ons      @strutvane/health, @strutvane/redis (installed by setup)']
@@ -264,15 +264,25 @@ function dockerAccessLines(options: ProjectOptions, names: readonly string[]): s
 }
 
 /**
- * Why the cache store is still `file` after the Redis answer, and how to switch. The Redis
- * add-on's installer deliberately leaves CACHE_STORE alone (the app must boot before a Redis
- * server exists), so the answer is said out loud instead of being changed silently (D-11).
+ * The Redis answer's "Cache" line, read from `.env` (issue #60). The migrate step switches
+ * `CACHE_STORE` (and `SESSION_DRIVER`) to `redis` once the add-on is installed and Redis answers
+ * (`steps/redis-cache.ts`); the box says which store the app really uses. When Redis did not
+ * answer, the app stays on `file`, and the line says what to start and the two keys to set, instead
+ * of switching to a server that is not there (D-11).
+ *
+ * @example
+ * redisCacheNote(options) // 'redis (CACHE_STORE=redis, SESSION_DRIVER=redis in .env)'
  */
 function redisCacheNote(options: ProjectOptions): string {
+  const env = parseEnv(readEnvFile(options.directory))
+  if (env.get('CACHE_STORE') === 'redis') {
+    const sessions = env.get('SESSION_DRIVER') === 'redis' ? ', SESSION_DRIVER=redis' : ''
+    return `redis (CACHE_STORE=redis${sessions} in .env)`
+  }
   const where = options.docker
-    ? 'Redis runs in the redis container (REDIS_HOST=redis)'
-    : 'start a Redis server at REDIS_HOST first'
-  return `file for now: ${where}, then set CACHE_STORE=redis in .env`
+    ? 'start the redis container (node strut services:up)'
+    : 'start a Redis server at REDIS_HOST'
+  return `file for now: Redis did not answer during setup. ${where}, then set CACHE_STORE=redis and SESSION_DRIVER=redis in .env`
 }
 
 /** The admin password line of the "Ready" box when no password is shown. */
