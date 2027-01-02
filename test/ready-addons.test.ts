@@ -170,7 +170,7 @@ describe('the Ready box reports add-ons instead of a to-do list', () => {
     expect(readyLines(app({ features: [] }), []).some((l) => l.startsWith('Add-ons'))).toBe(false)
   })
 
-  it('says why the cache is still file after the Redis answer, and how to switch (D-11)', () => {
+  it('says the cache stayed file when Redis did not answer, and how to switch (D-11, #60)', () => {
     const local = readyLines(app({ cache: 'redis' }), []).find((l) => l.startsWith('Cache'))
     expect(local).toContain('CACHE_STORE=redis')
     expect(local).toContain('start a Redis server')
